@@ -6,6 +6,11 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import "./index.css";
 import { ChaptersPage } from "./pages/ChaptersPage";
 import { ChapterPage } from "./pages/ChapterPage";
+import { VocabListPage } from "./pages/VocabListPage";
+import { FlashcardsPage } from "./pages/FlashcardsPage";
+import { LearnPage } from "./pages/LearnPage";
+import { GrammarPage } from "./pages/GrammarPage";
+import { ComprehensionPage } from "./pages/ComprehensionPage";
 
 // Content is rebuilt from seed files on startup and never changes while the
 // app is open, so refetching on window focus is pure noise here.
@@ -16,6 +21,11 @@ const queryClient = new QueryClient({
 const router = createBrowserRouter([
   { path: "/", element: <ChaptersPage /> },
   { path: "/chapters/:id", element: <ChapterPage /> },
+  { path: "/chapters/:id/words", element: <VocabListPage /> },
+  { path: "/chapters/:id/flashcards", element: <FlashcardsPage /> },
+  { path: "/chapters/:id/learn", element: <LearnPage /> },
+  { path: "/chapters/:id/grammar", element: <GrammarPage /> },
+  { path: "/chapters/:id/comprehension", element: <ComprehensionPage /> },
 ]);
 
 createRoot(document.getElementById("root")!).render(

@@ -2,15 +2,15 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "korlearn-fixtures",
+      "name": "korlearn",
       "runtimeExecutable": "go",
       "runtimeArgs": [
         "run",
         "./cmd/korlearn",
         "-content",
-        "testdata/content",
+        "content",
         "-db",
-        "fixture.db",
+        "korlearn.db",
         "-web",
         "web/dist",
         "-addr",

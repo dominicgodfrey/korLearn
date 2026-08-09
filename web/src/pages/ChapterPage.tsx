@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
 import { api, type ChapterDetail, type ModuleProgress } from "../api";
+import { MODULE_ROUTES } from "../components/Module";
 import { ErrorBox, Loading, Page } from "../components/Page";
 import { MODULES, type ModuleSpec } from "../modules";
 
@@ -54,6 +55,13 @@ export function ChapterPage() {
         {carried !== null && <span>{count(carried, "word")} carried forward</span>}
       </div>
 
+      <Link
+        to={`/chapters/${c.id}/words`}
+        className="mt-4 inline-block text-sm text-stone-600 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-600 dark:text-stone-300 dark:decoration-stone-600"
+      >
+        Word list →
+      </Link>
+
       <div className="mt-8 mb-3 flex items-baseline justify-between">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
           Modules
@@ -101,32 +109,48 @@ function ModuleTile({
   progress: ModuleProgress | undefined;
   suggested: boolean;
 }) {
+  const route = MODULE_ROUTES[spec.mode];
   const available = spec.requires(chapter.counts);
   const done = (progress?.sessions ?? 0) > 0;
+  const playable = available && route !== undefined;
 
-  return (
-    <li
-      className={[
-        "rounded-lg border px-4 py-3",
-        suggested
-          ? "border-stone-400 bg-white dark:border-stone-600 dark:bg-stone-900"
-          : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900",
-        available ? "" : "opacity-60",
-      ].join(" ")}
-    >
+  const body = (
+    <>
       <div className="flex items-baseline gap-2">
         <span className="text-xs tabular-nums text-stone-400">{spec.step}</span>
         <span className="font-medium">{spec.name}</span>
         {done && (
-          <span className="text-xs text-stone-500">
+          <span className="text-xs text-green-700 dark:text-green-400">
             done{progress?.bestScore != null && ` · best ${Math.round(progress.bestScore * 100)}%`}
           </span>
         )}
         <span className="ml-auto shrink-0 text-xs text-stone-400">
-          {available ? "not built yet" : spec.missing}
+          {!available ? spec.missing : route === undefined ? "not built yet" : ""}
         </span>
       </div>
       <p className="mt-1 text-sm text-stone-500">{spec.summary}</p>
+    </>
+  );
+
+  const shell = [
+    "block rounded-lg border px-4 py-3",
+    suggested
+      ? "border-stone-400 bg-white dark:border-stone-600 dark:bg-stone-900"
+      : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900",
+    playable
+      ? "transition-colors hover:border-stone-500 dark:hover:border-stone-500"
+      : "opacity-60",
+  ].join(" ");
+
+  return (
+    <li>
+      {playable ? (
+        <Link to={`/chapters/${chapter.id}/${route}`} className={shell}>
+          {body}
+        </Link>
+      ) : (
+        <div className={shell}>{body}</div>
+      )}
     </li>
   );
 }

@@ -45,7 +45,28 @@ drift, `tsc` catches it at the call site.
 
 ## What exists
 
-The chapter list and the chapter page. Every module tile reads "not built yet"
-— the modules themselves are the next phase of work. The tile still shows
-whether the chapter has the content that module needs, and whether it has ever
-been completed, because both come from the API rather than from the module.
+The chapter list, the chapter page, and four of the five study modules. Only
+conversation is still marked "not built yet".
+
+```
+/                            chapter list
+/chapters/:id                chapter hub: intro, counts, module tiles
+/chapters/:id/words          the word list (reference — records nothing)
+/chapters/:id/flashcards     flip, in whichever direction you choose
+/chapters/:id/learn          multiple choice, then typed, until every word sticks
+/chapters/:id/grammar        per point: example, then matching, then fill-in-blank
+/chapters/:id/comprehension  passage, typed answers, self-graded for now
+```
+
+Two absences are deliberate rather than forgotten. Comprehension answers are
+graded by you against the model answer, because the rubric grader needs the
+local LLM and that is not wired up. And the audio button removes itself the
+first time it fails, because the TTS sidecar is normally not running.
+
+## Sessions
+
+A session is created lazily, on the first recorded attempt, so opening a module
+and backing out leaves nothing behind. Attempts go through a promise chain in
+`study.ts` rather than firing in parallel: the last answer of a module has to
+reach the server before `endSession` does — otherwise it is refused and lost —
+and the row order is what `MIN(id)` reads as "first try".

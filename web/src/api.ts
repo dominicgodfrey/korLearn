@@ -64,6 +64,65 @@ export interface Lexicon {
   grammar: LexiconPoint[];
 }
 
+export interface VocabItem {
+  id: number;
+  korean: string;
+  english: string[];
+  pos: string;
+  speechLevel: string;
+  irregular: string | null;
+  notes: string;
+}
+
+export interface GrammarPoint {
+  id: number;
+  slug: string;
+  title: string;
+  explanation: string;
+  exampleKorean: string;
+  exampleEnglish: string;
+}
+
+export type ExerciseKind = "fill_blank" | "matching";
+
+export interface Exercise {
+  id: number;
+  kind: ExerciseKind;
+  /** Empty when the exercise is not attributed to a grammar point. */
+  grammarPointSlug: string;
+  prompt: string;
+  answer: string[];
+  payload: { pairs?: [string, string][] } | null;
+}
+
+export interface PassageQuestion {
+  id: number;
+  q: string;
+  reference: string;
+  grammarPoints: string[];
+}
+
+export interface Passage {
+  id: number;
+  korean: string;
+  questions: PassageQuestion[];
+}
+
+/** Which rung of the mastery ladder an attempt was made on. */
+export type Stage = "flip" | "mc" | "typed";
+
+export interface AttemptInput {
+  sessionId: number;
+  itemType: "vocab" | "exercise" | "passage_question";
+  itemId: number;
+  stage: Stage;
+  correct: boolean;
+  /** The grader's verdict before any manual override. */
+  originalCorrect: boolean;
+  userAnswer: string;
+  elapsedMs: number;
+}
+
 /**
  * The server answers errors as `{error: string}`, so a failed request has a
  * message worth showing. Throwing the bare status instead would turn every
@@ -78,8 +137,34 @@ async function get<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(err?.error ?? `${res.status} ${res.statusText}`);
+  }
+  return (await res.json()) as T;
+}
+
 export const api = {
   chapters: () => get<Chapter[]>("/api/chapters"),
   chapter: (id: number) => get<ChapterDetail>(`/api/chapters/${id}`),
   lexicon: (id: number) => get<Lexicon>(`/api/chapters/${id}/lexicon`),
+  vocab: (id: number) => get<VocabItem[]>(`/api/chapters/${id}/vocab`),
+  grammar: (id: number) => get<GrammarPoint[]>(`/api/chapters/${id}/grammar`),
+  exercises: (id: number) => get<Exercise[]>(`/api/chapters/${id}/exercises`),
+  passages: (id: number) => get<Passage[]>(`/api/chapters/${id}/passages`),
+
+  startSession: (chapterId: number, mode: StudyMode) =>
+    post<{ id: number }>("/api/sessions", { chapterId, mode }),
+  recordAttempt: (a: AttemptInput) => post<{ id: number }>("/api/attempts", a),
+  endSession: (id: number) =>
+    post<{ id: number; score: number | null; endedAt: string }>(`/api/sessions/${id}/end`, {}),
+
+  /** The audio endpoint 503s when no sidecar is running; callers degrade. */
+  ttsURL: (text: string) => `/api/tts?text=${encodeURIComponent(text)}`,
 };
