@@ -17,10 +17,7 @@
 //     is deliberately loose, and its output is a suspicion, not a verdict.
 package lexicon
 
-import (
-	"strings"
-	"unicode"
-)
+import "strings"
 
 // hangul reports whether r is Hangul: a composed syllable, or a standalone or
 // conjoining jamo.
@@ -37,26 +34,35 @@ func hangul(r rune) bool {
 }
 
 // Tokens splits text into runs of Hangul, discarding everything else. Latin
-// letters, digits, punctuation and the blank markers in fill-in prompts are all
+// letters, punctuation and the blank markers in fill-in prompts are all
 // irrelevant to a vocabulary check.
+//
+// Digits are the exception: Korean writes 1학년 with an Arabic numeral, and it
+// is a different word from 2학년. Dropping the digit would leave both as
+// 학년 — the vocabulary entry could never be matched, so it could never be
+// checked for sequencing and could never satisfy comprehension coverage. A run
+// with no Hangul in it at all, like a page number or "(3 points)", is still
+// discarded: that is a number, not a word.
 func Tokens(text string) []string {
 	var (
-		out     []string
-		current strings.Builder
+		out       []string
+		current   strings.Builder
+		sawHangul bool
 	)
 	flush := func() {
-		if current.Len() > 0 {
+		if current.Len() > 0 && sawHangul {
 			out = append(out, current.String())
-			current.Reset()
 		}
+		current.Reset()
+		sawHangul = false
 	}
 	for _, r := range text {
 		switch {
 		case hangul(r):
 			current.WriteRune(r)
-		case unicode.IsSpace(r) || unicode.IsPunct(r) || unicode.IsSymbol(r) ||
-			unicode.IsDigit(r) || unicode.IsLetter(r):
-			flush()
+			sawHangul = true
+		case r >= '0' && r <= '9':
+			current.WriteRune(r)
 		default:
 			flush()
 		}

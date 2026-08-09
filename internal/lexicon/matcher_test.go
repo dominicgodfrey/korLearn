@@ -12,7 +12,12 @@ func TestTokens(t *testing.T) {
 	}{
 		{"저는 학생___.", []string{"저는", "학생"}},
 		{"hello 안녕", []string{"안녕"}},
-		{"3개를 샀어요", []string{"개를", "샀어요"}},
+		// The digit stays attached: 1학년 and 2학년 are different words, and
+		// stripping the numeral would collapse them into one.
+		{"저는 1학년이에요.", []string{"저는", "1학년이에요"}},
+		{"3개를 샀어요", []string{"3개를", "샀어요"}},
+		// A run with no Hangul is a number, not a word.
+		{"Fill in the blank: ___ (3 points)", nil},
 		{"", nil},
 		{"no hangul at all", nil},
 	}
