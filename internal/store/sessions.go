@@ -29,11 +29,9 @@ const (
 )
 
 var itemTables = map[string]string{
-	ItemVocab:    "vocab",
-	ItemExercise: "exercises",
-	// Passage questions live inside passages.questions_json and have no table
-	// of their own; item_id is the passage id.
-	ItemPassageQuestion: "passages",
+	ItemVocab:           "vocab",
+	ItemExercise:        "exercises",
+	ItemPassageQuestion: "passage_questions",
 }
 
 func ValidItemType(t string) bool {

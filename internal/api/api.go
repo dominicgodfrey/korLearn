@@ -38,6 +38,9 @@ func (s *Server) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/chapters/{id}", s.chapterDetail)
 	mux.HandleFunc("GET /api/chapters/{id}/vocab", s.chapterVocab)
 	mux.HandleFunc("GET /api/chapters/{id}/lexicon", s.chapterLexicon)
+	mux.HandleFunc("GET /api/chapters/{id}/grammar", s.chapterGrammar)
+	mux.HandleFunc("GET /api/chapters/{id}/exercises", s.chapterExercises)
+	mux.HandleFunc("GET /api/chapters/{id}/passages", s.chapterPassages)
 	mux.HandleFunc("POST /api/sessions", s.createSession)
 	mux.HandleFunc("POST /api/sessions/{id}/end", s.endSession)
 	mux.HandleFunc("POST /api/attempts", s.createAttempt)
@@ -67,14 +70,43 @@ func (s *Server) listChapters(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) chapterVocab(w http.ResponseWriter, r *http.Request) {
+	chapterContent(s, w, r, "vocab", func(id int64) (any, error) {
+		return s.db.ChapterVocab(r.Context(), id)
+	})
+}
+
+func (s *Server) chapterGrammar(w http.ResponseWriter, r *http.Request) {
+	chapterContent(s, w, r, "grammar points", func(id int64) (any, error) {
+		return s.db.ChapterGrammar(r.Context(), id)
+	})
+}
+
+func (s *Server) chapterExercises(w http.ResponseWriter, r *http.Request) {
+	chapterContent(s, w, r, "exercises", func(id int64) (any, error) {
+		return s.db.ChapterExercises(r.Context(), id)
+	})
+}
+
+func (s *Server) chapterPassages(w http.ResponseWriter, r *http.Request) {
+	chapterContent(s, w, r, "passages", func(id int64) (any, error) {
+		return s.db.ChapterPassages(r.Context(), id)
+	})
+}
+
+// chapterContent is the shape every per-chapter content list shares: parse the
+// id, prove the chapter exists, then read.
+//
+// The existence check is the reason this is not four copies. An unknown chapter
+// and a chapter with none of that content both return zero rows, and only one
+// of them is a mistake worth reporting — a module that silently renders an
+// empty screen for a typo'd id is the bug this prevents.
+func chapterContent(s *Server, w http.ResponseWriter, r *http.Request, what string, read func(int64) (any, error)) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "chapter id must be a number", err)
 		return
 	}
 
-	// An unknown chapter and a chapter with no vocab both return zero rows;
-	// only one of them is a mistake worth reporting.
 	exists, err := s.db.ChapterExists(r.Context(), id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read chapter", err)
@@ -85,12 +117,12 @@ func (s *Server) chapterVocab(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	vocab, err := s.db.ChapterVocab(r.Context(), id)
+	items, err := read(id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read vocab", err)
+		writeError(w, http.StatusInternalServerError, "could not read "+what, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, vocab)
+	writeJSON(w, http.StatusOK, items)
 }
 
 // chapterDetail backs the chapter page: the intro it opens with, what each

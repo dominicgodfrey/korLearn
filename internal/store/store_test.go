@@ -258,3 +258,60 @@ func TestReloadPreservesDeadline(t *testing.T) {
 		t.Errorf("deadline_at = %v, want it preserved", deadline)
 	}
 }
+
+// Passage questions need rows of their own, or scoring — which groups attempts
+// by (item_type, item_id) — collapses every question in a passage into one.
+func TestPassageQuestionsGetTheirOwnRows(t *testing.T) {
+	db := open(t)
+	ctx := context.Background()
+
+	l := lesson(1, "하나")
+	l.Passages = []seed.Passage{{
+		Korean: "text",
+		Questions: []seed.PassageQuestion{
+			{Q: "q1", Reference: "r1", GrammarPoints: []string{"fx"}},
+			{Q: "q2", Reference: "r2"},
+		},
+	}}
+	l.GrammarPoints = []seed.GrammarPoint{{
+		ID: "fx", Title: "T", Example: seed.Example{Korean: "k", English: "e"},
+	}}
+	if err := db.LoadLessons(ctx, []seed.Lesson{l}); err != nil {
+		t.Fatal(err)
+	}
+
+	passages, err := db.ChapterPassages(ctx, 1)
+	if err != nil {
+		t.Fatalf("ChapterPassages: %v", err)
+	}
+	if len(passages) != 1 || len(passages[0].Questions) != 2 {
+		t.Fatalf("passages = %+v, want one passage with two questions", passages)
+	}
+	q1, q2 := passages[0].Questions[0], passages[0].Questions[1]
+	if q1.ID == q2.ID {
+		t.Error("both questions share an id; scoring would count them as one item")
+	}
+	if q1.Q != "q1" || q2.Q != "q2" {
+		t.Errorf("questions out of authored order: %q then %q", q1.Q, q2.Q)
+	}
+	if len(q1.GrammarPoints) != 1 || q1.GrammarPoints[0] != "fx" {
+		t.Errorf("q1 grammar points = %v, want [fx]", q1.GrammarPoints)
+	}
+
+	// An attempt must be able to reference a question, which is what the whole
+	// table is for.
+	sessionID, err := db.CreateSession(ctx, ptr(int64(1)), ModeComprehension)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range passages[0].Questions {
+		if _, err := db.RecordAttempt(ctx, Attempt{
+			SessionID: sessionID, ItemType: ItemPassageQuestion, ItemID: q.ID,
+			Stage: StageTyped, Correct: true, OriginalCorrect: true,
+		}); err != nil {
+			t.Fatalf("record attempt on question %d: %v", q.ID, err)
+		}
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

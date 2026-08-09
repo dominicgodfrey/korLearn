@@ -65,6 +65,12 @@ func loadLesson(ctx context.Context, tx *sql.Tx, l seed.Lesson, now string) erro
 	// deadline_at is deliberately absent from that statement: it is set by the
 	// user in the UI, not by content, and a reload must not clear it.
 
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE passage_questions SET retired_at = COALESCE(retired_at, ?)
+		WHERE passage_id IN (SELECT id FROM passages WHERE chapter_id = ?)`,
+		now, chapterID); err != nil {
+		return fmt.Errorf("retire passage_questions: %w", err)
+	}
 	for _, table := range []string{"vocab", "grammar_points", "exercises", "passages"} {
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE `+table+` SET retired_at = COALESCE(retired_at, ?) WHERE chapter_id = ?`,
@@ -139,18 +145,34 @@ func loadLesson(ctx context.Context, tx *sql.Tx, l seed.Lesson, now string) erro
 	}
 
 	for _, p := range l.Passages {
-		questions, err := json.Marshal(p.Questions)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO passages (chapter_id, korean_text, questions_json, retired_at)
-			VALUES (?, ?, ?, NULL)
+		var passageID int64
+		if err := tx.QueryRowContext(ctx, `
+			INSERT INTO passages (chapter_id, korean_text, retired_at)
+			VALUES (?, ?, NULL)
 			ON CONFLICT (chapter_id, korean_text) DO UPDATE SET
-				questions_json = excluded.questions_json,
-				retired_at     = NULL`,
-			chapterID, p.Korean, string(questions)); err != nil {
+				retired_at = NULL
+			RETURNING id`,
+			chapterID, p.Korean,
+		).Scan(&passageID); err != nil {
 			return fmt.Errorf("upsert passage: %w", err)
+		}
+
+		for i, q := range p.Questions {
+			points, err := json.Marshal(q.GrammarPoints)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO passage_questions (passage_id, idx, q, reference, grammar_points_json, retired_at)
+				VALUES (?, ?, ?, ?, ?, NULL)
+				ON CONFLICT (passage_id, idx) DO UPDATE SET
+					q                   = excluded.q,
+					reference           = excluded.reference,
+					grammar_points_json = excluded.grammar_points_json,
+					retired_at          = NULL`,
+				passageID, i, q.Q, q.Reference, string(points)); err != nil {
+				return fmt.Errorf("upsert passage question %d: %w", i, err)
+			}
 		}
 	}
 
