@@ -56,13 +56,13 @@ conversation is still marked "not built yet".
 /chapters/:id/flashcards     flip, in whichever direction you choose
 /chapters/:id/learn          multiple choice, then typed, until every word sticks
 /chapters/:id/grammar        per point: example, then matching, then fill-in-blank
-/chapters/:id/comprehension  passage, typed answers, self-graded for now
+/chapters/:id/comprehension  passage, typed answers, graded by the local model
 ```
 
-Two absences are deliberate rather than forgotten. Comprehension answers are
-graded by you against the model answer, because the rubric grader needs the
-local LLM and that is not wired up. And the audio button removes itself the
-first time it fails, because the TTS sidecar is normally not running.
+Both background services are optional and degrade rather than block. With no
+Ollama running, comprehension falls back to marking your own answer against the
+model answer and says why. With no TTS sidecar, a play button removes itself the
+first time it fails.
 
 ## Sessions
 

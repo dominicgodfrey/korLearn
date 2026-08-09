@@ -170,6 +170,18 @@ export interface AttemptInput {
   originalCorrect: boolean;
   userAnswer: string;
   elapsedMs: number;
+  /** The grader's rubric as JSON, stored on the attempt so the dashboard can
+   *  aggregate error categories later. Absent for self-graded answers. */
+  rubric?: string;
+}
+
+export interface Rubric {
+  comprehension: boolean;
+  grammarIssues: string[];
+  vocabIssues: string[];
+  corrected: string;
+  /** 0 wrong, 1 understood but badly written, 2 minor errors, 3 correct. */
+  score: number;
 }
 
 /**
@@ -213,6 +225,14 @@ export const api = {
   weakItems: (limit = 10) => get<WeakItem[]>(`/api/stats/weak?limit=${limit}`),
   weakGrammar: (limit = 10) => get<WeakGrammarPoint[]>(`/api/stats/grammar?limit=${limit}`),
   calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
+
+  /**
+   * Grades one typed answer. Rejects with the server's message when no local
+   * model is running, which is the normal state — callers fall back to
+   * self-assessment rather than treating it as an error.
+   */
+  grade: (questionId: number, answer: string) =>
+    post<Rubric>("/api/grade", { questionId, answer }),
 
   startSession: (chapterId: number, mode: StudyMode) =>
     post<{ id: number }>("/api/sessions", { chapterId, mode }),

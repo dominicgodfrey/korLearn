@@ -46,7 +46,7 @@ func newTestServer(t *testing.T) (*httptest.Server, *store.DB) {
 	}))
 	t.Cleanup(sidecar.Close)
 
-	srv := httptest.NewServer(New(db, tts.New(t.TempDir(), sidecar.URL, "kf_a")).Routes())
+	srv := httptest.NewServer(New(db, tts.New(t.TempDir(), sidecar.URL, "kf_a"), nil).Routes())
 	t.Cleanup(srv.Close)
 	return srv, db
 }
@@ -229,7 +229,7 @@ func TestEmptyChaptersSerializeAsArray(t *testing.T) {
 	}
 	defer db.Close()
 
-	srv := httptest.NewServer(New(db, nil).Routes())
+	srv := httptest.NewServer(New(db, nil, nil).Routes())
 	defer srv.Close()
 
 	resp, err := http.Get(srv.URL + "/api/chapters")

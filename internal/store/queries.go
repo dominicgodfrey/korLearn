@@ -217,6 +217,42 @@ func (db *DB) ChapterPassages(ctx context.Context, chapterID int64) ([]PassageIt
 	return passages, rows.Err()
 }
 
+// GradingContext is everything needed to grade one answer, looked up from the
+// question's id.
+//
+// The client already holds the reference answer, but the grader reads this
+// instead: a request that carries its own marking scheme is one the client can
+// rewrite, and this is also what lets the reference stop being sent to the
+// browser once grading no longer needs it there.
+type GradingContext struct {
+	Question  string
+	Reference string
+	Passage   string
+	ChapterID int64
+	// Position scopes the lexicon handed to the model, so a correction is
+	// never written with vocabulary from a chapter not yet reached.
+	Position int
+}
+
+func (db *DB) GradingContext(ctx context.Context, questionID int64) (GradingContext, error) {
+	var g GradingContext
+	err := db.QueryRowContext(ctx, `
+		SELECT q.q, q.reference, p.korean_text, c.id, c.position
+		FROM passage_questions q
+		JOIN passages p ON p.id = q.passage_id
+		JOIN chapters c ON c.id = p.chapter_id
+		WHERE q.id = ? AND q.retired_at IS NULL AND p.retired_at IS NULL AND c.retired_at IS NULL`,
+		questionID,
+	).Scan(&g.Question, &g.Reference, &g.Passage, &g.ChapterID, &g.Position)
+	if errors.Is(err, sql.ErrNoRows) {
+		return GradingContext{}, fmt.Errorf("passage question %d: %w", questionID, ErrNotFound)
+	}
+	if err != nil {
+		return GradingContext{}, fmt.Errorf("grading context for question %d: %w", questionID, err)
+	}
+	return g, nil
+}
+
 // ModuleProgress is one module's history within a chapter.
 //
 // There is no completion column anywhere: "done" is a finished session in that

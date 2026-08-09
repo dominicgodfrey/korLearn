@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"github.com/dominicgodfrey/korLearn/internal/lexicon"
+	"github.com/dominicgodfrey/korLearn/internal/llm"
 	"github.com/dominicgodfrey/korLearn/internal/stats"
 	"github.com/dominicgodfrey/korLearn/internal/store"
 	"github.com/dominicgodfrey/korLearn/internal/tts"
@@ -22,11 +23,14 @@ type Server struct {
 	// audio may be nil, in which case the tts endpoint reports 503 rather than
 	// the binary refusing to start without a sidecar running.
 	audio *tts.Cache
-	stats *stats.Stats
+	// grader may be nil for the same reason: no local model is the normal
+	// state, and comprehension falls back to self-assessment.
+	grader *llm.Client
+	stats  *stats.Stats
 }
 
-func New(db *store.DB, audio *tts.Cache) *Server {
-	return &Server{db: db, audio: audio, stats: stats.New(db)}
+func New(db *store.DB, audio *tts.Cache, grader *llm.Client) *Server {
+	return &Server{db: db, audio: audio, grader: grader, stats: stats.New(db)}
 }
 
 // Routes returns the mux. Patterns use the method-and-wildcard syntax added in
@@ -48,6 +52,7 @@ func (s *Server) Routes() *http.ServeMux {
 	mux.HandleFunc("PUT /api/sessions/{id}/snapshot", s.putSnapshot)
 	mux.HandleFunc("GET /api/sessions/{id}/snapshot", s.getSnapshot)
 	mux.HandleFunc("GET /api/tts", s.speak)
+	mux.HandleFunc("POST /api/grade", s.grade)
 	mux.HandleFunc("GET /api/stats/chapters", s.chapterGrades)
 	mux.HandleFunc("GET /api/stats/weak", s.weakItems)
 	mux.HandleFunc("GET /api/stats/grammar", s.weakGrammar)

@@ -17,6 +17,7 @@ import (
 
 	"github.com/dominicgodfrey/korLearn/internal/api"
 	"github.com/dominicgodfrey/korLearn/internal/lint"
+	"github.com/dominicgodfrey/korLearn/internal/llm"
 	"github.com/dominicgodfrey/korLearn/internal/seed"
 	"github.com/dominicgodfrey/korLearn/internal/store"
 	"github.com/dominicgodfrey/korLearn/internal/tts"
@@ -44,6 +45,8 @@ func main() {
 	flag.StringVar(&cfg.ttsURL, "tts-url", "http://localhost:8123", "base URL of the Python TTS sidecar")
 	flag.StringVar(&cfg.ttsVoice, "tts-voice", "", "sidecar voice (empty uses the sidecar default)")
 	flag.StringVar(&cfg.webDir, "web", "web/dist", "directory of built frontend assets")
+	flag.StringVar(&cfg.llmURL, "llm-url", "http://localhost:11434", "base URL of the Ollama server")
+	flag.StringVar(&cfg.llmModel, "llm-model", "exaone3.5:7.8b", "model used to grade written answers (empty disables grading)")
 	prewarm := flag.Bool("prewarm", false, "synthesize every vocab word into the audio cache, then exit")
 	flag.Parse()
 
@@ -61,6 +64,8 @@ type config struct {
 	ttsURL      string
 	ttsVoice    string
 	webDir      string
+	llmURL      string
+	llmModel    string
 	prewarm     bool
 }
 
@@ -85,7 +90,21 @@ func run(cfg config) error {
 		return prewarmAudio(context.Background(), db, audio)
 	}
 
-	mux := api.New(db, audio).Routes()
+	// Also a separate process, and also optional. Ollama not running is the
+	// normal state on a fresh machine, so it is reported once here and the
+	// comprehension module falls back to self-assessment rather than the
+	// binary refusing to serve anything.
+	var grader *llm.Client
+	if cfg.llmModel != "" {
+		grader = llm.New(cfg.llmURL, cfg.llmModel)
+		if err := grader.Available(context.Background()); err != nil {
+			log.Printf("written answers will be self-graded: %v", err)
+		} else {
+			log.Printf("grading written answers with %s", cfg.llmModel)
+		}
+	}
+
+	mux := api.New(db, audio, grader).Routes()
 	// Registered last and at the root, so every /api pattern above wins by
 	// specificity and only unmatched paths reach the frontend.
 	mux.Handle("/", api.StaticHandler(cfg.webDir))
