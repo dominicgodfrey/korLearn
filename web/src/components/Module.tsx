@@ -170,9 +170,31 @@ export function SpeakButton({ text }: { text: string }) {
         audio.onerror = () => setBroken(true);
         void audio.play().catch(() => setBroken(true));
       }}
-      className="text-stone-400 transition-colors hover:text-stone-700 dark:hover:text-stone-200"
+      className="inline-block align-middle text-stone-400 transition-colors hover:text-stone-700 dark:hover:text-stone-200"
     >
-      ▸
+      <VolumeIcon />
     </button>
+  );
+}
+
+/** A speaker with two waves. Inherits colour and sits on the text baseline. */
+function VolumeIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+    </svg>
   );
 }

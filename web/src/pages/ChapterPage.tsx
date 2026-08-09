@@ -129,14 +129,38 @@ function ModuleTile({
   const done = (progress?.sessions ?? 0) > 0;
   const playable = available && route !== undefined;
 
+  // A clean run: some completed session of this module got every item right
+  // first try. Compared with a tolerance rather than to 1 exactly, because the
+  // score is an average of floats and equality on those is a trap waiting for
+  // the first chapter whose item count does not divide cleanly.
+  const perfect = (progress?.bestScore ?? 0) >= 0.9995;
+
   const body = (
     <>
       <div className="flex items-baseline gap-2">
-        <span className="text-xs tabular-nums text-stone-400">{spec.step}</span>
+        {perfect ? (
+          <span aria-hidden="true" className="text-sm text-green-700 dark:text-green-400">
+            ✓
+          </span>
+        ) : (
+          <span className="text-xs tabular-nums text-stone-400">{spec.step}</span>
+        )}
         <span className="font-medium">{spec.name}</span>
         {done && (
-          <span className="text-xs text-green-700 dark:text-green-400">
-            done{progress?.bestScore != null && ` · best ${Math.round(progress.bestScore * 100)}%`}
+          <span
+            className={
+              perfect
+                ? "text-xs font-medium text-green-700 dark:text-green-400"
+                : "text-xs text-stone-500"
+            }
+          >
+            {perfect
+              ? "100% — clean run"
+              : progress?.bestScore == null
+                ? // Finished without answering anything: there is no score to
+                  // report, and "best 0%" would be a lie about a blank run.
+                  "done"
+                : `done · best ${Math.round(progress.bestScore * 100)}%`}
           </span>
         )}
         <span className="ml-auto shrink-0 text-xs text-stone-400">
@@ -149,9 +173,11 @@ function ModuleTile({
 
   const shell = [
     "block rounded-lg border px-4 py-3",
-    suggested
-      ? "border-stone-400 bg-white dark:border-stone-600 dark:bg-stone-900"
-      : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900",
+    perfect
+      ? "border-green-600 bg-green-50 dark:border-green-700 dark:bg-green-950"
+      : suggested
+        ? "border-stone-400 bg-white dark:border-stone-600 dark:bg-stone-900"
+        : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900",
     playable
       ? "transition-colors hover:border-stone-500 dark:hover:border-stone-500"
       : "opacity-60",
