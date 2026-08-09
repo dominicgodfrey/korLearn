@@ -29,7 +29,7 @@ content/
     {
       "korean": "안녕하세요",
       "english": ["hello"],            // at least one gloss
-      "pos": "expression",             // noun | verb | adjective | adverb | particle | expression
+      "pos": "expression",             // see below; any non-empty string is accepted
       "speechLevel": "polite",         // deferential | polite | intimate | plain | "" 
       "irregular": null,               // "ㅂ" | "ㄷ" | "ㅅ" | "르" | "으" | "ㄹ" | null
       "notes": ""
@@ -68,6 +68,18 @@ content/
     }
   ]
 }
+```
+
+## Parts of speech
+
+`pos` is required but not validated — the parser takes any non-empty string,
+because a closed list would have to be extended by every textbook. Lesson 1
+uses the categories Integrated Korean itself uses, and later lessons should
+match them rather than invent synonyms:
+
+```
+noun  pronoun  number  verb  adjective  adverb
+particle  counter  copula  interjection  expression
 ```
 
 ## Rules the parser enforces
