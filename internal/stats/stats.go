@@ -148,18 +148,23 @@ func (s *Stats) WeakItems(ctx context.Context, limit int) ([]WeakItem, error) {
 	if limit <= 0 {
 		limit = 20
 	}
+	// A passage question is labelled by the question, not by the passage it
+	// belongs to: "you keep missing this question" is actionable and "you keep
+	// missing this passage" is not. The chapter still comes from the passage,
+	// which is the row that has one.
 	rows, err := s.db.QueryContext(ctx, firstAttemptsCTE+`
 		SELECT f.item_type, f.item_id,
-		       COALESCE(v.korean, e.prompt, p.korean_text, '') AS label,
+		       COALESCE(v.korean, e.prompt, q.q, '') AS label,
 		       COALESCE(v.chapter_id, e.chapter_id, p.chapter_id, 0) AS chapter_id,
 		       COUNT(*)      AS attempts,
 		       SUM(f.correct) AS correct,
 		       MAX(CASE WHEN f.correct = 0 THEN f.created_at END) AS last_missed
 		FROM firsts f
-		LEFT JOIN vocab     v ON f.item_type = 'vocab'            AND v.id = f.item_id
-		LEFT JOIN exercises e ON f.item_type = 'exercise'         AND e.id = f.item_id
-		LEFT JOIN passages  p ON f.item_type = 'passage_question' AND p.id = f.item_id
-		WHERE COALESCE(v.retired_at, e.retired_at, p.retired_at) IS NULL
+		LEFT JOIN vocab             v ON f.item_type = 'vocab'            AND v.id = f.item_id
+		LEFT JOIN exercises         e ON f.item_type = 'exercise'         AND e.id = f.item_id
+		LEFT JOIN passage_questions q ON f.item_type = 'passage_question' AND q.id = f.item_id
+		LEFT JOIN passages          p ON p.id = q.passage_id
+		WHERE COALESCE(v.retired_at, e.retired_at, q.retired_at, p.retired_at) IS NULL
 		GROUP BY f.item_type, f.item_id
 		ORDER BY (CAST(SUM(f.correct) AS REAL) / COUNT(*)) ASC, COUNT(*) DESC
 		LIMIT ?`, limit)

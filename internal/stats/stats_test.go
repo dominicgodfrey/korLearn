@@ -9,11 +9,12 @@ import (
 )
 
 type fixture struct {
-	db      *store.DB
-	stats   *Stats
-	chapter int64
-	vocab   []int64
-	t       *testing.T
+	db       *store.DB
+	stats    *Stats
+	chapter  int64
+	question int64
+	vocab    []int64
+	t        *testing.T
 }
 
 // newFixture loads one chapter of vocab plus a grammar point and an exercise.
@@ -35,6 +36,10 @@ func newFixture(t *testing.T, words ...string) *fixture {
 		Exercises: []seed.Exercise{
 			{Kind: seed.KindFillBlank, GrammarPoint: "fx", Prompt: "___", Answer: []string{"a"}},
 		},
+		Passages: []seed.Passage{{
+			Korean:    "지문",
+			Questions: []seed.PassageQuestion{{Q: "질문이에요?", Reference: "네."}},
+		}},
 	}
 	for _, w := range words {
 		l.Vocab = append(l.Vocab, seed.Vocab{Korean: w, English: []string{w}, POS: "noun"})
@@ -45,6 +50,9 @@ func newFixture(t *testing.T, words ...string) *fixture {
 
 	f := &fixture{db: db, stats: New(db), t: t}
 	if err := db.QueryRow(`SELECT id FROM chapters`).Scan(&f.chapter); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(`SELECT id FROM passage_questions`).Scan(&f.question); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := db.Query(`SELECT id FROM vocab ORDER BY id`)
@@ -386,5 +394,48 @@ func TestCalendarRangeFilter(t *testing.T) {
 	}
 	if len(days) != 0 {
 		t.Errorf("got %d days in an empty range, want 0", len(days))
+	}
+}
+
+// Comprehension attempts point at passage_questions, not at passages. Joining
+// the wrong table gives every one of them an empty label and a chapter id
+// borrowed from an unrelated passage, which is the kind of wrong that looks
+// plausible on screen.
+func TestWeakItemsLabelPassageQuestions(t *testing.T) {
+	f := newFixture(t, "하나")
+	ctx := context.Background()
+
+	id, err := f.db.CreateSession(ctx, &f.chapter, store.ModeComprehension)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.RecordAttempt(ctx, store.Attempt{
+		SessionID: id, ItemType: store.ItemPassageQuestion, ItemID: f.question,
+		Stage: store.StageTyped, Correct: false, OriginalCorrect: false,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.EndSession(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+
+	items, err := f.stats.WeakItems(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found *WeakItem
+	for i := range items {
+		if items[i].ItemType == store.ItemPassageQuestion {
+			found = &items[i]
+		}
+	}
+	if found == nil {
+		t.Fatal("the missed question is not in the weak list")
+	}
+	if found.Label != "질문이에요?" {
+		t.Errorf("label = %q, want the question text", found.Label)
+	}
+	if found.ChapterID != f.chapter {
+		t.Errorf("chapterId = %d, want %d", found.ChapterID, f.chapter)
 	}
 }
