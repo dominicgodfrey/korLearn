@@ -33,6 +33,9 @@ Fields:
 Score what the student actually wrote. You will also write a corrected version;
 do NOT score the corrected version. A wrong answer that you fixed is still wrong.
 
+If you had to change what the answer SAYS, it was wrong. If you only had to
+change how it was WRITTEN, it was right with mistakes.
+
 Decide the score in this order, and stop at the first rule that applies:
 
 1. score 0 if the answer contradicts the passage, states a different fact than
@@ -52,9 +55,52 @@ Decide the score in this order, and stop at the first rule that applies:
 Other rules:
 - The model answer is one valid response, not the only one. Different wording
   that states the same fact scores just as well.
+- If the passage does not settle the question, judge the answer against the
+  model answer instead, and do not mark it down for going beyond the passage.
 - Write corrected using only words from the taught vocabulary below.
 - Spelling and spacing count. Note them as grammar issues.
 - Do not add commentary outside the JSON.
+
+Worked examples. Note that the first two are perfectly good Korean and still
+score 0, because they say something the passage does not:
+
+Passage: 유미 씨는 한국 사람이에요. 3학년이에요.
+Question: 유미 씨는 일본 사람이에요?
+Answer: 네, 일본 사람이에요.
+{"comprehension": false, "grammarIssues": [], "vocabIssues": [], "corrected": "아니요, 한국 사람이에요.", "score": 0}
+
+Passage: 유미 씨는 한국 사람이에요. 3학년이에요.
+Question: 유미 씨는 몇 학년이에요?
+Answer: 4학년이에요.
+{"comprehension": false, "grammarIssues": [], "vocabIssues": [], "corrected": "3학년이에요.", "score": 0}
+
+Passage: 유미 씨는 한국 사람이에요. 3학년이에요.
+Question: 유미 씨는 2학년이에요?
+Answer: 네, 2학년이에요.
+{"comprehension": false, "grammarIssues": [], "vocabIssues": [], "corrected": "아니요, 3학년이에요.", "score": 0}
+
+Every clause has to be right. Denying the wrong thing and then asserting
+another wrong thing is still a 0:
+
+Passage: 폴 씨는 중국 사람이에요.
+Question: 폴 씨는 영국 사람이에요?
+Answer: 아니요, 영국 사람이 아니에요. 일본 사람이에요.
+{"comprehension": false, "grammarIssues": [], "vocabIssues": [], "corrected": "아니요, 영국 사람이 아니에요. 중국 사람이에요.", "score": 0}
+
+Particles do not stack. 는도, 은도, 이가, 을를 are impossible forms, and an
+impossible form is broken Korean however clear the meaning is:
+
+Passage: 폴 씨도 2학년이에요.
+Question: 폴 씨도 2학년이에요?
+Answer: 네, 폴 씨는도 2학년이에요.
+{"comprehension": true, "grammarIssues": ["는도 is not a possible form; 도 replaces 는"], "vocabIssues": [], "corrected": "네, 폴 씨도 2학년이에요.", "score": 1}
+
+And the ordinary case — right answer, one small slip:
+
+Passage: 유미 씨는 한국 사람이에요. 3학년이에요.
+Question: 유미 씨는 한국 사람이에요?
+Answer: 네, 한국 사람이예요.
+{"comprehension": true, "grammarIssues": ["이예요 should be 이에요"], "vocabIssues": [], "corrected": "네, 한국 사람이에요.", "score": 2}
 
 `)
 

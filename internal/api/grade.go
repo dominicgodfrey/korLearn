@@ -50,16 +50,23 @@ func (s *Server) grade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	words := make([]string, 0, len(set.Words))
+	content := make([]string, 0, len(set.Words))
 	for _, word := range set.Words {
 		words = append(words, word.Korean)
+		// Particles and counters never stand alone as a claim, so they are
+		// left out of the dropped-claim check.
+		if word.POS != "particle" && word.POS != "counter" {
+			content = append(content, word.Korean)
+		}
 	}
 
 	rubric, err := s.grader.Grade(r.Context(), llm.Request{
-		Passage:   gc.Passage,
-		Question:  gc.Question,
-		Reference: gc.Reference,
-		Answer:    req.Answer,
-		Lexicon:   words,
+		Passage:      gc.Passage,
+		Question:     gc.Question,
+		Reference:    gc.Reference,
+		Answer:       req.Answer,
+		Lexicon:      words,
+		ContentWords: content,
 	})
 	if err != nil {
 		// The grader being unreachable or unusable is not the user's mistake

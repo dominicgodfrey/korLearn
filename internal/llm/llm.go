@@ -79,6 +79,11 @@ type Request struct {
 	// model so a correction cannot be written with vocabulary from a chapter
 	// they have not reached — the same rule the rest of the app enforces.
 	Lexicon []string
+	// ContentWords is the part of the lexicon that carries meaning rather than
+	// structure: nouns, verbs, numbers, and the like, with particles and
+	// counters left out. Used to notice that a correction deleted one of the
+	// learner's claims — see demoteOnDroppedClaim.
+	ContentWords []string
 }
 
 // maxRepairs is how many times a malformed reply is sent back for repair.
@@ -117,6 +122,8 @@ func (c *Client) Grade(ctx context.Context, req Request) (Rubric, error) {
 
 		rubric, err := parseRubric(raw)
 		if err == nil {
+			rubric = demoteOnPolarityFlip(req.Answer, rubric)
+			rubric = demoteOnDroppedClaim(req, rubric)
 			return rubric, nil
 		}
 		lastErr = err
@@ -204,4 +211,92 @@ func (c *Client) generate(ctx context.Context, prompt string) (string, error) {
 		return "", fmt.Errorf("decode ollama response: %w", err)
 	}
 	return out.Response, nil
+}
+
+// yes and no are the answer-initial polarity markers. 아니에요 is deliberately
+// absent: it is the negative copula, which can appear in a perfectly
+// affirmative answer, and treating it as "no" would flip correct answers.
+var (
+	yes = []string{"네", "예"}
+	no  = []string{"아니요", "아니오"}
+)
+
+// demoteOnPolarityFlip scores an answer 0 when the correction reverses its
+// yes/no.
+//
+// Measured on the golden set: the model reads 네 where the passage requires
+// 아니요, writes the right correction, names no issues, and scores it 2 anyway.
+// Its analysis is right and only the number is wrong — so the number is taken
+// away from it here. Comparing two short strings for 네 versus 아니요 is exact,
+// which is the whole reason this is not another paragraph of prompt.
+func demoteOnPolarityFlip(answer string, r Rubric) Rubric {
+	flipped := (hasAny(answer, yes) && hasAny(r.Corrected, no)) ||
+		(hasAny(answer, no) && hasAny(r.Corrected, yes))
+	if !flipped || r.Score == 0 {
+		return r
+	}
+
+	r.Score = 0
+	r.Comprehension = false
+	r.GrammarIssues = append(r.GrammarIssues,
+		"The answer says the opposite of what the passage says.")
+	return r
+}
+
+// hasAny reports whether text opens with one of the given markers. Anchored to
+// the start because 네 and 예 turn up inside ordinary words — 선생님, 예요 —
+// and a substring search would see polarity in half the answers in the app.
+func hasAny(text string, markers []string) bool {
+	trimmed := strings.TrimLeft(strings.TrimSpace(text), "\"'“‘")
+	for _, m := range markers {
+		if strings.HasPrefix(trimmed, m) {
+			// Only when it stands alone as the opening word, so 네가 or
+			// 예의 are not read as an answer of "yes".
+			rest := strings.TrimPrefix(trimmed, m)
+			if rest == "" || strings.ContainsAny(rest[:1], " ,.!?、，。") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// demoteOnDroppedClaim scores an answer 0 when the correction had to delete one
+// of the words the learner asserted.
+//
+// The observation this rests on is that the model's analysis is reliable while
+// its scoring is not: on the golden set it reads 일본 where the passage says
+// 중국, writes a correction saying 중국, and then scores the answer 2. If
+// putting the sentence right meant taking a taught content word out of it, the
+// answer claimed something it should not have, whatever number came back.
+//
+// Deletions only. A correction that ADDS words is usually just filling out a
+// terse answer into a full sentence, which is not a mistake — treating that as
+// evidence would fail every correct short answer in the app.
+func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
+	if r.Score < 2 {
+		return r
+	}
+
+	var dropped []string
+	for _, word := range req.ContentWords {
+		// One-syllable entries are skipped: they turn up inside unrelated
+		// words constantly, and a false demotion punishes a correct answer,
+		// which is far worse than the lenient grade it would be replacing.
+		if len([]rune(word)) < 2 {
+			continue
+		}
+		if strings.Contains(req.Answer, word) && !strings.Contains(r.Corrected, word) {
+			dropped = append(dropped, word)
+		}
+	}
+	if len(dropped) == 0 {
+		return r
+	}
+
+	r.Score = 0
+	r.Comprehension = false
+	r.VocabIssues = append(r.VocabIssues,
+		"The passage does not say "+strings.Join(dropped, ", ")+".")
+	return r
 }

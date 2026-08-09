@@ -165,3 +165,80 @@ func TestGradeRejectsNonKoreanWithoutAsking(t *testing.T) {
 		t.Errorf("Korean text did not reach the model")
 	}
 }
+
+// The model's analysis is reliable and its scoring is not, so two verdicts are
+// taken away from it. Both are exact string facts about what it already wrote,
+// which is the only reason they belong in code rather than in the prompt.
+func TestDemoteOnPolarityFlip(t *testing.T) {
+	pass := Rubric{Score: 2, Comprehension: true, Corrected: "아니요, 1학년이에요."}
+
+	got := demoteOnPolarityFlip("네, 2학년이에요.", pass)
+	if got.Score != 0 || got.Comprehension {
+		t.Errorf("네 corrected to 아니요 scored %d, want 0", got.Score)
+	}
+
+	// The other direction too.
+	got = demoteOnPolarityFlip("아니요, 학생이에요.", Rubric{Score: 3, Corrected: "네, 학생이에요."})
+	if got.Score != 0 {
+		t.Errorf("아니요 corrected to 네 scored %d, want 0", got.Score)
+	}
+
+	// Agreement is left alone.
+	keep := Rubric{Score: 2, Comprehension: true, Corrected: "네, 한국 사람이에요."}
+	if got := demoteOnPolarityFlip("네, 한국 사람이예요.", keep); got.Score != 2 {
+		t.Errorf("matching polarity scored %d, want the model's 2", got.Score)
+	}
+
+	// 아니에요 is the negative copula, not a "no". An affirmative answer whose
+	// correction happens to contain it must not be flipped to zero.
+	notNo := Rubric{Score: 3, Corrected: "네, 한국 사람이 아니에요."}
+	if got := demoteOnPolarityFlip("네, 한국 사람이 아니에요.", notNo); got.Score != 3 {
+		t.Errorf("아니에요 was read as 아니요: scored %d, want 3", got.Score)
+	}
+
+	// 네 and 예 turn up inside ordinary words; only a standalone opener counts.
+	inWord := Rubric{Score: 3, Corrected: "아니요, 선생님이 아니에요."}
+	if got := demoteOnPolarityFlip("선생님이에요.", inWord); got.Score != 3 {
+		t.Errorf("네 inside 선생님 was read as polarity: scored %d, want 3", got.Score)
+	}
+}
+
+func TestDemoteOnDroppedClaim(t *testing.T) {
+	req := Request{
+		Answer:       "아니요, 영국 사람이 아니에요. 일본 사람이에요.",
+		ContentWords: []string{"영국", "일본", "중국", "사람", "학생", "저"},
+	}
+	dropped := Rubric{Score: 2, Comprehension: true, Corrected: "아니요, 영국 사람이 아니에요. 중국 사람이에요."}
+
+	got := demoteOnDroppedClaim(req, dropped)
+	if got.Score != 0 || got.Comprehension {
+		t.Errorf("a correction that deleted 일본 scored %d, want 0", got.Score)
+	}
+	if len(got.VocabIssues) == 0 {
+		t.Error("the demotion did not say which claim was dropped")
+	}
+
+	// Adding words is filling out a terse answer, not fixing a wrong claim.
+	// Demoting on it would fail every correct short answer in the app.
+	terse := Request{
+		Answer:       "아니요, 1학년이에요.",
+		ContentWords: []string{"1학년", "2학년", "학생"},
+	}
+	expanded := Rubric{Score: 3, Comprehension: true, Corrected: "아니요, 2학년이 아니에요. 1학년이에요."}
+	if got := demoteOnDroppedClaim(terse, expanded); got.Score != 3 {
+		t.Errorf("an expanded correction scored %d, want the model's 3", got.Score)
+	}
+
+	// One-syllable entries are skipped: they appear inside unrelated words, and
+	// a false demotion punishes a correct answer.
+	short := Request{Answer: "저는 학생이에요.", ContentWords: []string{"저", "이"}}
+	if got := demoteOnDroppedClaim(short, Rubric{Score: 3, Corrected: "학생이에요."}); got.Score != 3 {
+		t.Errorf("a one-syllable word triggered a demotion: scored %d", got.Score)
+	}
+
+	// Nothing to do when the model already failed it.
+	already := Rubric{Score: 0, Corrected: "아니요, 중국 사람이에요."}
+	if got := demoteOnDroppedClaim(req, already); got.Score != 0 || len(got.VocabIssues) != 0 {
+		t.Error("an already-failed rubric was modified")
+	}
+}

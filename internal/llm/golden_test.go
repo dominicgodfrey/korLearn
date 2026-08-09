@@ -19,15 +19,18 @@ import (
 var (
 	goldenModel = flag.String("llm.model", "exaone3.5:7.8b", "model to grade with")
 	goldenURL   = flag.String("llm.url", "http://localhost:11434", "ollama base URL")
-	// The floor, not the target. Set from a measured run: below this something
-	// has regressed; a couple of points of drift between runs is the model
-	// being a model.
-	goldenFloor = flag.Float64("llm.floor", 0.80, "minimum share of cases that must match")
+	// The floor, not the target. exaone3.5:7.8b measures 97% and repeats it;
+	// 90% leaves room for a model release to drift without crying wolf, while
+	// still catching a prompt change that undoes any of the work behind it.
+	goldenFloor = flag.Float64("llm.floor", 0.90, "minimum share of cases that must match")
 )
 
 type goldenFile struct {
 	Lexicon []string `json:"lexicon"`
-	Cases   []struct {
+	// Particles are removed from the content words, the same way the API
+	// filters the lexicon by part of speech before handing it to the grader.
+	Particles []string `json:"particles"`
+	Cases     []struct {
 		Name        string `json:"name"`
 		Question    string `json:"question"`
 		Reference   string `json:"reference"`
@@ -50,6 +53,17 @@ func TestGoldenGradingSet(t *testing.T) {
 		t.Fatal("golden set is empty")
 	}
 
+	particle := make(map[string]bool, len(golden.Particles))
+	for _, p := range golden.Particles {
+		particle[p] = true
+	}
+	var content []string
+	for _, w := range golden.Lexicon {
+		if !particle[w] {
+			content = append(content, w)
+		}
+	}
+
 	client := New(*goldenURL, *goldenModel)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
@@ -63,10 +77,11 @@ func TestGoldenGradingSet(t *testing.T) {
 
 	for _, tc := range golden.Cases {
 		rubric, err := client.Grade(ctx, Request{
-			Question:  tc.Question,
-			Reference: tc.Reference,
-			Answer:    tc.Answer,
-			Lexicon:   golden.Lexicon,
+			Question:     tc.Question,
+			Reference:    tc.Reference,
+			Answer:       tc.Answer,
+			Lexicon:      golden.Lexicon,
+			ContentWords: content,
 		})
 		if err != nil {
 			// Distinguished from a wrong verdict on purpose: a grader that
