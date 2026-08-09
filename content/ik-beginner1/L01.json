@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 2,
+  "book": "Integrated Korean Beginner 1",
+  "lesson": 1,
+  "position": 1,
+  "title": "인사 — Greetings",
+  "intro": "Introducing yourself and asking who someone is. By the end of this chapter you can say your name, your year in school, and your nationality; ask someone else theirs; and answer a yes/no question either way. The grammar is the equation sentence — 'A is B' — with the topic marker 은/는 in front of it, its negative form with 이/가 아니에요, and the 도 particle for 'me too'. You also get the pattern behind country names: add 어 for the language, add 사람 for the nationality.",
+  "allowExtra": [
+    "저는",
+    "저도",
+    "씨는",
+    "씨도",
+    "뭐예요",
+    "그래요",
+    "1과",
+    "마이클",
+    "유미",
+    "스티브",
+    "소피아",
+    "수잔"
+  ],
+  "coverageExempt": ["일", "이", "삼", "사", "과", "학년", "도", "은/는", "이/가", "그렇다"],
+  "vocab": [
+    { "korean": "1학년", "english": ["freshman", "first-year student"], "pos": "noun", "irregular": null },
+    { "korean": "2학년", "english": ["sophomore", "second-year student"], "pos": "noun", "irregular": null },
+    { "korean": "3학년", "english": ["junior", "third-year student"], "pos": "noun", "irregular": null },
+    { "korean": "4학년", "english": ["senior", "fourth-year student"], "pos": "noun", "irregular": null },
+    { "korean": "대학생", "english": ["college student"], "pos": "noun", "irregular": null },
+    { "korean": "미국", "english": ["the United States"], "pos": "noun", "irregular": null },
+    { "korean": "사람", "english": ["person", "people"], "pos": "noun", "irregular": null },
+    { "korean": "인사", "english": ["greeting"], "pos": "noun", "irregular": null },
+    { "korean": "학년", "english": ["school year", "year in school"], "pos": "noun", "irregular": null },
+    { "korean": "학생", "english": ["student"], "pos": "noun", "irregular": null },
+    { "korean": "한국", "english": ["Korea"], "pos": "noun", "irregular": null },
+    { "korean": "선생님", "english": ["teacher"], "pos": "noun", "speechLevel": "deferential", "irregular": null },
+    { "korean": "씨", "english": ["Mr.", "Ms."], "pos": "noun", "irregular": null,
+      "notes": "Attached to a person's name for courtesy: 유미 씨. Never used with your own name." },
+    { "korean": "영국", "english": ["the United Kingdom"], "pos": "noun", "irregular": null },
+    { "korean": "영어", "english": ["the English language"], "pos": "noun", "irregular": null },
+    { "korean": "이름", "english": ["name"], "pos": "noun", "irregular": null },
+    { "korean": "일본", "english": ["Japan"], "pos": "noun", "irregular": null },
+    { "korean": "중국", "english": ["China"], "pos": "noun", "irregular": null },
+    { "korean": "클래스", "english": ["class"], "pos": "noun", "irregular": null },
+    { "korean": "한국어", "english": ["the Korean language"], "pos": "noun", "irregular": null,
+      "notes": "한국말 is the same word in colloquial speech. 한국어 is the one used inside longer noun phrases: 한국어 선생님, 한국어 클래스." },
+
+    { "korean": "저", "english": ["I", "me"], "pos": "pronoun", "speechLevel": "deferential", "irregular": null,
+      "notes": "Humble. 나 is the plain equivalent." },
+    { "korean": "뭐", "english": ["what"], "pos": "pronoun", "irregular": null,
+      "notes": "Contracted from 무엇 (무엇 > 무어 > 뭐)." },
+
+    { "korean": "일", "english": ["one", "1"], "pos": "number", "irregular": null, "notes": "Sino-Korean." },
+    { "korean": "이", "english": ["two", "2"], "pos": "number", "irregular": null, "notes": "Sino-Korean." },
+    { "korean": "삼", "english": ["three", "3"], "pos": "number", "irregular": null, "notes": "Sino-Korean." },
+    { "korean": "사", "english": ["four", "4"], "pos": "number", "irregular": null, "notes": "Sino-Korean." },
+
+    { "korean": "안녕하다", "english": ["to be well"], "pos": "adjective", "irregular": null,
+      "notes": "안녕하세요 is the greeting: 'Hi', 'Hello', 'How are you?'" },
+    { "korean": "그렇다", "english": ["to be so"], "pos": "adjective", "irregular": "ㅎ",
+      "notes": "그래요 — 'That's right', or as a question 'Is that right?'" },
+    { "korean": "반갑다", "english": ["to be glad"], "pos": "adjective", "irregular": "ㅂ",
+      "notes": "반갑습니다 — 'Glad to meet you.'" },
+
+    { "korean": "이다", "english": ["to be (equation)"], "pos": "copula", "irregular": null,
+      "notes": "이에요 after a consonant, 예요 after a vowel." },
+    { "korean": "아니다", "english": ["to not be (negative equation)"], "pos": "copula", "irregular": null,
+      "notes": "아니에요. Takes 이/가 on the noun in front of it, not 은/는." },
+
+    { "korean": "과", "english": ["lesson", "chapter"], "pos": "counter", "irregular": null,
+      "notes": "Counts lessons: 1과, 2과." },
+
+    { "korean": "도", "english": ["also", "too"], "pos": "particle", "irregular": null,
+      "notes": "Replaces 은/는 rather than stacking with it." },
+    { "korean": "은/는", "english": ["topic particle (\"as for\")"], "pos": "particle", "irregular": null,
+      "notes": "은 after a consonant, 는 after a vowel." },
+    { "korean": "이/가", "english": ["subject particle"], "pos": "particle", "irregular": null,
+      "notes": "이 after a consonant, 가 after a vowel. Often dropped in conversation." },
+
+    { "korean": "네", "english": ["yes", "I see", "okay"], "pos": "adverb", "irregular": null,
+      "notes": "예 is an alternative form." },
+    { "korean": "아니요", "english": ["no"], "pos": "adverb", "irregular": null },
+
+    { "korean": "아", "english": ["oh"], "pos": "interjection", "irregular": null }
+  ],
+  "grammarPoints": [
+    {
+      "id": "g1-1-equation",
+      "title": "N1은/는 N2이에요/예요",
+      "explanation": "The equation sentence: N1 is N2. The topic marker 은/는 goes on the first noun and the copula on the second — 은 and 이에요 after a consonant, 는 and 예요 after a vowel. Korean puts the topic first and the comment about it second, and the copula attaches directly to the noun with no space. The topic is dropped whenever context already supplies it, which is why an answer about yourself is usually just 1학년이에요 rather than 저는 1학년이에요.",
+      "example": { "korean": "저는 1학년이에요.", "english": "I'm a freshman." }
+    },
+    {
+      "id": "g1-2-also",
+      "title": "N도",
+      "explanation": "도 marks the noun as one more of the same: 'also', 'too'. It replaces 은/는 rather than sitting next to it — 저도, never 저는도. Attach it directly to the noun, with no space and no change of form after a consonant or a vowel.",
+      "example": { "korean": "저도 1학년이에요.", "english": "I'm a freshman too." }
+    },
+    {
+      "id": "g1-3-nationality",
+      "title": "N어 / N 사람",
+      "explanation": "Country names build two more words. Add 어 with no space for the language, and add 사람 with a space for the nationality: 한국 gives 한국어 and 한국 사람. Two exceptions to memorize: the language of 미국 is 영어, not 미국어, which is not a word at all; and 일본 shortens to 일어 as often as 일본어.",
+      "example": { "korean": "미국 사람이에요. 영어 선생님이에요.", "english": "I'm American. I'm an English teacher." }
+    },
+    {
+      "id": "g1-4-yes-no",
+      "title": "네 / 아니요",
+      "explanation": "A statement becomes a yes/no question by raising the intonation at the end — the words do not move. Answer with 네 if the content of the question is true and 아니요 if it is false. Korean is agreeing or disagreeing with the sentence rather than with you, which matters most for a negative question: 네 there means 'right, it isn't'.",
+      "example": { "korean": "한국 사람이에요? 네, 한국 사람이에요.", "english": "Are you Korean? Yes, I'm Korean." }
+    },
+    {
+      "id": "g1-5-negation",
+      "title": "N1은/는 N2이/가 아니에요",
+      "explanation": "The negative equation: N1 is not N2. The second noun takes the subject particle 이/가 here, not the copula — 이 after a consonant, 가 after a vowel — and 아니에요 is a separate word after it. This is the one place in the chapter where the noun before the verb is marked with 이/가 rather than joined to 이에요/예요.",
+      "example": { "korean": "저는 2학년이 아니에요.", "english": "I'm not a sophomore." }
+    }
+  ],
+  "exercises": [
+    { "kind": "fill_blank", "grammarPoint": "g1-1-equation", "prompt": "저___ 학생이에요.", "answer": ["는"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-1-equation", "prompt": "마이클___ 1학년이에요.", "answer": ["은"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-1-equation", "prompt": "유미 씨는 한국 사람___.", "answer": ["이에요"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-1-equation", "prompt": "저는 소피아___.", "answer": ["예요"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-2-also", "prompt": "스티브는 3학년이에요. 저___ 3학년이에요.", "answer": ["도"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-2-also", "prompt": "유미는 대학생이에요. 마이클___ 대학생이에요.", "answer": ["도"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-3-nationality", "prompt": "중국 사람이에요. ___ 선생님이에요.", "answer": ["중국어"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-3-nationality", "prompt": "미국 사람이에요. ___ 선생님이에요.", "answer": ["영어"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-4-yes-no", "prompt": "일본 사람이에요? ___, 한국 사람이에요.", "answer": ["아니요"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-4-yes-no", "prompt": "대학생이에요? ___, 대학생이에요.", "answer": ["네"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-5-negation", "prompt": "저는 4학년___ 아니에요.", "answer": ["이"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-5-negation", "prompt": "소피아 씨는 한국어 선생님이 ___.", "answer": ["아니에요"] },
+    {
+      "kind": "matching",
+      "grammarPoint": "g1-3-nationality",
+      "prompt": "Match each country to the language spoken there.",
+      "answer": ["한국어"],
+      "payload": {
+        "pairs": [
+          ["한국", "한국어"],
+          ["미국", "영어"],
+          ["일본", "일본어"],
+          ["중국", "중국어"]
+        ]
+      }
+    },
+    {
+      "kind": "matching",
+      "prompt": "Match each word to its meaning.",
+      "answer": ["학생"],
+      "payload": {
+        "pairs": [
+          ["학생", "student"],
+          ["선생님", "teacher"],
+          ["대학생", "college student"],
+          ["이름", "name"],
+          ["사람", "person"],
+          ["인사", "greeting"]
+        ]
+      }
+    }
+  ],
+  "passages": [
+    {
+      "korean": "안녕하세요. 저는 마이클이에요. 미국 사람이에요. 1학년 대학생이에요. 한국어 클래스 학생이에요. 한국어 선생님은 영어 선생님이 아니에요.",
+      "questions": [
+        {
+          "q": "마이클 씨는 2학년이에요?",
+          "reference": "아니요, 2학년이 아니에요. 1학년이에요.",
+          "grammarPoints": ["g1-4-yes-no", "g1-5-negation"]
+        },
+        {
+          "q": "마이클 씨는 한국 사람이에요?",
+          "reference": "아니요, 한국 사람이 아니에요. 미국 사람이에요.",
+          "grammarPoints": ["g1-4-yes-no", "g1-5-negation"]
+        },
+        {
+          "q": "마이클 씨는 한국어 클래스 학생이에요?",
+          "reference": "네, 한국어 클래스 학생이에요.",
+          "grammarPoints": ["g1-1-equation", "g1-4-yes-no"]
+        },
+        {
+          "q": "1과 이름이 뭐예요?",
+          "reference": "인사예요. 1과 이름은 인사예요.",
+          "grammarPoints": ["g1-1-equation"]
+        }
+      ]
+    },
+    {
+      "korean": "유미 씨는 한국 사람이에요. 3학년이에요. 스티브 씨도 3학년이에요. 소피아 씨는 영국 사람이 아니에요. 중국 사람이에요. 소피아 씨는 2학년이에요.",
+      "questions": [
+        {
+          "q": "스티브 씨도 3학년이에요?",
+          "reference": "네, 스티브 씨도 3학년이에요.",
+          "grammarPoints": ["g1-2-also", "g1-4-yes-no"]
+        },
+        {
+          "q": "소피아 씨는 영국 사람이에요?",
+          "reference": "아니요, 영국 사람이 아니에요. 중국 사람이에요.",
+          "grammarPoints": ["g1-5-negation", "g1-3-nationality"]
+        },
+        {
+          "q": "소피아 씨는 3학년이에요?",
+          "reference": "아니요, 3학년이 아니에요. 2학년이에요.",
+          "grammarPoints": ["g1-4-yes-no", "g1-5-negation"]
+        }
+      ]
+    },
+    {
+      "korean": "아, 안녕하세요. 반갑습니다. 이름이 뭐예요? 저는 수잔이에요. 4학년이에요. 일본 사람이에요? 아니요, 일본 사람이 아니에요. 미국 사람이에요. 아, 그래요.",
+      "questions": [
+        {
+          "q": "이름이 뭐예요?",
+          "reference": "수잔이에요. 저는 수잔이에요.",
+          "grammarPoints": ["g1-1-equation"]
+        },
+        {
+          "q": "수잔 씨는 일본 사람이에요?",
+          "reference": "아니요, 일본 사람이 아니에요. 미국 사람이에요.",
+          "grammarPoints": ["g1-4-yes-no", "g1-5-negation"]
+        },
+        {
+          "q": "수잔 씨는 4학년이에요?",
+          "reference": "네, 4학년이에요.",
+          "grammarPoints": ["g1-1-equation", "g1-4-yes-no"]
+        }
+      ]
+    }
+  ]
+}
