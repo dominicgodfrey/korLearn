@@ -102,6 +102,10 @@ field means content that never appears in study:
 - Every passage question needs a `reference` answer — it is what the grader
   compares against, and it is never shown before answering.
 - `grammarPoints` on a question must name ids declared in the same file.
+- Text is normalized to Unicode NFC on load, so decomposed Hangul pasted from
+  another tool is safe.
+
+All problems in a file are reported at once, not one per run.
 
 ## The coverage rule
 
@@ -120,11 +124,8 @@ proof: nothing can force an answer to use the pattern, and the grader's rubric
 is what notices when one dodges it.
 
 `coverageExempt` excuses a word from the rule. Keep the list short enough to
-read.
-- Text is normalized to Unicode NFC on load, so decomposed Hangul pasted from
-  another tool is safe.
-
-All problems in a file are reported at once, not one per run.
+read. In practice the exemptions are of one kind: entries that never appear as
+a standalone token in running text — bare numerals, counters, and particles.
 
 ## Editing content
 
