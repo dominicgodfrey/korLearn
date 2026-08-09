@@ -84,3 +84,26 @@ therefore slow; every one after is not.
 Point the Go binary at it with `-tts-url` (default `http://localhost:8123`).
 Results are cached to disk by the Go side, so each distinct string is only ever
 synthesized once.
+
+With the sidecar up, warm the whole curriculum before studying:
+
+```bash
+go run ./cmd/korlearn -content content -prewarm
+```
+
+That synthesizes every vocabulary word, grammar example and passage — the three
+things with a play button — and exits. Lesson 1 is 46 clips in about 19 seconds
+including model load. Reruns skip whatever is already cached, so it is cheap to
+repeat after adding a lesson.
+
+Measured on this machine: ~29s for the first request (model load), then
+370-680ms per clip. Nothing waits on the model twice.
+
+## A third Windows trap
+
+MeloTTS prints the sentences it has split out, and a Windows console is cp1252,
+so printing Hangul raises `UnicodeEncodeError` **from inside the library** and
+every Korean request fails with a 500 that blames synthesis. `server.py` passes
+`quiet=True` to suppress those prints, and reconfigures stdout and stderr to
+UTF-8 with `errors="replace"` so that any other library printing Korean loses a
+log line rather than the request.

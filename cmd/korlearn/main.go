@@ -149,19 +149,46 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 
 	var done, failed int
 	for _, c := range chapters {
+		// Everything with a play button next to it, not only the word list:
+		// the grammar module speaks its examples and comprehension speaks its
+		// passages, and a warm cache that stops at vocabulary still leaves two
+		// modules waiting on the model.
+		var texts []string
+
 		vocab, err := db.ChapterVocab(ctx, c.ID)
 		if err != nil {
 			return err
 		}
 		for _, v := range vocab {
-			if _, err := audio.Path(ctx, v.Korean); err != nil {
-				log.Printf("  %s: %v", v.Korean, err)
+			texts = append(texts, v.Korean)
+		}
+
+		points, err := db.ChapterGrammar(ctx, c.ID)
+		if err != nil {
+			return err
+		}
+		for _, p := range points {
+			texts = append(texts, p.ExampleKorean)
+		}
+
+		passages, err := db.ChapterPassages(ctx, c.ID)
+		if err != nil {
+			return err
+		}
+		for _, p := range passages {
+			texts = append(texts, p.Korean)
+		}
+
+		for _, text := range texts {
+			if _, err := audio.Path(ctx, text); err != nil {
+				log.Printf("  %s: %v", text, err)
 				failed++
 				continue
 			}
 			done++
 		}
-		log.Printf("chapter %d (%s): %d words", c.Position, c.Title, len(vocab))
+		log.Printf("chapter %d (%s): %d words, %d examples, %d passages",
+			c.Position, c.Title, len(vocab), len(points), len(passages))
 	}
 
 	log.Printf("prewarm complete: %d synthesized or cached, %d failed", done, failed)

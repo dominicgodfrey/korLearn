@@ -40,6 +40,16 @@ os.chdir(tempfile.gettempdir())
 
 import soundfile as sf
 
+# Belt to the quiet=True brace. A Windows console is cp1252, and any library
+# that prints Hangul — several in this dependency tree do, on paths we do not
+# control — otherwise takes the request down with a UnicodeEncodeError. Losing
+# a log line to a replacement character is always better than losing audio.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):  # already wrapped, or not a TextIO
+        pass
+
 log = logging.getLogger("tts")
 
 # Bounds the work a single request can ask for. The Go side caps text length
@@ -85,7 +95,11 @@ class Synthesizer:
             else:
                 speaker_id = next(iter(self._speakers.values()))
 
-            audio = self._model.tts_to_file(text, speaker_id, None, speed=1.0)
+            # quiet=True suppresses MeloTTS printing the split sentences and a
+            # progress bar. Not cosmetic: on Windows the console is cp1252, so
+            # printing Hangul raises UnicodeEncodeError from inside the
+            # library and every Korean request fails with 500.
+            audio = self._model.tts_to_file(text, speaker_id, None, speed=1.0, quiet=True)
 
         buf = io.BytesIO()
         # PCM_16 so browsers can play it back without conversion.
