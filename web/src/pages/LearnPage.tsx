@@ -12,7 +12,16 @@ interface Card {
   stage: "mc" | "typed";
 }
 
-const CHECKPOINT_EVERY = 10;
+/** One answer, kept so the checkpoint can show it back. */
+interface Result {
+  word: VocabItem;
+  stage: "mc" | "typed";
+  correct: boolean;
+  /** What you chose or typed. Empty only if the answer was left blank. */
+  given: string;
+}
+
+const CHECKPOINT_EVERY = 5;
 
 export function LearnPage() {
   const chapterId = Number(useParams().id);
@@ -67,6 +76,10 @@ function Ladder({
   );
   const [mastered, setMastered] = useState(0);
   const [answered, setAnswered] = useState(0);
+  // The answers since the last checkpoint. Cleared when one is dismissed, so
+  // a checkpoint always shows the run you just did rather than the whole
+  // session — five rows you can actually read.
+  const [recent, setRecent] = useState<Result[]>([]);
   const [checkpoint, setCheckpoint] = useState(false);
 
   const { record, finish, error } = useSession(chapterId, "vocab_learn");
@@ -99,6 +112,7 @@ function Ladder({
     });
     if (correct && stage === "typed") setMastered((n) => n + 1);
 
+    setRecent((r) => [...r, { word: card.word, stage, correct, given: typed }]);
     setAnswered((n) => {
       const total = n + 1;
       if (total % CHECKPOINT_EVERY === 0) setCheckpoint(true);
@@ -140,7 +154,11 @@ function Ladder({
           mastered={mastered}
           total={words.length}
           remaining={queue.length}
-          onContinue={() => setCheckpoint(false)}
+          results={recent}
+          onContinue={() => {
+            setCheckpoint(false);
+            setRecent([]);
+          }}
         />
       ) : card.stage === "mc" ? (
         <MultipleChoice
@@ -160,27 +178,71 @@ function Ladder({
   );
 }
 
+/**
+ * Every few answers, what you just got right and wrong.
+ *
+ * The list is shown rather than hidden behind a toggle: five rows is a glance,
+ * and a wrong answer you have to click to see is a wrong answer you skip. The
+ * button is the only thing you must interact with, so it stays a pause rather
+ * than a quiz.
+ */
 function Checkpoint({
   mastered,
   total,
   remaining,
+  results,
   onContinue,
 }: {
   mastered: number;
   total: number;
   remaining: number;
+  results: Result[];
   onContinue: () => void;
 }) {
+  const right = results.filter((r) => r.correct).length;
+
   return (
     <div className="rounded-lg border border-stone-300 bg-white px-5 py-6 dark:border-stone-700 dark:bg-stone-900">
       <h2 className="text-lg font-semibold">Checkpoint</h2>
-      <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">
-        {mastered} of {total} words typed correctly. {remaining} still in the deck.
+      <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">
+        {right} of {results.length} right just now. {mastered} of {total} words typed
+        correctly so far, {remaining} still in the deck.
       </p>
+
+      <ul className="mt-4 space-y-2">
+        {results.map((r, i) => (
+          <li
+            key={`${r.word.id}-${i}`}
+            className="flex items-baseline gap-3 border-b border-stone-100 pb-2 last:border-0 dark:border-stone-800"
+          >
+            <span
+              aria-label={r.correct ? "correct" : "wrong"}
+              className={
+                r.correct
+                  ? "text-green-700 dark:text-green-400"
+                  : "text-red-700 dark:text-red-400"
+              }
+            >
+              {r.correct ? "✓" : "✗"}
+            </span>
+            <span className="font-korean text-lg">{r.word.korean}</span>
+            <span className="text-sm text-stone-500">{r.word.english.join(", ")}</span>
+            {!r.correct && (
+              <span className="ml-auto shrink-0 text-right text-sm text-stone-500">
+                you said{" "}
+                <span className={r.stage === "typed" ? "font-korean" : undefined}>
+                  {r.given.trim() === "" ? "nothing" : r.given}
+                </span>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+
       <button
         type="button"
         onClick={onContinue}
-        className="mt-4 rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
+        className="mt-5 rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
       >
         Keep going
       </button>

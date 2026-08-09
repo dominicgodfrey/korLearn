@@ -168,7 +168,7 @@ function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
         onClick={onNext}
         className="mt-5 rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
       >
-        Practise this
+        Practice this
       </button>
     </div>
   );

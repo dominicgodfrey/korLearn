@@ -56,7 +56,7 @@ export const MODULES: ModuleSpec[] = [
     mode: "conversation",
     step: 5,
     name: "Conversation",
-    summary: "Practise back and forth, limited to what you have been taught.",
+    summary: "Practice back and forth, limited to what you have been taught.",
     requires: (c) => c.vocab > 0,
     missing: "no vocabulary",
   },
