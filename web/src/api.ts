@@ -108,6 +108,55 @@ export interface Passage {
   questions: PassageQuestion[];
 }
 
+export interface ChapterGrade {
+  chapterId: number;
+  position: number;
+  title: string;
+  sessions: number;
+  /** Null until a session has been completed. */
+  averageScore: number | null;
+  bestScore: number | null;
+  lastStudiedAt: string | null;
+  deadlineAt: string | null;
+}
+
+export interface TrendPoint {
+  sessionId: number;
+  mode: StudyMode;
+  endedAt: string;
+  score: number;
+}
+
+export interface WeakItem {
+  itemType: "vocab" | "exercise" | "passage_question";
+  itemId: number;
+  label: string;
+  chapterId: number;
+  attempts: number;
+  correct: number;
+  accuracy: number;
+  lastMissedAt: string | null;
+}
+
+export interface WeakGrammarPoint {
+  grammarPointId: number;
+  slug: string;
+  title: string;
+  attempts: number;
+  correct: number;
+  accuracy: number;
+}
+
+export interface CalendarDay {
+  /** YYYY-MM-DD. Days with no practice are absent, not zero. */
+  day: string;
+  sessions: number;
+  attempts: number;
+  items: number;
+  correct: number;
+  accuracy: number;
+}
+
 /** Which rung of the mastery ladder an attempt was made on. */
 export type Stage = "flip" | "mc" | "typed";
 
@@ -158,6 +207,12 @@ export const api = {
   grammar: (id: number) => get<GrammarPoint[]>(`/api/chapters/${id}/grammar`),
   exercises: (id: number) => get<Exercise[]>(`/api/chapters/${id}/exercises`),
   passages: (id: number) => get<Passage[]>(`/api/chapters/${id}/passages`),
+
+  chapterGrades: () => get<ChapterGrade[]>("/api/stats/chapters"),
+  chapterTrend: (id: number) => get<TrendPoint[]>(`/api/chapters/${id}/trend`),
+  weakItems: (limit = 10) => get<WeakItem[]>(`/api/stats/weak?limit=${limit}`),
+  weakGrammar: (limit = 10) => get<WeakGrammarPoint[]>(`/api/stats/grammar?limit=${limit}`),
+  calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
 
   startSession: (chapterId: number, mode: StudyMode) =>
     post<{ id: number }>("/api/sessions", { chapterId, mode }),

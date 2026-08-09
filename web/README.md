@@ -50,6 +50,7 @@ conversation is still marked "not built yet".
 
 ```
 /                            chapter list
+/progress                    dashboard: grades, heatmap, trouble spots
 /chapters/:id                chapter hub: intro, counts, module tiles
 /chapters/:id/words          the word list (reference — records nothing)
 /chapters/:id/flashcards     flip, in whichever direction you choose

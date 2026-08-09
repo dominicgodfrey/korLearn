@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 
 import { api, type ChapterDetail, type ModuleProgress } from "../api";
+import { Sparkline } from "../components/Charts";
 import { MODULE_ROUTES } from "../components/Module";
 import { ErrorBox, Loading, Page } from "../components/Page";
 import { MODULES, type ModuleSpec } from "../modules";
@@ -19,6 +20,12 @@ export function ChapterPage() {
   const lexicon = useQuery({
     queryKey: ["lexicon", chapterID],
     queryFn: () => api.lexicon(chapterID),
+    enabled: Number.isFinite(chapterID),
+  });
+
+  const trend = useQuery({
+    queryKey: ["trend", chapterID],
+    queryFn: () => api.chapterTrend(chapterID),
     enabled: Number.isFinite(chapterID),
   });
 
@@ -55,12 +62,20 @@ export function ChapterPage() {
         {carried !== null && <span>{count(carried, "word")} carried forward</span>}
       </div>
 
-      <Link
-        to={`/chapters/${c.id}/words`}
-        className="mt-4 inline-block text-sm text-stone-600 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-600 dark:text-stone-300 dark:decoration-stone-600"
-      >
-        Word list →
-      </Link>
+      <div className="mt-4 flex items-center gap-4">
+        <Link
+          to={`/chapters/${c.id}/words`}
+          className="text-sm text-stone-600 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-600 dark:text-stone-300 dark:decoration-stone-600"
+        >
+          Word list →
+        </Link>
+        {trend.data && trend.data.length > 1 && (
+          <span className="ml-auto flex items-center gap-2 text-sm text-stone-500">
+            <Sparkline points={trend.data} />
+            {trend.data.length} sessions
+          </span>
+        )}
+      </div>
 
       <div className="mt-8 mb-3 flex items-baseline justify-between">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">

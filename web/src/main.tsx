@@ -5,6 +5,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 
 import "./index.css";
 import { ChaptersPage } from "./pages/ChaptersPage";
+import { DashboardPage } from "./pages/DashboardPage";
 import { ChapterPage } from "./pages/ChapterPage";
 import { VocabListPage } from "./pages/VocabListPage";
 import { FlashcardsPage } from "./pages/FlashcardsPage";
@@ -20,6 +21,7 @@ const queryClient = new QueryClient({
 
 const router = createBrowserRouter([
   { path: "/", element: <ChaptersPage /> },
+  { path: "/progress", element: <DashboardPage /> },
   { path: "/chapters/:id", element: <ChapterPage /> },
   { path: "/chapters/:id/words", element: <VocabListPage /> },
   { path: "/chapters/:id/flashcards", element: <FlashcardsPage /> },
