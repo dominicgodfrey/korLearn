@@ -1,0 +1,137 @@
+package skills
+
+import (
+	"slices"
+	"sort"
+)
+
+// Finding kinds.
+const (
+	// FindingRoot: a weak or shaky skill with nothing weak upstream of it.
+	// Practising it is the fix; everything in Explains should improve with it.
+	FindingRoot = "root"
+	// FindingProbe: a prerequisite that has never been practised, sitting
+	// upstream of a root. It might be the real cause, and the only way to know
+	// is a few items on it. Suggested, never assumed.
+	FindingProbe = "probe"
+)
+
+// Finding is one entry in the weak-spots list.
+type Finding struct {
+	Kind  string   `json:"kind"`
+	Skill Estimate `json:"skill"`
+	// Explains lists the weak skills downstream of this one, which are
+	// expected to recover once it does. Empty for a weakness that is local.
+	Explains []string `json:"explains"`
+	// Score orders findings: how weak, times how much depends on it.
+	Score float64 `json:"score"`
+}
+
+func suspect(e Estimate) bool {
+	return e.Status == StatusWeak || e.Status == StatusShaky
+}
+
+// Diagnose turns mastery estimates into a short, ordered list of what to work
+// on, pointing upstream the way a tutor would.
+//
+// A skill being weak is a symptom; the question is whether its cause is local.
+// So for every weak skill the diagnosis looks at everything it requires,
+// transitively. If something upstream is also weak or shaky, the upstream
+// skill is the finding and the weak one is listed under it as something it
+// explains. Only the most upstream suspects become findings, so practising
+// them in the order given never means practising something whose own
+// foundations are known to be shaky.
+//
+// Shaky skills are findings only when something weak depends on them. Shaky
+// with nothing failing downstream is ordinary learning in progress.
+func Diagnose(g *Graph, est map[string]Estimate) []Finding {
+	get := func(id string) Estimate {
+		if e, ok := est[id]; ok {
+			return e
+		}
+		return Untested(id)
+	}
+
+	// Descendants that are weak, per skill, via the ancestor closure.
+	weakBelow := map[string][]string{}
+	ancestors := map[string][]string{}
+	for _, s := range g.Skills {
+		anc := g.Ancestors(s.ID)
+		ancestors[s.ID] = anc
+		if get(s.ID).Status != StatusWeak {
+			continue
+		}
+		for _, a := range anc {
+			weakBelow[a] = append(weakBelow[a], s.ID)
+		}
+	}
+
+	hasSuspectAbove := func(id string) bool {
+		return slices.ContainsFunc(ancestors[id], func(a string) bool { return suspect(get(a)) })
+	}
+
+	var out []Finding
+	isRoot := map[string]bool{}
+	for _, s := range g.Skills {
+		e := get(s.ID)
+		if !suspect(e) {
+			continue
+		}
+		if e.Status == StatusShaky && len(weakBelow[s.ID]) == 0 {
+			continue
+		}
+		if hasSuspectAbove(s.ID) {
+			continue
+		}
+		isRoot[s.ID] = true
+		out = append(out, Finding{
+			Kind:     FindingRoot,
+			Skill:    e,
+			Explains: nonNil(weakBelow[s.ID]),
+			Score:    (1 - e.Mastery) * float64(1+len(weakBelow[s.ID])),
+		})
+	}
+
+	// Probes: untested prerequisites of a root. Scored below any root with the
+	// same reach, since there is no evidence against them yet.
+	probes := map[string][]string{}
+	for _, s := range g.Skills {
+		if !isRoot[s.ID] {
+			continue
+		}
+		for _, a := range ancestors[s.ID] {
+			if get(a).Status == StatusUntested {
+				probes[a] = append(probes[a], s.ID)
+			}
+		}
+	}
+	for id, roots := range probes {
+		explains := slices.Clone(roots)
+		for _, r := range roots {
+			explains = append(explains, weakBelow[r]...)
+		}
+		slices.Sort(explains)
+		explains = slices.Compact(explains)
+		out = append(out, Finding{
+			Kind:     FindingProbe,
+			Skill:    get(id),
+			Explains: explains,
+			Score:    0.25 * float64(len(explains)),
+		})
+	}
+
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Score != out[j].Score {
+			return out[i].Score > out[j].Score
+		}
+		return out[i].Skill.Skill < out[j].Skill.Skill
+	})
+	return out
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}

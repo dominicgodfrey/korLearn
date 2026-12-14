@@ -333,6 +333,51 @@ out of scope. Record WAV in-browser via AudioWorklet to avoid needing ffmpeg for
 
 No VAD, no barge-in, no echo cancellation — those are where projects like this stall.
 
+## Phase 4 — Skill map and diagnosis
+
+Added 2026-12. The question the dashboard could not answer was *why*: "you miss 갔었는데" is a
+symptom, and the cause is often a step upstream. A tutor finds that step by noticing that the same
+learner also misses 가도 되다 and 가니까, which share nothing except the stem form underneath. This
+phase gives the app that move.
+
+**Skill map.** `skills.json` files sit beside the lessons they describe. Each skill is a grammar
+pattern, a conjugation form, a themed vocab set, or a listening skill; it names the lesson that
+first teaches it and the skills it `requires`. Forms that belong to no lesson are allowed (their
+mastery comes only from tagged items). Several maps load together, so a private content pack can
+hang its skills off skills declared in the public repo.
+
+**Tags.** Lessons (schema v3; v2 still loads) tag items with `skills`, primary first. A grammar
+point whose id is also a skill id tags its exercises implicitly, and a vocab skill tags the words it
+lists. `skills.Resolve` validates everything at startup and in `korlearn lint`: unknown ids, cycles,
+a skill requiring something taught later, a word that is not that lesson's vocab, and an item
+tagged with a skill from a later lesson (lexicon gating applies to skills too).
+
+**Mastery.** Pure Go over the attempts table, nothing stored, same first-attempt-per-session basis
+as the other stats. The model is conjunctive: an item needs every skill it is tagged with, so a
+correct answer is full evidence for each, and a miss is shared out in proportion to how weak each
+skill already looks (three passes, squared weakness). Recency halves an attempt's weight every 30
+days; flip and multiple choice count half. The estimate is a Beta(1,1) mean, so one lucky answer
+reads "shaky", not "solid". Buckets: untested (evidence < 1), weak (< 0.6), shaky (< 0.8), solid.
+
+**Diagnosis.** For each weak skill, look upstream through `requires`. Only the most upstream weak
+or shaky skills become findings ("root"), each listing the weak skills it likely explains. Untested
+prerequisites of a root become "probe" findings: a suggestion to check, never an assumption. Shaky
+skills with nothing failing below them are ordinary learning and are not flagged.
+
+**Surface.** `GET /api/skills` (graph + mastery + diagnosis), `GET /api/skills/{id}/items` (what to
+practice), and a Skills page: "work on next" on top, the map by lesson below, colored by status.
+
+**Content stays separable.** Book-derived content (vocab lists, workbook sentences, transcripts)
+belongs to the publisher and does not go in this public repo. `-content` is repeatable:
+`-content content -content ../korlearn-content` loads a private pack as part of one curriculum,
+with position collisions across them still an error.
+
+**Next, in order:** listening and dictation items that play the course audio from the private pack
+(a `listening` skill already exists per lesson); LLM rubric `grammarIssues` mapped to skills so
+comprehension answers feed mastery; Beginner 1 and 2 content, which anchors the cross-lesson forms
+to the lessons that teach them; then a teacher view over several learners, which needs the user
+table this app has avoided so far.
+
 ## Verification
 
 - `go test ./...` — seed parsing, answer normalization (NFC edge cases), stats SQL, grading golden set.

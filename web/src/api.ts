@@ -189,6 +189,53 @@ export interface Rubric {
  * message worth showing. Throwing the bare status instead would turn every
  * failure into "500" on screen.
  */
+export type SkillKind = "grammar" | "form" | "vocab" | "listening";
+export type SkillStatus = "untested" | "weak" | "shaky" | "solid";
+
+export interface SkillMastery {
+  skill: string;
+  mastery: number;
+  evidence: number;
+  attempts: number;
+  status: SkillStatus;
+  lastAt: string | null;
+}
+
+export interface Skill {
+  id: string;
+  kind: SkillKind;
+  title: string;
+  summary: string;
+  source: string;
+  chapterId: number | null;
+  position: number;
+  book: string;
+  lessonNo: number;
+  requires: string[];
+  items: number;
+  mastery: SkillMastery;
+}
+
+export interface Finding {
+  kind: "root" | "probe";
+  skill: SkillMastery;
+  explains: string[];
+  score: number;
+}
+
+export interface SkillMap {
+  skills: Skill[];
+  diagnosis: Finding[];
+}
+
+export interface SkillItem {
+  itemType: "vocab" | "exercise" | "passage_question";
+  itemId: number;
+  chapterId: number;
+  text: string;
+  primary: boolean;
+}
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
   if (!res.ok) {
@@ -224,6 +271,8 @@ export const api = {
   chapterTrend: (id: number) => get<TrendPoint[]>(`/api/chapters/${id}/trend`),
   weakItems: (limit = 10) => get<WeakItem[]>(`/api/stats/weak?limit=${limit}`),
   weakGrammar: (limit = 10) => get<WeakGrammarPoint[]>(`/api/stats/grammar?limit=${limit}`),
+  skills: () => get<SkillMap>("/api/skills"),
+  skillItems: (slug: string) => get<SkillItem[]>(`/api/skills/${encodeURIComponent(slug)}/items`),
   calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
 
   /**

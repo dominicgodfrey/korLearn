@@ -1,0 +1,183 @@
+package skills
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dominicgodfrey/korLearn/internal/seed"
+)
+
+const book = "Test Book"
+
+func lessons() []seed.Lesson {
+	return []seed.Lesson{
+		{
+			SchemaVersion: seed.SchemaVersion, Book: book, LessonNo: 1, Position: 1, Title: "one", Intro: "x",
+			Vocab:         []seed.Vocab{{Korean: "가다", English: []string{"go"}, POS: "verb"}, {Korean: "오다", English: []string{"come"}, POS: "verb"}},
+			GrammarPoints: []seed.GrammarPoint{{ID: "eo-a", Title: "어/아", Example: seed.Example{Korean: "가요", English: "goes"}}},
+			Exercises: []seed.Exercise{
+				{Kind: seed.KindFillBlank, GrammarPoint: "eo-a", Prompt: "가다 → ___", Answer: []string{"가요"}},
+			},
+		},
+		{
+			SchemaVersion: seed.SchemaVersion, Book: book, LessonNo: 2, Position: 2, Title: "two", Intro: "x",
+			GrammarPoints: []seed.GrammarPoint{{ID: "eodo", Title: "어도 되다", Example: seed.Example{Korean: "가도 돼요", English: "may go"}}},
+			Exercises: []seed.Exercise{
+				{Kind: seed.KindFillBlank, GrammarPoint: "eodo", Skills: []string{"eodo", "eo-a"}, Prompt: "가도 ___", Answer: []string{"돼요"}},
+				{Kind: seed.KindFillBlank, Skills: []string{"past2", "eo-a"}, Prompt: "갔___", Answer: []string{"었어요"}},
+			},
+		},
+	}
+}
+
+func baseSkills() []Skill {
+	return []Skill{
+		{ID: "eo-a", Kind: KindForm, Title: "어/아 form", Book: book, Lesson: 1},
+		{ID: "verbs1", Kind: KindVocab, Title: "verbs", Book: book, Lesson: 1, Words: []string{"가다", "오다"}},
+		{ID: "eodo", Kind: KindGrammar, Title: "~어도 되다", Book: book, Lesson: 2, Requires: []string{"eo-a"}},
+		{ID: "past2", Kind: KindGrammar, Title: "~었었", Book: book, Lesson: 2, Requires: []string{"eo-a"}},
+	}
+}
+
+func TestResolveTags(t *testing.T) {
+	g, err := Resolve(lessons(), baseSkills())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, tag := range g.Tags {
+		got[tag.ItemType+":"+tag.Korean+tag.Prompt] = tag.Skills
+	}
+	want := map[string]string{
+		"vocab:가다":          "verbs1",
+		"exercise:가다 → ___": "eo-a",
+		"exercise:가도 ___":   "eodo,eo-a",
+		"exercise:갔___":     "past2,eo-a",
+	}
+	for k, w := range want {
+		if strings.Join(got[k], ",") != w {
+			t.Errorf("%s: got %v, want %s", k, got[k], w)
+		}
+	}
+}
+
+func TestResolveRejects(t *testing.T) {
+	cases := map[string]func([]Skill) []Skill{
+		"unknown skill": func(s []Skill) []Skill { s[2].Requires = []string{"nope"}; return s },
+		"taught later":  func(s []Skill) []Skill { s[0].Requires = []string{"eodo"}; return s },
+		"cycle": func(s []Skill) []Skill {
+			s[2].Requires = []string{"past2"}
+			s[3].Requires = []string{"eodo"}
+			return s
+		},
+		"not vocabulary": func(s []Skill) []Skill { s[1].Words = []string{"먹다"}; return s },
+		"duplicate id":   func(s []Skill) []Skill { return append(s, s[0]) },
+		"unknown kind":   func(s []Skill) []Skill { s[0].Kind = "vibes"; return s },
+		"not loaded":     func(s []Skill) []Skill { s[0].Lesson = 9; return s },
+	}
+	for want, mutate := range cases {
+		_, err := Resolve(lessons(), mutate(baseSkills()))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", want, err)
+		}
+	}
+}
+
+func TestResolveRejectsTagFromLaterLesson(t *testing.T) {
+	ls := lessons()
+	ls[0].Exercises[0].Skills = []string{"eodo"}
+	if _, err := Resolve(ls, baseSkills()); err == nil || !strings.Contains(err.Error(), "later lesson") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+var now = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+func attempts(ref ItemRef, correct ...bool) []Attempt {
+	var out []Attempt
+	for _, c := range correct {
+		out = append(out, Attempt{ItemType: ref.Type, ItemID: ref.ID, Stage: "typed", Correct: c, At: now})
+	}
+	return out
+}
+
+var (
+	itemForm = ItemRef{ItemExercise, 1} // eo-a alone
+	itemEodo = ItemRef{ItemExercise, 2} // eodo + eo-a
+	itemPast = ItemRef{ItemExercise, 3} // past2 + eo-a
+)
+
+var testTags = map[ItemRef][]string{
+	itemForm: {"eo-a"},
+	itemEodo: {"eodo", "eo-a"},
+	itemPast: {"past2", "eo-a"},
+}
+
+func TestMasteryShiftsBlameToTheWeakerSkill(t *testing.T) {
+	// The form is solid on its own, so misses on 어도 되다 should land on it.
+	var as []Attempt
+	as = append(as, attempts(itemForm, true, true, true, true, true, true)...)
+	as = append(as, attempts(itemEodo, false, false, false)...)
+	est := Mastery(as, testTags, now)
+	if est["eodo"].Status != StatusWeak {
+		t.Errorf("eodo: %+v", est["eodo"])
+	}
+	if est["eo-a"].Status != StatusSolid {
+		t.Errorf("eo-a should stay solid: %+v", est["eo-a"])
+	}
+}
+
+func TestMasteryUntestedAndDecay(t *testing.T) {
+	old := []Attempt{{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: false, At: now.Add(-10 * HalfLife)}}
+	est := Mastery(old, testTags, now)
+	if est["eo-a"].Status != StatusUntested {
+		t.Errorf("a miss ten half-lives ago should be near-zero evidence: %+v", est["eo-a"])
+	}
+	if est["eo-a"].Attempts != 1 {
+		t.Errorf("attempt count should not decay: %+v", est["eo-a"])
+	}
+}
+
+func TestDiagnosePointsUpstream(t *testing.T) {
+	g, err := Resolve(lessons(), baseSkills())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Everything built on the 어/아 form fails, and so does the form itself.
+	var as []Attempt
+	as = append(as, attempts(itemForm, false, false, true)...)
+	as = append(as, attempts(itemEodo, false, false, false)...)
+	as = append(as, attempts(itemPast, false, false, false)...)
+	fs := Diagnose(g, Mastery(as, testTags, now))
+	if len(fs) == 0 || fs[0].Skill.Skill != "eo-a" || fs[0].Kind != FindingRoot {
+		t.Fatalf("want eo-a as the first root, got %+v", fs)
+	}
+	if strings.Join(fs[0].Explains, ",") != "eodo,past2" {
+		t.Errorf("eo-a should explain both patterns, got %v", fs[0].Explains)
+	}
+	for _, f := range fs[1:] {
+		if f.Skill.Skill == "eodo" || f.Skill.Skill == "past2" {
+			t.Errorf("downstream skill %s listed as its own finding", f.Skill.Skill)
+		}
+	}
+}
+
+func TestDiagnoseLocalWeaknessAndProbe(t *testing.T) {
+	g, err := Resolve(lessons(), baseSkills())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only 어도 되다 has been practised, and only on items that also need the
+	// form — so the form is barely evidenced. With the form solid elsewhere,
+	// the weakness is local; with it untested, it is worth a probe.
+	tags := map[ItemRef][]string{itemEodo: {"eodo"}}
+	fs := Diagnose(g, Mastery(attempts(itemEodo, false, false, false), tags, now))
+	var kinds []string
+	for _, f := range fs {
+		kinds = append(kinds, f.Kind+":"+f.Skill.Skill)
+	}
+	if strings.Join(kinds, " ") != "root:eodo probe:eo-a" {
+		t.Errorf("got %v", kinds)
+	}
+}

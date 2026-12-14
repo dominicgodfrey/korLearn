@@ -10,7 +10,10 @@ export function Page({ children }: { children: ReactNode }) {
           <Link to="/" className="text-lg font-semibold tracking-tight">
             korLearn
           </Link>
-          <Link to="/progress" className="ml-auto text-sm text-stone-500 hover:underline">
+          <Link to="/skills" className="ml-auto text-sm text-stone-500 hover:underline">
+            Skills
+          </Link>
+          <Link to="/progress" className="text-sm text-stone-500 hover:underline">
             Progress
           </Link>
         </div>

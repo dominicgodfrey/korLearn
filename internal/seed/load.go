@@ -9,6 +9,39 @@ import (
 	"strings"
 )
 
+// SkillMapFile is the file name reserved for skill maps inside a content tree.
+const SkillMapFile = "skills.json"
+
+// LoadDirs loads several content trees as one curriculum. The public repo's
+// content/ and a private content pack (book text that cannot be published) are
+// separate directories, but position is one global order, so a collision
+// between them is as much an error as a collision inside one.
+func LoadDirs(fsyss ...fs.FS) ([]Lesson, error) {
+	var all []Lesson
+	for _, fsys := range fsyss {
+		ls, err := LoadDir(fsys)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, ls...)
+	}
+	seen := make(map[int]Lesson, len(all))
+	var errs []error
+	for _, l := range all {
+		if prev, dup := seen[l.Position]; dup {
+			errs = append(errs, fmt.Errorf("position %d used by both %s lesson %d and %s lesson %d",
+				l.Position, prev.Book, prev.LessonNo, l.Book, l.LessonNo))
+			continue
+		}
+		seen[l.Position] = l
+	}
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	slices.SortFunc(all, func(a, b Lesson) int { return a.Position - b.Position })
+	return all, nil
+}
+
 // LoadDir parses every .json file under fsys, recursively, and returns the
 // lessons ordered by position.
 //
@@ -27,6 +60,11 @@ func LoadDir(fsys fs.FS) ([]Lesson, error) {
 			return err
 		}
 		if d.IsDir() || !strings.EqualFold(path.Ext(p), ".json") {
+			return nil
+		}
+		// Skill maps share the content tree but are not lessons; the skills
+		// package reads them.
+		if strings.EqualFold(path.Base(p), SkillMapFile) {
 			return nil
 		}
 		data, err := fs.ReadFile(fsys, p)

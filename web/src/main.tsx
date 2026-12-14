@@ -12,6 +12,7 @@ import { FlashcardsPage } from "./pages/FlashcardsPage";
 import { LearnPage } from "./pages/LearnPage";
 import { GrammarPage } from "./pages/GrammarPage";
 import { ComprehensionPage } from "./pages/ComprehensionPage";
+import { SkillsPage } from "./pages/SkillsPage";
 
 // Content is rebuilt from seed files on startup and never changes while the
 // app is open, so refetching on window focus is pure noise here.
@@ -22,6 +23,7 @@ const queryClient = new QueryClient({
 const router = createBrowserRouter([
   { path: "/", element: <ChaptersPage /> },
   { path: "/progress", element: <DashboardPage /> },
+  { path: "/skills", element: <SkillsPage /> },
   { path: "/chapters/:id", element: <ChapterPage /> },
   { path: "/chapters/:id/words", element: <VocabListPage /> },
   { path: "/chapters/:id/flashcards", element: <FlashcardsPage /> },

@@ -14,11 +14,13 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/dominicgodfrey/korLearn/internal/api"
 	"github.com/dominicgodfrey/korLearn/internal/lint"
 	"github.com/dominicgodfrey/korLearn/internal/llm"
 	"github.com/dominicgodfrey/korLearn/internal/seed"
+	"github.com/dominicgodfrey/korLearn/internal/skills"
 	"github.com/dominicgodfrey/korLearn/internal/store"
 	"github.com/dominicgodfrey/korLearn/internal/tts"
 )
@@ -27,11 +29,11 @@ func main() {
 	// `korlearn lint [dir]` reads content straight from disk and never touches
 	// the database, so it is handled before any of the server flags.
 	if len(os.Args) > 1 && os.Args[1] == "lint" {
-		dir := "content"
+		dirs := []string{"content"}
 		if len(os.Args) > 2 {
-			dir = os.Args[2]
+			dirs = os.Args[2:]
 		}
-		if err := runLint(dir); err != nil {
+		if err := runLint(dirs); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -40,7 +42,7 @@ func main() {
 	var cfg config
 	flag.StringVar(&cfg.addr, "addr", "localhost:8080", "listen address")
 	flag.StringVar(&cfg.dbPath, "db", "korlearn.db", "path to the SQLite database")
-	flag.StringVar(&cfg.contentPath, "content", "content", "directory of seed lesson files")
+	flag.Var(&cfg.contentPaths, "content", "directory of seed lesson files and skill maps; repeat to add a private content pack (default \"content\")")
 	flag.StringVar(&cfg.ttsCache, "tts-cache", "cache/tts", "directory for synthesized audio")
 	flag.StringVar(&cfg.ttsURL, "tts-url", "http://localhost:8123", "base URL of the Python TTS sidecar")
 	flag.StringVar(&cfg.ttsVoice, "tts-voice", "", "sidecar voice (empty uses the sidecar default)")
@@ -51,22 +53,25 @@ func main() {
 	flag.Parse()
 
 	cfg.prewarm = *prewarm
+	if len(cfg.contentPaths) == 0 {
+		cfg.contentPaths = dirList{"content"}
+	}
 	if err := run(cfg); err != nil {
 		log.Fatal(err)
 	}
 }
 
 type config struct {
-	addr        string
-	dbPath      string
-	contentPath string
-	ttsCache    string
-	ttsURL      string
-	ttsVoice    string
-	webDir      string
-	llmURL      string
-	llmModel    string
-	prewarm     bool
+	addr         string
+	dbPath       string
+	contentPaths dirList
+	ttsCache     string
+	ttsURL       string
+	ttsVoice     string
+	webDir       string
+	llmURL       string
+	llmModel     string
+	prewarm      bool
 }
 
 func run(cfg config) error {
@@ -76,11 +81,11 @@ func run(cfg config) error {
 	}
 	defer db.Close()
 
-	lessons, err := loadContent(context.Background(), db, cfg.contentPath)
+	lessons, err := loadContent(context.Background(), db, cfg.contentPaths)
 	if err != nil {
 		return err
 	}
-	log.Printf("loaded %d lessons from %s into %s", lessons, cfg.contentPath, cfg.dbPath)
+	log.Printf("loaded %d lessons from %s into %s", lessons, strings.Join(cfg.contentPaths, ", "), cfg.dbPath)
 
 	// The sidecar is a separate process and is not contacted until the first
 	// audio request, so it can be started, stopped, or missing independently.
@@ -118,18 +123,33 @@ func run(cfg config) error {
 // It always exits 0, even with findings. The check cannot be precise about an
 // agglutinative language — see the lint package — so failing on its output
 // would block real content over guesses. It is a prompt to look, not a verdict.
-func runLint(dir string) error {
-	// os.DirFS defers opening, so a missing directory would otherwise surface
-	// as a bare syscall error naming "." rather than the path asked for.
-	if _, err := os.Stat(dir); err != nil {
-		return fmt.Errorf("cannot read content directory %s: %w", dir, err)
+func runLint(dirs []string) error {
+	var fsyss []fs.FS
+	for _, dir := range dirs {
+		// os.DirFS defers opening, so a missing directory would otherwise
+		// surface as a bare syscall error naming "." rather than the path.
+		if _, err := os.Stat(dir); err != nil {
+			return fmt.Errorf("cannot read content directory %s: %w", dir, err)
+		}
+		fsyss = append(fsyss, os.DirFS(dir))
 	}
 
-	lessons, err := seed.LoadDir(os.DirFS(dir))
+	lessons, err := seed.LoadDirs(fsyss...)
 	if err != nil {
 		// Unparseable content is a genuine error, unlike a lint finding.
 		return err
 	}
+	// A broken skill map is an error too: it is a set of references that
+	// either resolve or do not.
+	list, err := skills.LoadDirs(fsyss...)
+	if err != nil {
+		return err
+	}
+	graph, err := skills.Resolve(lessons, list)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("skill map: %d skills, %d tagged items\n\n", len(graph.Skills), len(graph.Tags))
 
 	// Two checks with deliberately different weight. Vocabulary sequencing is a
 	// heuristic over an agglutinative language and can only advise; coverage is
@@ -222,20 +242,50 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 // A missing content directory is not an error: it is the state of a fresh
 // checkout, and refusing to start would make the API impossible to exercise
 // before any lesson has been written.
-func loadContent(ctx context.Context, db *store.DB, path string) (int, error) {
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		log.Printf("no content directory at %s; starting with an empty curriculum", path)
-		return 0, nil
+func loadContent(ctx context.Context, db *store.DB, paths []string) (int, error) {
+	var fsyss []fs.FS
+	for _, path := range paths {
+		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+			log.Printf("no content directory at %s; skipping it", path)
+			continue
+		}
+		fsyss = append(fsyss, os.DirFS(path))
 	}
 
-	lessons, err := seed.LoadDir(os.DirFS(path))
+	lessons, err := seed.LoadDirs(fsyss...)
 	if err != nil {
 		// Bad content is fatal. Starting anyway would serve a curriculum that
 		// silently disagrees with the files on disk.
 		return 0, err
 	}
+	list, err := skills.LoadDirs(fsyss...)
+	if err != nil {
+		return 0, err
+	}
+	graph, err := skills.Resolve(lessons, list)
+	if err != nil {
+		return 0, err
+	}
 	if err := db.LoadLessons(ctx, lessons); err != nil {
 		return 0, err
 	}
+	if err := db.LoadSkills(ctx, graph); err != nil {
+		return 0, err
+	}
+	if len(graph.Skills) > 0 {
+		log.Printf("skill map: %d skills, %d tagged items", len(graph.Skills), len(graph.Tags))
+	}
 	return len(lessons), nil
+}
+
+// dirList is a repeatable -content flag. The public content/ directory and a
+// private content pack (book text that must not be committed to a public repo)
+// load as one curriculum.
+type dirList []string
+
+func (d *dirList) String() string { return strings.Join(*d, ",") }
+
+func (d *dirList) Set(v string) error {
+	*d = append(*d, v)
+	return nil
 }

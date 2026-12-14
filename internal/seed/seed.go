@@ -16,9 +16,16 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// SchemaVersion is the only seed schema this binary understands. Bump it in
+// SchemaVersion is the newest seed schema this binary understands. Bump it in
 // lockstep with a migration when the shape changes.
-const SchemaVersion = 2
+//
+// Version 3 added the optional skills tags. Everything it added is optional,
+// so version 2 files are still accepted unchanged: a content pack written
+// before the skill map existed keeps loading, it just contributes no tags.
+const SchemaVersion = 3
+
+// MinSchemaVersion is the oldest seed schema still accepted.
+const MinSchemaVersion = 2
 
 // Lesson is one seed file: a single lesson of a single textbook.
 type Lesson struct {
@@ -60,6 +67,9 @@ type Vocab struct {
 	// nil for regular entries.
 	Irregular *string `json:"irregular"`
 	Notes     string  `json:"notes,omitempty"`
+	// Skills tags the entry with skill-map ids beyond the vocab skills that
+	// already list it by word. Resolved against the skill map at load time.
+	Skills []string `json:"skills,omitempty"`
 }
 
 // GrammarPoint is a named pattern that exercises can be attributed to, so the
@@ -93,10 +103,16 @@ const (
 type Exercise struct {
 	Kind string `json:"kind"`
 	// GrammarPoint optionally references a GrammarPoint.ID in the same lesson.
-	GrammarPoint string          `json:"grammarPoint,omitempty"`
-	Prompt       string          `json:"prompt"`
-	Answer       []string        `json:"answer"`
-	Payload      json.RawMessage `json:"payload,omitempty"`
+	GrammarPoint string `json:"grammarPoint,omitempty"`
+	// Skills names every skill a correct answer demonstrates, most specific
+	// first. The first one is the exercise's primary skill; the rest are the
+	// prerequisites it leans on, which is what lets a miss here be traced
+	// upstream. A grammarPoint whose id is also a skill id is added
+	// implicitly and does not need repeating.
+	Skills  []string        `json:"skills,omitempty"`
+	Prompt  string          `json:"prompt"`
+	Answer  []string        `json:"answer"`
+	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
 // Passage is a reading comprehension text with free-response questions. Answers
@@ -117,6 +133,8 @@ type PassageQuestion struct {
 	// is what the coverage check reads, and the grader's rubric is what
 	// notices when an answer dodges it.
 	GrammarPoints []string `json:"grammarPoints,omitempty"`
+	// Skills adds skill-map tags beyond the grammar points, as on Exercise.
+	Skills []string `json:"skills,omitempty"`
 }
 
 // Parse reads one seed file. name is used only in error messages.
@@ -146,9 +164,9 @@ func (l Lesson) validate() error {
 		errs = append(errs, fmt.Errorf(format, a...))
 	}
 
-	if l.SchemaVersion != SchemaVersion {
+	if l.SchemaVersion < MinSchemaVersion || l.SchemaVersion > SchemaVersion {
 		// Nothing below can be trusted if the shape is from another version.
-		return fmt.Errorf("schemaVersion %d, want %d", l.SchemaVersion, SchemaVersion)
+		return fmt.Errorf("schemaVersion %d, want %d to %d", l.SchemaVersion, MinSchemaVersion, SchemaVersion)
 	}
 	if strings.TrimSpace(l.Book) == "" {
 		bad("book is empty")

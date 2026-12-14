@@ -20,3 +20,6 @@ __pycache__/
 .idea/
 .vscode/
 /web/tsconfig.tsbuildinfo
+
+# Private content packs (book content that must not be published)
+/content-private/
