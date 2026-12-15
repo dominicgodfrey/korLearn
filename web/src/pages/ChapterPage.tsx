@@ -1,78 +1,110 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 
-import { api, type ChapterDetail, type ModuleProgress } from "../api";
+import { api, isNotFound, type ChapterDetail, type ModuleProgress } from "../api";
 import { Sparkline } from "../components/Charts";
 import { Figure } from "../components/Figure";
 import { LessonSkills } from "../components/LessonSkills";
 import { MODULE_ROUTES } from "../components/Module";
-import { ErrorBox, Loading, Page } from "../components/Page";
+import { DocTitle, ErrorBox, isChapterId, Loading, NotFound, Page } from "../components/Page";
 import { MODULES, type ModuleSpec } from "../modules";
 
 export function ChapterPage() {
   const { id } = useParams();
   const chapterID = Number(id);
+  const valid = isChapterId(chapterID);
 
   const chapter = useQuery({
     queryKey: ["chapter", chapterID],
     queryFn: () => api.chapter(chapterID),
-    enabled: Number.isFinite(chapterID),
+    enabled: valid,
   });
 
   const lexicon = useQuery({
     queryKey: ["lexicon", chapterID],
     queryFn: () => api.lexicon(chapterID),
-    enabled: Number.isFinite(chapterID),
+    enabled: valid,
   });
 
   const trend = useQuery({
     queryKey: ["trend", chapterID],
     queryFn: () => api.chapterTrend(chapterID),
-    enabled: Number.isFinite(chapterID),
+    enabled: valid,
   });
 
-  if (chapter.isPending) return <Page><Loading what="chapter" /></Page>;
-  if (chapter.error) return <Page><ErrorBox error={chapter.error} /></Page>;
+  // An id that is not a number never reaches the server, so it has to be
+  // caught here or it would sit on "Loading chapter…" forever.
+  if (!valid || isNotFound(chapter.error)) {
+    return (
+      <Page>
+        <NotFound what="chapter" />
+      </Page>
+    );
+  }
+  if (chapter.isPending) {
+    return (
+      <Page title="">
+        <Loading what="chapter" />
+      </Page>
+    );
+  }
+  if (chapter.error) {
+    return (
+      <Page title="Something went wrong">
+        <ErrorBox error={chapter.error} title="This chapter couldn't be loaded" />
+      </Page>
+    );
+  }
 
   const c = chapter.data;
   const byMode = new Map(c.progress.map((p) => [p.mode, p]));
+  // The first module not yet done that can actually be opened. One with no
+  // screen yet (conversation) is never suggested.
   const next = MODULES.find(
-    (m) => m.requires(c.counts) && (byMode.get(m.mode)?.sessions ?? 0) === 0,
+    (m) =>
+      MODULE_ROUTES[m.mode] !== undefined &&
+      m.requires(c.counts) &&
+      (byMode.get(m.mode)?.sessions ?? 0) === 0,
   );
 
   // Words carried forward from earlier chapters. Shown because it is the one
   // rule the whole app is built around, and a number on screen is how you
-  // notice when it is wrong.
+  // notice when it is wrong. Nothing to say in the first chapter.
   const carried = lexicon.data
     ? lexicon.data.words.filter((w) => w.chapterPosition < c.position).length
-    : null;
+    : 0;
 
   return (
     <Page>
-      <p className="text-sm text-stone-500">
-        {c.book} · lesson {c.lessonNo}
+      <DocTitle page={c.title} />
+      <p className="text-sm text-stone-500 dark:text-stone-400">
+        {c.book} · Lesson {c.lessonNo}
       </p>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">{c.title}</h1>
 
-      <p className="mt-4 leading-relaxed text-stone-700 dark:text-stone-300">{c.intro}</p>
+      {c.intro && (
+        <p className="mt-4 leading-relaxed text-stone-700 dark:text-stone-300">{c.intro}</p>
+      )}
 
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-500">
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-500 dark:text-stone-400">
         <span>{count(c.counts.vocab, "word")}</span>
         <span>{count(c.counts.grammar, "grammar point")}</span>
         <span>{count(c.counts.exercises, "exercise")}</span>
         <span>{count(c.counts.passages, "passage")}</span>
-        {carried !== null && <span>{count(carried, "word")} carried forward</span>}
+        {carried > 0 && <span>{count(carried, "word")} carried forward</span>}
       </div>
 
-      <div className="mt-4 flex items-center gap-4">
-        <Link
-          to={`/chapters/${c.id}/words`}
-          className="text-sm text-stone-600 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-600 dark:text-stone-300 dark:decoration-stone-600"
-        >
-          Word list →
-        </Link>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        {c.counts.vocab > 0 && (
+          <Link
+            to={`/chapters/${c.id}/words`}
+            className="text-sm text-stone-600 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-600 dark:text-stone-300 dark:decoration-stone-600 dark:hover:decoration-stone-300"
+          >
+            Word list <span aria-hidden="true">→</span>
+          </Link>
+        )}
         {trend.data && trend.data.length > 1 && (
-          <span className="ml-auto flex items-center gap-2 text-sm text-stone-500">
+          <span className="ml-auto flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400">
             <Sparkline points={trend.data} />
             {trend.data.length} sessions
           </span>
@@ -81,7 +113,7 @@ export function ChapterPage() {
 
       {c.figures.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
             Reference
           </h2>
           <div className="space-y-4">
@@ -89,18 +121,18 @@ export function ChapterPage() {
               <Figure key={f.id} figure={f} />
             ))}
           </div>
-          <p className="mt-2 text-xs text-stone-400">Click any Korean to hear it.</p>
+          <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">Click any Korean to hear it.</p>
         </section>
       )}
 
       <LessonSkills chapterId={c.id} />
 
-      <div className="mt-8 mb-3 flex items-baseline justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+      <div className="mt-8 mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
           Modules
         </h2>
         {next && (
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-stone-500 dark:text-stone-400">
             Suggested next: <span className="text-stone-700 dark:text-stone-300">{next.name}</span>
           </p>
         )}
@@ -118,9 +150,9 @@ export function ChapterPage() {
         ))}
       </ul>
 
-      <p className="mt-6 text-sm text-stone-500">
-        The order above is the recommended path, not a lock — any module can be started at
-        any time.
+      <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">
+        The order above is the recommended path, not a lock. Any module can be started at any
+        time.
       </p>
     </Page>
   );
@@ -155,50 +187,62 @@ function ModuleTile({
 
   const body = (
     <>
-      <div className="flex items-baseline gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         {perfect ? (
-          <span aria-hidden="true" className="text-sm text-green-700 dark:text-green-400">
-            ✓
+          <span className="text-sm text-green-700 dark:text-green-400">
+            <span aria-hidden="true">✓</span>
+            <span className="sr-only">Step {spec.step}, completed perfectly:</span>
           </span>
         ) : (
-          <span className="text-xs tabular-nums text-stone-400">{spec.step}</span>
+          <span className="text-xs tabular-nums text-stone-500 dark:text-stone-400">
+            {spec.step}
+          </span>
         )}
-        <span className="font-medium">{spec.name}</span>
+        <span
+          className={
+            playable ? "font-medium" : "font-medium text-stone-600 dark:text-stone-400"
+          }
+        >
+          {spec.name}
+        </span>
         {done && (
           <span
             className={
               perfect
                 ? "text-xs font-medium text-green-700 dark:text-green-400"
-                : "text-xs text-stone-500"
+                : "text-xs text-stone-500 dark:text-stone-400"
             }
           >
             {perfect
-              ? "100% — clean run"
+              ? "100%, clean run"
               : progress?.bestScore == null
                 ? // Finished without answering anything: there is no score to
                   // report, and "best 0%" would be a lie about a blank run.
-                  "done"
-                : `done · best ${Math.round(progress.bestScore * 100)}%`}
+                  "Done"
+                : `Done · best ${Math.round(progress.bestScore * 100)}%`}
           </span>
         )}
-        <span className="ml-auto shrink-0 text-xs text-stone-400">
-          {!available ? spec.missing : route === undefined ? "not built yet" : ""}
-        </span>
+        {!playable && (
+          <span className="ml-auto shrink-0 text-xs text-stone-500 dark:text-stone-400">
+            {route === undefined ? "Coming soon" : spec.missing}
+          </span>
+        )}
       </div>
-      <p className="mt-1 text-sm text-stone-500">{spec.summary}</p>
+      <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{spec.summary}</p>
     </>
   );
 
+  // Tiles you can't open are drawn dashed and flat instead of faded, so their
+  // text keeps its contrast.
   const shell = [
     "block rounded-lg border px-4 py-3",
-    perfect
-      ? "border-green-600 bg-green-50 dark:border-green-700 dark:bg-green-950"
-      : suggested
-        ? "border-stone-400 bg-white dark:border-stone-600 dark:bg-stone-900"
-        : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900",
-    playable
-      ? "transition-colors hover:border-stone-500 dark:hover:border-stone-500"
-      : "opacity-60",
+    !playable
+      ? "border-dashed border-stone-300 dark:border-stone-700"
+      : perfect
+        ? "border-green-600 bg-green-50 transition-colors hover:border-green-700 dark:border-green-700 dark:bg-green-950 dark:hover:border-green-600"
+        : suggested
+          ? "border-stone-500 bg-white transition-colors hover:border-stone-700 dark:border-stone-500 dark:bg-stone-900 dark:hover:border-stone-300"
+          : "border-stone-200 bg-white transition-colors hover:border-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-stone-500",
   ].join(" ");
 
   return (

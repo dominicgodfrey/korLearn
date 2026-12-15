@@ -3,6 +3,7 @@ package stats
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/dominicgodfrey/korLearn/internal/seed"
 	"github.com/dominicgodfrey/korLearn/internal/store"
@@ -92,6 +93,30 @@ func (f *fixture) session(items []int64, results []bool) *float64 {
 		f.t.Fatal(err)
 	}
 	return res.Score
+}
+
+// exerciseSession records one first-try verdict on the fixture's exercise and
+// closes the session.
+func (f *fixture) exerciseSession(correct bool) {
+	f.t.Helper()
+	ctx := context.Background()
+	var exerciseID int64
+	if err := f.db.QueryRow(`SELECT id FROM exercises`).Scan(&exerciseID); err != nil {
+		f.t.Fatal(err)
+	}
+	id, err := f.db.CreateSession(ctx, &f.chapter, store.ModeGrammar)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if _, err := f.db.RecordAttempt(ctx, store.Attempt{
+		SessionID: id, ItemType: store.ItemExercise, ItemID: exerciseID,
+		Stage: store.StageTyped, Correct: correct, OriginalCorrect: correct,
+	}); err != nil {
+		f.t.Fatal(err)
+	}
+	if _, err := f.db.EndSession(ctx, id); err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 func TestChapterGrades(t *testing.T) {
@@ -200,32 +225,87 @@ func TestChapterTrendIsChronological(t *testing.T) {
 }
 
 func TestWeakItemsRankWorstFirst(t *testing.T) {
-	f := newFixture(t, "하나", "둘")
+	f := newFixture(t, "하나", "둘", "셋")
 	// 하나 right every time, 둘 wrong every time.
-	f.session(f.vocab, []bool{true, false})
-	f.session(f.vocab, []bool{true, false})
+	f.session(f.vocab, []bool{true, false, true})
+	f.session(f.vocab, []bool{true, false, true})
+
+	// 셋 is missed once in three, so it ranks after 둘.
+	f.session(f.vocab, []bool{true, false, false})
 
 	items, err := f.stats.WeakItems(context.Background(), 10)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(items) != 2 {
-		t.Fatalf("got %d items, want 2", len(items))
+		t.Fatalf("got %d items, want 2 (하나 was never missed)", len(items))
 	}
-	if items[0].Label != "둘" {
-		t.Errorf("worst item = %q, want 둘", items[0].Label)
+	if items[0].Label != "둘" || items[1].Label != "셋" {
+		t.Errorf("ranking = %q, %q; want 둘 then 셋", items[0].Label, items[1].Label)
 	}
-	if items[0].Accuracy != 0 || items[1].Accuracy != 1 {
-		t.Errorf("accuracies = %v, %v; want 0 then 1", items[0].Accuracy, items[1].Accuracy)
+	if items[0].Accuracy != 0 {
+		t.Errorf("accuracy of 둘 = %v, want 0", items[0].Accuracy)
 	}
-	if items[0].Attempts != 2 {
-		t.Errorf("attempts = %d, want 2", items[0].Attempts)
+	if items[0].Attempts != 3 {
+		t.Errorf("attempts = %d, want 3", items[0].Attempts)
 	}
 	if items[0].LastMissedAt == nil {
 		t.Error("lastMissedAt is nil for an always-missed item")
 	}
-	if items[1].LastMissedAt != nil {
-		t.Error("lastMissedAt is set for a never-missed item")
+}
+
+// An item answered right every time is not a weakness. Listing it would pad a
+// short "trouble spots" list with the user's strongest words.
+func TestWeakListsOmitItemsNeverMissed(t *testing.T) {
+	f := newFixture(t, "하나")
+	ctx := context.Background()
+	f.session(f.vocab, []bool{true})
+	f.exerciseSession(true)
+
+	items, err := f.stats.WeakItems(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 0 {
+		t.Errorf("weak items = %+v, want none: nothing was missed", items)
+	}
+
+	points, err := f.stats.WeakGrammarPoints(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(points) != 0 {
+		t.Errorf("weak grammar = %+v, want none: nothing was missed", points)
+	}
+}
+
+// Deleting a lesson file retires its chapter. Its words and grammar must leave
+// the weakness lists with it, even though the misses are still on record.
+func TestWeakListsExcludeRetiredChapters(t *testing.T) {
+	f := newFixture(t, "하나")
+	ctx := context.Background()
+	f.session(f.vocab, []bool{false})
+	f.exerciseSession(false)
+
+	// The chapter is retired directly, without touching its children, so this
+	// holds even if the loader ever stops cascading retirement.
+	if _, err := f.db.Exec(`UPDATE chapters SET retired_at = '2026-01-01T00:00:00.000Z'`); err != nil {
+		t.Fatal(err)
+	}
+
+	items, err := f.stats.WeakItems(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 0 {
+		t.Errorf("weak items = %+v, want none from a retired chapter", items)
+	}
+	points, err := f.stats.WeakGrammarPoints(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(points) != 0 {
+		t.Errorf("weak grammar = %+v, want none from a retired chapter", points)
 	}
 }
 
@@ -437,5 +517,51 @@ func TestWeakItemsLabelPassageQuestions(t *testing.T) {
 	}
 	if found.ChapterID != f.chapter {
 		t.Errorf("chapterId = %d, want %d", found.ChapterID, f.chapter)
+	}
+}
+
+// Evening practice in a zone behind UTC is already "tomorrow" in UTC. Bucketing
+// on the UTC date put it in a cell the dashboard treats as the future and does
+// not draw, so the work vanished until midnight UTC. Days are local.
+func TestCalendarBucketsByLocalDay(t *testing.T) {
+	f := newFixture(t, "하나", "둘")
+	f.stats.loc = time.FixedZone("UTC-5", -5*60*60)
+	f.session(f.vocab, []bool{true, false})
+
+	// Pin the two attempts either side of local midnight: 23:30 on the 10th
+	// and 00:30 on the 11th in UTC-5, which are both the 11th in UTC.
+	for i, at := range []string{"2026-03-11T04:30:00.000Z", "2026-03-11T05:30:00.000Z"} {
+		if _, err := f.db.Exec(`UPDATE attempts SET created_at = ? WHERE item_id = ?`, at, f.vocab[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	days, err := f.stats.Calendar(context.Background(), "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(days) != 2 {
+		t.Fatalf("got %d days (%+v), want 2", len(days), days)
+	}
+	if days[0].Day != "2026-03-10" || days[1].Day != "2026-03-11" {
+		t.Errorf("days = %s, %s; want 2026-03-10 then 2026-03-11", days[0].Day, days[1].Day)
+	}
+	if days[0].Accuracy != 1 || days[1].Accuracy != 0 {
+		t.Errorf("accuracies = %v, %v; want 1 then 0", days[0].Accuracy, days[1].Accuracy)
+	}
+	for _, d := range days {
+		if d.Sessions != 1 || d.Attempts != 1 || d.Items != 1 {
+			t.Errorf("%s: sessions=%d attempts=%d items=%d, want 1/1/1", d.Day, d.Sessions, d.Attempts, d.Items)
+		}
+	}
+
+	// The range filter is on the local day too: asking for the 10th alone
+	// returns the evening attempt, which is the 11th in UTC.
+	days, err = f.stats.Calendar(context.Background(), "2026-03-10", "2026-03-10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(days) != 1 || days[0].Day != "2026-03-10" {
+		t.Errorf("range 2026-03-10 = %+v, want just that day", days)
 	}
 }

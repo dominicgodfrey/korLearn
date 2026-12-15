@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 
-import { api, type AttemptInput, type SessionMode } from "./api";
+import { api, ApiError, type AttemptInput, type SessionMode } from "./api";
 
 /**
  * Normalize a typed answer before comparing it.
@@ -26,6 +26,20 @@ export function isCorrect(typed: string, accepted: string[]): boolean {
   return got !== "" && accepted.some((a) => normalize(a) === got);
 }
 
+/**
+ * The forms a typed Korean answer may take. A seed entry like "은/는" lists
+ * alternatives, and either one alone — or the pair as written — is right.
+ */
+export function acceptedForms(korean: string): string[] {
+  const forms = [korean, ...korean.split("/")].map((f) => f.trim()).filter(Boolean);
+  return [...new Set(forms)];
+}
+
+/** Whether a string contains Hangul, so it can be marked lang="ko". */
+export function hasHangul(text: string): boolean {
+  return /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(text);
+}
+
 /** Fisher-Yates, on a copy. */
 export function shuffle<T>(items: readonly T[]): T[] {
   const out = items.slice();
@@ -46,8 +60,15 @@ export function shuffle<T>(items: readonly T[]): T[] {
  * expect ("student" and "college student" both gloss to something similar).
  */
 export function distractors(answer: string, pool: string[], count: number): string[] {
-  const unique = [...new Set(pool.map(normalize))].filter((o) => o !== normalize(answer));
-  return shuffle(unique).slice(0, count);
+  // Compared normalized, returned as written: "Mr." and "Mr" are the same
+  // option, but the one shown should keep its full stop.
+  const byKey = new Map<string, string>();
+  for (const option of pool) {
+    const key = normalize(option);
+    if (key !== "" && !byKey.has(key)) byKey.set(key, option);
+  }
+  byKey.delete(normalize(answer));
+  return shuffle([...byKey.values()]).slice(0, count);
 }
 
 /**
@@ -97,15 +118,28 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
     [ensure],
   );
 
-  const finish = useCallback(async () => {
-    await chain.current;
-    if (id.current === null) return null;
-    try {
-      return await api.endSession(id.current);
-    } catch (e) {
-      setError(e);
-      return null;
+  // Ending is idempotent: the done screen may ask twice (StrictMode runs its
+  // effect twice in development), and a second endSession would be refused
+  // with 409 and reported as a failure of a session that ended fine.
+  const finishing = useRef<Promise<{ score: number | null } | null> | null>(null);
+
+  const finish = useCallback(() => {
+    if (!finishing.current) {
+      finishing.current = (async () => {
+        await chain.current;
+        if (id.current === null) return null;
+        try {
+          return await api.endSession(id.current);
+        } catch (e) {
+          // Already ended means the answers are saved; only the score is not
+          // in hand. That is a success, not something to show in red.
+          if (e instanceof ApiError && e.status === 409) return { score: null };
+          setError(e);
+          return null;
+        }
+      })();
     }
+    return finishing.current;
   }, []);
 
   return { sessionId, record, finish, error };

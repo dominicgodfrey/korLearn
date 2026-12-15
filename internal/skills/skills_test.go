@@ -246,8 +246,23 @@ func TestHistoryReplaysByDay(t *testing.T) {
 		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: true, At: now},
 		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: true, At: now.Add(time.Minute)},
 	}
-	pts := History(as, testTags, "eo-a")
+	pts := History(as, testTags, "eo-a", time.UTC)
 	if len(pts) != 2 || pts[0].Status != StatusWeak || pts[1].Mastery <= pts[0].Mastery {
 		t.Fatalf("got %+v", pts)
+	}
+}
+
+// An evening session west of UTC belongs to the local day, as on the
+// dashboard's calendar, not to tomorrow's UTC date.
+func TestHistoryUsesLocalDays(t *testing.T) {
+	west := time.FixedZone("UTC-5", -5*60*60)
+	at := time.Date(2026, 12, 15, 2, 0, 0, 0, time.UTC) // 21:00 on the 14th locally
+	as := []Attempt{{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: true, At: at}}
+	pts := History(as, testTags, "eo-a", west)
+	if len(pts) != 1 || pts[0].Day != "2026-12-14" {
+		t.Fatalf("got %+v", pts)
+	}
+	if utc := History(as, testTags, "eo-a", nil); len(utc) != 1 || utc[0].Day != "2026-12-15" {
+		t.Fatalf("nil loc: got %+v", utc)
 	}
 }

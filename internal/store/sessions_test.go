@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/dominicgodfrey/korLearn/internal/seed"
@@ -298,6 +299,67 @@ func TestChapterProgressCoversEveryModule(t *testing.T) {
 			if p.Sessions != 0 || p.LastEndedAt != nil || p.BestScore != nil {
 				t.Errorf("%s: %+v, want untouched", p.Mode, p)
 			}
+		}
+	}
+}
+
+// An attempt racing EndSession must land either before the score or not at
+// all. With the open-session check and the insert as separate statements,
+// EndSession could close and score the session between them, and the attempt
+// was then appended after the score it should have counted toward.
+//
+// The race cannot be forced from outside, so this runs many writers against
+// one EndSession and checks the invariant the bug breaks: the stored score
+// equals the score of whatever attempts the session holds afterwards. One
+// wrong answer goes in first, so every late correct answer would move it.
+func TestAttemptsCannotLandAfterTheScore(t *testing.T) {
+	words := make([]string, 40)
+	for i := range words {
+		words[i] = string(rune('가' + i))
+	}
+
+	for round := 0; round < 10; round++ {
+		db := open(t)
+		ctx := context.Background()
+		chapterID, ids := fixture(t, db, words...)
+
+		sessionID, err := db.CreateSession(ctx, &chapterID, ModeVocabLearn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.RecordAttempt(ctx, attempt(sessionID, ids[0], StageMC, false)); err != nil {
+			t.Fatal(err)
+		}
+
+		var wg sync.WaitGroup
+		errs := make(chan error, len(ids))
+		for _, id := range ids[1:] {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, err := db.RecordAttempt(ctx, attempt(sessionID, id, StageMC, true))
+				if err != nil && !errors.Is(err, ErrSessionClosed) {
+					errs <- err
+				}
+			}()
+		}
+		result, err := db.EndSession(ctx, sessionID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			t.Fatalf("attempt failed with something other than ErrSessionClosed: %v", err)
+		}
+
+		var now *float64
+		if err := db.QueryRow(sessionScoreSQL, sessionID).Scan(&now); err != nil {
+			t.Fatal(err)
+		}
+		if *now != *result.Score {
+			t.Fatalf("round %d: stored score %v, but the session's attempts now score %v — an attempt landed after EndSession",
+				round, *result.Score, *now)
 		}
 	}
 }

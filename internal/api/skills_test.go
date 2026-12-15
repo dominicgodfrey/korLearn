@@ -123,6 +123,11 @@ func TestPracticeAndHistoryEndpoints(t *testing.T) {
 	if code := get(t, srv, "/api/practice?skill=nope", nil); code != http.StatusNotFound {
 		t.Errorf("unknown skill status = %d", code)
 	}
+	for _, path := range []string{"/api/skills/nope/items", "/api/skills/nope/history"} {
+		if code := get(t, srv, path, nil); code != http.StatusNotFound {
+			t.Errorf("%s status = %d, want 404", path, code)
+		}
+	}
 
 	// A practice session has no chapter.
 	var s struct {

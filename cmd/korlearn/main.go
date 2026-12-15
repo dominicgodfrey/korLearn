@@ -12,9 +12,14 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/dominicgodfrey/korLearn/internal/api"
 	"github.com/dominicgodfrey/korLearn/internal/lint"
@@ -74,25 +79,46 @@ type config struct {
 	prewarm      bool
 }
 
+// Startup bounds. Both optional services are probed once so the log says what
+// works, and neither probe may hold up the server: a wedged Ollama used to
+// hang startup for the grader client's full three-minute timeout.
+const (
+	startupProbeTimeout = 2 * time.Second
+	shutdownTimeout     = 5 * time.Second
+	// readHeaderTimeout closes connections that never finish sending headers.
+	// There is deliberately no write timeout: grading a written answer can
+	// legitimately take tens of seconds on a cold model.
+	readHeaderTimeout = 10 * time.Second
+)
+
 func run(cfg config) error {
+	// Interrupt (Ctrl-C) and SIGTERM stop the server gracefully, so an
+	// in-flight attempt is written and the database closed cleanly rather
+	// than the process dying mid-request.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	db, err := store.Open(cfg.dbPath)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
 
-	lessons, err := loadContent(context.Background(), db, cfg.contentPaths)
+	lessons, err := loadContent(ctx, db, cfg.contentPaths)
 	if err != nil {
 		return err
 	}
 	log.Printf("loaded %d lessons from %s into %s", lessons, strings.Join(cfg.contentPaths, ", "), cfg.dbPath)
 
-	// The sidecar is a separate process and is not contacted until the first
-	// audio request, so it can be started, stopped, or missing independently.
+	// The sidecar is a separate process, so it can be started, stopped, or
+	// missing independently. Serving uses short timeouts and remembers an
+	// outage; prewarming is a batch nobody is waiting on clip by clip.
 	audio := tts.New(cfg.ttsCache, cfg.ttsURL, cfg.ttsVoice)
 
 	if cfg.prewarm {
-		return prewarmAudio(context.Background(), db, audio)
+		audio.Timeout = tts.PrewarmTimeout
+		audio.DownFor = 0
+		return prewarmAudio(ctx, db, audio)
 	}
 
 	// Also a separate process, and also optional. Ollama not running is the
@@ -102,20 +128,82 @@ func run(cfg config) error {
 	var grader *llm.Client
 	if cfg.llmModel != "" {
 		grader = llm.New(cfg.llmURL, cfg.llmModel)
-		if err := grader.Available(context.Background()); err != nil {
-			log.Printf("written answers will be self-graded: %v", err)
+		probeCtx, cancel := context.WithTimeout(ctx, startupProbeTimeout)
+		err := grader.Available(probeCtx)
+		cancel()
+		if err != nil {
+			log.Printf("grader: offline, written answers will be self-graded (%v)", err)
 		} else {
-			log.Printf("grading written answers with %s", cfg.llmModel)
+			log.Printf("grader: grading written answers with %s", cfg.llmModel)
 		}
+	} else {
+		log.Printf("grader: disabled (-llm-model is empty), written answers will be self-graded")
 	}
+	logAudioStatus(ctx, audio, cfg)
 
 	mux := api.New(db, audio, grader).Routes()
 	// Registered last and at the root, so every /api pattern above wins by
 	// specificity and only unmatched paths reach the frontend.
 	mux.Handle("/", api.StaticHandler(cfg.webDir))
 
-	log.Printf("listening on http://%s", cfg.addr)
-	return http.ListenAndServe(cfg.addr, mux)
+	// Bind before announcing anything, so "listening" is never printed for a
+	// port that turned out to be taken.
+	ln, err := net.Listen("tcp", cfg.addr)
+	if err != nil {
+		return fmt.Errorf("cannot listen on %s: %w\n"+
+			"  port in use — is korlearn already running? pass -addr to use another port, e.g. -addr localhost:8081", cfg.addr, err)
+	}
+
+	srv := &http.Server{
+		Handler:           mux,
+		ReadHeaderTimeout: readHeaderTimeout,
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.Serve(ln) }()
+	log.Printf("korLearn is running — open %s in your browser (Ctrl-C to stop)", browserURL(ln.Addr()))
+
+	select {
+	case err := <-serveErr:
+		return err
+	case <-ctx.Done():
+	}
+
+	log.Printf("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	return nil
+}
+
+// logAudioStatus reports in one line whether play buttons will work: through
+// the sidecar, from the cache alone, or not at all.
+func logAudioStatus(ctx context.Context, audio *tts.Cache, cfg config) {
+	sidecar, cached := audio.Status(ctx)
+	switch {
+	case sidecar:
+		log.Printf("audio: sidecar reachable at %s", cfg.ttsURL)
+	case cached:
+		log.Printf("audio: sidecar not reachable at %s; serving cached clips from %s only", cfg.ttsURL, cfg.ttsCache)
+	default:
+		log.Printf("audio: offline (no sidecar at %s and no cached clips in %s)", cfg.ttsURL, cfg.ttsCache)
+	}
+}
+
+// browserURL turns the bound address into something to paste into a browser.
+// A wildcard or loopback bind is reached as localhost; the port is the real
+// one, which matters when -addr asked for port 0.
+func browserURL(addr net.Addr) string {
+	tcp, ok := addr.(*net.TCPAddr)
+	if !ok {
+		return "http://" + addr.String()
+	}
+	host := tcp.IP.String()
+	if tcp.IP.IsUnspecified() || tcp.IP.IsLoopback() {
+		host = "localhost"
+	}
+	return "http://" + net.JoinHostPort(host, strconv.Itoa(tcp.Port))
 }
 
 // runLint reports vocabulary used before it is taught.
@@ -219,6 +307,11 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 		}
 
 		for _, text := range texts {
+			// Ctrl-C ends the batch rather than logging a failure for every
+			// remaining word against a cancelled context.
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			if _, err := audio.Path(ctx, text); err != nil {
 				log.Printf("  %s: %v", text, err)
 				failed++
@@ -239,15 +332,20 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 
 // loadContent parses and loads every lesson file, returning how many it found.
 //
-// A missing content directory is not an error: it is the state of a fresh
-// checkout, and refusing to start would make the API impossible to exercise
-// before any lesson has been written.
+// A missing content directory is fatal, and so is a set of directories with
+// no lessons in it. The app has nothing to show without lessons, and starting
+// anyway produced an empty chapter list with no hint why — most often because
+// korlearn was run from a directory other than the repository root, where the
+// relative default does not resolve. A private pack passed with -content that
+// does not exist is almost always a typo, so it is not skipped either.
 func loadContent(ctx context.Context, db *store.DB, paths []string) (int, error) {
 	var fsyss []fs.FS
 	for _, path := range paths {
-		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-			log.Printf("no content directory at %s; skipping it", path)
-			continue
+		if _, err := os.Stat(path); err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return 0, fmt.Errorf("content directory %s not found: run korlearn from the repository root, or pass -content with the path to the lesson files", path)
+			}
+			return 0, fmt.Errorf("cannot read content directory %s: %w", path, err)
 		}
 		fsyss = append(fsyss, os.DirFS(path))
 	}
@@ -257,6 +355,9 @@ func loadContent(ctx context.Context, db *store.DB, paths []string) (int, error)
 		// Bad content is fatal. Starting anyway would serve a curriculum that
 		// silently disagrees with the files on disk.
 		return 0, err
+	}
+	if len(lessons) == 0 {
+		return 0, fmt.Errorf("content directory %s contains no lessons: pass -content with the path to the lesson files", strings.Join(paths, ", "))
 	}
 	list, err := skills.LoadDirs(fsyss...)
 	if err != nil {

@@ -146,12 +146,19 @@ type Point struct {
 // skill, the estimate as it stood at the end of that day. Recomputed from
 // scratch per day, which is wasteful and does not matter at one learner's
 // scale; it guarantees the curve is exactly the model, not an approximation.
-func History(attempts []Attempt, tags map[ItemRef][]string, skill string) []Point {
+//
+// Days are local days in loc, the same calendar the dashboard counts practice
+// in: evening study in New York is already tomorrow in UTC, and bucketing it
+// there would date the point a day late. A nil loc means UTC.
+func History(attempts []Attempt, tags map[ItemRef][]string, skill string, loc *time.Location) []Point {
+	if loc == nil {
+		loc = time.UTC
+	}
 	touches := func(a Attempt) bool { return slices.Contains(tags[ItemRef{a.ItemType, a.ItemID}], skill) }
 	var days []string
 	for _, a := range attempts {
 		if touches(a) {
-			d := a.At.UTC().Format(time.DateOnly)
+			d := a.At.In(loc).Format(time.DateOnly)
 			if len(days) == 0 || days[len(days)-1] != d {
 				days = append(days, d)
 			}
@@ -165,8 +172,10 @@ func History(attempts []Attempt, tags map[ItemRef][]string, skill string) []Poin
 
 	var out []Point
 	for _, d := range days {
-		end, _ := time.Parse(time.DateOnly, d)
-		end = end.Add(24*time.Hour - time.Nanosecond)
+		// The last instant of the local day. AddDate rather than 24 hours, so
+		// a day with a daylight-saving change still ends at midnight.
+		start, _ := time.ParseInLocation(time.DateOnly, d, loc)
+		end := start.AddDate(0, 0, 1).Add(-time.Nanosecond)
 		n, _ := slices.BinarySearchFunc(sorted, end, func(a Attempt, t time.Time) int {
 			if a.At.After(t) {
 				return 1

@@ -42,7 +42,42 @@ func (db *DB) LoadLessons(ctx context.Context, lessons []seed.Lesson) error {
 			return fmt.Errorf("%s lesson %d: %w", l.Book, l.LessonNo, err)
 		}
 	}
+
+	if err := retireOrphans(ctx, tx, now); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// retireOrphans retires the content of every chapter still retired once all
+// lessons are loaded — the chapters whose files were deleted.
+//
+// loadLesson retires and revives a chapter's children only for lessons that
+// are present, so without this a deleted lesson leaves its words, grammar and
+// passages live under a retired chapter. Every query that forgets to join on
+// chapters then serves them: in the lexicon, in weakness rankings, as grading
+// context. Retiring them here makes "retired" true of the rows themselves.
+//
+// Nothing is deleted and ids are untouched, so restoring the file revives the
+// same rows through loadLesson's upserts and their attempt history with them.
+// COALESCE keeps the original retirement time for rows already retired.
+func retireOrphans(ctx context.Context, tx *sql.Tx, now string) error {
+	const retiredChapters = `SELECT id FROM chapters WHERE retired_at IS NOT NULL`
+
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE passage_questions SET retired_at = COALESCE(retired_at, ?)
+		WHERE passage_id IN (SELECT id FROM passages WHERE chapter_id IN (`+retiredChapters+`))`,
+		now); err != nil {
+		return fmt.Errorf("retire orphaned passage_questions: %w", err)
+	}
+	for _, table := range []string{"vocab", "grammar_points", "exercises", "passages"} {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE `+table+` SET retired_at = COALESCE(retired_at, ?)
+			 WHERE chapter_id IN (`+retiredChapters+`)`, now); err != nil {
+			return fmt.Errorf("retire orphaned %s: %w", table, err)
+		}
+	}
+	return nil
 }
 
 func loadLesson(ctx context.Context, tx *sql.Tx, l seed.Lesson, now string) error {

@@ -178,6 +178,16 @@ func (db *DB) Skills(ctx context.Context) ([]SkillRow, error) {
 	return out, req.Err()
 }
 
+// SkillExists reports whether slug names a live skill.
+func (db *DB) SkillExists(ctx context.Context, slug string) (bool, error) {
+	var n int
+	if err := db.QueryRowContext(ctx,
+		`SELECT count(*) FROM skills WHERE slug = ? AND retired_at IS NULL`, slug).Scan(&n); err != nil {
+		return false, fmt.Errorf("find skill %q: %w", slug, err)
+	}
+	return n > 0, nil
+}
+
 // ItemSkillTags returns every item's skills, primary first.
 func (db *DB) ItemSkillTags(ctx context.Context) (map[skills.ItemRef][]string, error) {
 	rows, err := db.QueryContext(ctx, `

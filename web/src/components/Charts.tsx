@@ -80,11 +80,20 @@ export function Heatmap({ days, weeks = 26 }: { days: CalendarDay[]; weeks?: num
     columns.push(column);
   }
 
+  const practiced = days.filter((d) => d.attempts > 0).length;
+  const answers = days.reduce((n, d) => n + d.attempts, 0);
+  const summary =
+    practiced === 0
+      ? `No practice in the last ${weeks} weeks.`
+      : `Practiced on ${practiced} ${practiced === 1 ? "day" : "days"} in the last ${weeks} weeks, ${answers} ${answers === 1 ? "answer" : "answers"} in all.`;
+
   return (
     <div className="overflow-x-auto">
-      <div className="flex gap-[3px]">
+      {/* One picture with one description: two hundred cells read one by
+          one would say nothing a sentence does not. */}
+      <div role="img" aria-label={summary} className="flex w-max gap-[3px]">
         {columns.map((column, ci) => (
-          <div key={ci} className="flex flex-col gap-[3px]">
+          <div key={ci} aria-hidden="true" className="flex flex-col gap-[3px]">
             {column.map((date) => {
               const key = isoDay(date);
               const day = byDay.get(key);
@@ -93,13 +102,15 @@ export function Heatmap({ days, weeks = 26 }: { days: CalendarDay[]; weeks?: num
                 <div
                   key={key}
                   title={
-                    day
-                      ? `${key}: ${day.attempts} answers, ${Math.round(day.accuracy * 100)}% first try`
-                      : `${key}: nothing`
+                    future
+                      ? undefined
+                      : day
+                        ? `${key}: ${day.attempts} answers, ${Math.round(day.accuracy * 100)}% first try`
+                        : `${key}: no practice`
                   }
                   className={[
                     "h-[11px] w-[11px] rounded-[2px]",
-                    future ? "opacity-0" : level(day?.attempts ?? 0),
+                    future ? "invisible" : level(day?.attempts ?? 0),
                   ].join(" ")}
                 />
               );
@@ -113,7 +124,7 @@ export function Heatmap({ days, weeks = 26 }: { days: CalendarDay[]; weeks?: num
 
 /** Four buckets. Exact counts live in the tooltip; the grid shows shape. */
 function level(attempts: number): string {
-  if (attempts === 0) return "bg-stone-200 dark:bg-stone-800";
+  if (attempts === 0) return "bg-stone-300 dark:bg-stone-800";
   if (attempts < 10) return "bg-stone-400 dark:bg-stone-600";
   if (attempts < 30) return "bg-stone-500 dark:bg-stone-500";
   if (attempts < 60) return "bg-stone-600 dark:bg-stone-400";

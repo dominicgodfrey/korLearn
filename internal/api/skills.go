@@ -80,6 +80,9 @@ func (s *Server) getSkills(w http.ResponseWriter, r *http.Request) {
 // skillItems returns the study items tagged with a skill, so the weak-spots
 // list can send you straight to practice.
 func (s *Server) skillItems(w http.ResponseWriter, r *http.Request) {
+	if !s.requireSkill(w, r) {
+		return
+	}
 	items, err := s.db.SkillItems(r.Context(), r.PathValue("slug"))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read skill items", err)
@@ -215,6 +218,9 @@ func deref(s *string) string {
 
 // skillHistory is the skill's mastery at the end of each day it was practiced.
 func (s *Server) skillHistory(w http.ResponseWriter, r *http.Request) {
+	if !s.requireSkill(w, r) {
+		return
+	}
 	tags, err := s.db.ItemSkillTags(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read tags", err)
@@ -225,9 +231,24 @@ func (s *Server) skillHistory(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read attempts", err)
 		return
 	}
-	points := skills.History(attempts, tags, r.PathValue("slug"))
+	points := skills.History(attempts, tags, r.PathValue("slug"), time.Local)
 	if points == nil {
 		points = []skills.Point{}
 	}
 	writeJSON(w, http.StatusOK, points)
+}
+
+// requireSkill answers 404 for a slug that names no live skill, so a stale or
+// mistyped link reads as "not found" rather than as a skill with no items.
+func (s *Server) requireSkill(w http.ResponseWriter, r *http.Request) bool {
+	ok, err := s.db.SkillExists(r.Context(), r.PathValue("slug"))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read skills", err)
+		return false
+	}
+	if !ok {
+		writeError(w, http.StatusNotFound, "no such skill", nil)
+		return false
+	}
+	return true
 }

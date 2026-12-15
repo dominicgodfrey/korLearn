@@ -17,7 +17,8 @@ npm --prefix web run dev
 ```
 
 The proxy in `vite.config.ts` targets `localhost:8080`, the binary's default
-`-addr`. Change both together if that port is taken.
+`-addr`. If the binary runs elsewhere, point the proxy at it with
+`KORLEARN_API=http://localhost:8099 npm --prefix web run dev`.
 
 To see what the binary actually ships, build first and skip Vite:
 
@@ -46,7 +47,7 @@ drift, `tsc` catches it at the call site.
 ## What exists
 
 The chapter list, the chapter page, and four of the five study modules. Only
-conversation is still marked "not built yet".
+conversation is still marked "Coming soon".
 
 ```
 /                            chapter list
@@ -59,10 +60,10 @@ conversation is still marked "not built yet".
 /chapters/:id/comprehension  passage, typed answers, graded by the local model
 ```
 
-Both background services are optional and degrade rather than block. With no
-Ollama running, comprehension falls back to marking your own answer against the
-model answer and says why. With no TTS sidecar, a play button removes itself the
-first time it fails.
+Both background services are optional and degrade rather than block. The app
+asks `/api/health` once up front. With no Ollama running, comprehension falls
+back to marking your own answer against the model answer and says so once. With
+no TTS sidecar and no cached audio, play buttons are not shown at all.
 
 ## Sessions
 

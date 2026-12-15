@@ -1,10 +1,25 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 
 import { api, type VocabItem } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
-import { distractors, isCorrect, shuffle, useSession, useStopwatch } from "../study";
+import {
+  eyebrow,
+  isChapterId,
+  primaryButton,
+  secondaryButton,
+  textField,
+} from "../components/Page";
+import {
+  acceptedForms,
+  distractors,
+  isCorrect,
+  normalize,
+  shuffle,
+  useSession,
+  useStopwatch,
+} from "../study";
 
 /** A word and the rung of the ladder it is currently on. */
 interface Card {
@@ -21,7 +36,7 @@ interface Result {
   given: string;
 }
 
-const CHECKPOINT_EVERY = 5;
+const CHECKPOINT_EVERY = 10;
 
 export function LearnPage() {
   const chapterId = Number(useParams().id);
@@ -30,32 +45,39 @@ export function LearnPage() {
       {
         queryKey: ["vocab", chapterId],
         queryFn: () => api.vocab(chapterId),
-        enabled: Number.isFinite(chapterId),
+        enabled: isChapterId(chapterId),
       },
       {
         queryKey: ["lexicon", chapterId],
         queryFn: () => api.lexicon(chapterId),
-        enabled: Number.isFinite(chapterId),
+        enabled: isChapterId(chapterId),
       },
     ],
   });
+
+  // Every option a learner sees comes from the unlocked set. A distractor
+  // from a later chapter would teach that chapter. Memoized so a re-render
+  // never reshuffles the options of the question on screen.
+  const pool = useMemo(
+    () => (lexicon.data?.words ?? []).map((w) => w.english[0] ?? "").filter(Boolean),
+    [lexicon.data],
+  );
 
   const loading = vocab.isPending || lexicon.isPending;
   const error = vocab.error ?? lexicon.error;
 
   return (
     <ModuleFrame
+      chapterId={chapterId}
       loading={loading}
       error={error}
-      empty={vocab.data && vocab.data.length === 0 ? "This chapter has no vocabulary." : undefined}
+      empty={vocab.data && vocab.data.length === 0 ? "This chapter has no vocabulary yet." : undefined}
     >
       {vocab.data && lexicon.data && (
         <Ladder
           chapterId={chapterId}
           words={vocab.data}
-          // Every option a learner sees comes from the unlocked set. A
-          // distractor from a later chapter would teach that chapter.
-          pool={lexicon.data.words.map((w) => w.english[0] ?? "").filter(Boolean)}
+          pool={pool}
         />
       )}
     </ModuleFrame>
@@ -78,7 +100,7 @@ function Ladder({
   const [answered, setAnswered] = useState(0);
   // The answers since the last checkpoint. Cleared when one is dismissed, so
   // a checkpoint always shows the run you just did rather than the whole
-  // session — five rows you can actually read.
+  // session — ten rows you can actually read.
   const [recent, setRecent] = useState<Result[]>([]);
   const [checkpoint, setCheckpoint] = useState(false);
 
@@ -181,7 +203,7 @@ function Ladder({
 /**
  * Every few answers, what you just got right and wrong.
  *
- * The list is shown rather than hidden behind a toggle: five rows is a glance,
+ * The list is shown rather than hidden behind a toggle: ten rows is a glance,
  * and a wrong answer you have to click to see is a wrong answer you skip. The
  * button is the only thing you must interact with, so it stays a pause rather
  * than a quiz.
@@ -213,37 +235,39 @@ function Checkpoint({
         {results.map((r, i) => (
           <li
             key={`${r.word.id}-${i}`}
-            className="flex items-baseline gap-3 border-b border-stone-100 pb-2 last:border-0 dark:border-stone-800"
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-stone-100 pb-2 last:border-0 dark:border-stone-800"
           >
             <span
-              aria-label={r.correct ? "correct" : "wrong"}
               className={
                 r.correct
                   ? "text-green-700 dark:text-green-400"
                   : "text-red-700 dark:text-red-400"
               }
             >
-              {r.correct ? "✓" : "✗"}
+              <span aria-hidden="true">{r.correct ? "✓" : "✗"}</span>
+              <span className="sr-only">{r.correct ? "Right:" : "Wrong:"}</span>
             </span>
-            <span className="font-korean text-lg">{r.word.korean}</span>
-            <span className="text-sm text-stone-500">{r.word.english.join(", ")}</span>
+            <span lang="ko" className="text-lg">
+              {r.word.korean}
+            </span>
+            <span className="text-sm text-stone-500 dark:text-stone-400">
+              {r.word.english.join(", ")}
+            </span>
             {!r.correct && (
-              <span className="ml-auto shrink-0 text-right text-sm text-stone-500">
-                you said{" "}
-                <span className={r.stage === "typed" ? "font-korean" : undefined}>
-                  {r.given.trim() === "" ? "nothing" : r.given}
-                </span>
+              <span className="ml-auto min-w-0 break-words text-right text-sm text-stone-500 dark:text-stone-400">
+                You said{" "}
+                {r.given.trim() === "" ? (
+                  "nothing"
+                ) : (
+                  <span lang={r.stage === "typed" ? "ko" : undefined}>{r.given}</span>
+                )}
               </span>
             )}
           </li>
         ))}
       </ul>
 
-      <button
-        type="button"
-        onClick={onContinue}
-        className="mt-5 rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
-      >
+      <button type="button" autoFocus onClick={onContinue} className={`${primaryButton} mt-5`}>
         Keep going
       </button>
     </div>
@@ -266,44 +290,97 @@ function MultipleChoice({
     [answer, pool],
   );
   const [chosen, setChosen] = useState<string | null>(null);
+  const prompt = useRef<HTMLParagraphElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+
+  // Focus starts on the question, so Tab goes straight to the first option
+  // and a screen reader reads the word first.
+  useEffect(() => prompt.current?.focus(), []);
+  // Leaving within the beat before auto-advance must record nothing.
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  // Options are told apart normalized ("Mr." is "Mr") but shown as written.
+  const isAnswer = (option: string) => normalize(option) === normalize(answer);
+  const right = chosen !== null && isAnswer(chosen);
+
+  function choose(option: string) {
+    if (chosen !== null) return;
+    setChosen(option);
+    // A right answer moves on after a beat. A wrong one waits for Continue,
+    // so there is time to read which option was right.
+    if (isAnswer(option)) timer.current = window.setTimeout(() => onAnswer(true, option), 350);
+  }
 
   return (
     <div>
-      <p className="mb-1 text-xs uppercase tracking-wide text-stone-500">What does this mean?</p>
-      <p className="font-korean mb-5 text-4xl">
-        {word.korean} <SpeakButton text={word.korean} />
-      </p>
+      <p className={`${eyebrow} mb-1`}>What does this mean?</p>
+      <div className="mb-5 flex items-center gap-2">
+        <p ref={prompt} tabIndex={-1} lang="ko" className="text-4xl focus:outline-none">
+          {word.korean}
+        </p>
+        <SpeakButton text={word.korean} />
+      </div>
 
       <div className="space-y-2">
         {options.map((option) => {
-          const isAnswer = option === answer;
+          const correct = isAnswer(option);
           const picked = chosen === option;
+          const mark = chosen === null ? null : correct ? "✓" : picked ? "✗" : null;
           return (
             <button
               key={option}
               type="button"
-              disabled={chosen !== null}
-              onClick={() => {
-                setChosen(option);
-                // A beat to see which option was right before moving on.
-                setTimeout(() => onAnswer(isAnswer, option), isAnswer ? 350 : 900);
-              }}
+              // aria-disabled rather than disabled: a disabled button drops
+              // focus to the page, and the keyboard loses its place.
+              aria-disabled={chosen !== null || undefined}
+              onClick={() => choose(option)}
               className={[
-                "block w-full rounded-md border px-4 py-3 text-left",
+                "flex w-full items-baseline gap-2 rounded-md border px-4 py-3 text-left transition-colors",
                 chosen === null
                   ? "border-stone-300 hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
-                  : isAnswer
+                  : correct
                     ? "border-green-600 bg-green-50 dark:bg-green-950"
                     : picked
                       ? "border-red-500 bg-red-50 dark:bg-red-950"
-                      : "border-stone-200 opacity-50 dark:border-stone-800",
+                      : "border-stone-200 text-stone-500 dark:border-stone-800 dark:text-stone-400",
               ].join(" ")}
             >
-              {option}
+              <span className="flex-1">{option}</span>
+              {mark && (
+                <span
+                  aria-hidden="true"
+                  className={correct ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}
+                >
+                  {mark}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
+
+      <div role="status" className="mt-4">
+        {chosen !== null &&
+          (right ? (
+            <p className="text-green-700 dark:text-green-400">Correct.</p>
+          ) : (
+            <p className="text-red-700 dark:text-red-400">
+              Not quite. It means{" "}
+              <span className="text-stone-800 dark:text-stone-200">&ldquo;{answer}&rdquo;</span>.
+            </p>
+          ))}
+      </div>
+
+      {chosen !== null && !right && (
+        <button
+          type="button"
+          autoFocus
+          onClick={() => onAnswer(false, chosen)}
+          className={`${primaryButton} mt-3`}
+        >
+          Continue
+        </button>
+      )}
     </div>
   );
 }
@@ -319,10 +396,13 @@ function Typed({
   const [typed, setTyped] = useState("");
   const [verdict, setVerdict] = useState<boolean | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const labelId = useId();
+  const promptId = useId();
 
   useEffect(() => input.current?.focus(), []);
 
-  const accepted = [word.korean];
+  // "은/는" in the seed accepts 은, 는, or the pair as written.
+  const accepted = acceptedForms(word.korean);
 
   return (
     <form
@@ -332,57 +412,71 @@ function Typed({
           onAnswer(verdict, typed, verdict);
           return;
         }
-        setVerdict(isCorrect(typed, accepted));
+        // Read the field itself: with a Korean IME the last syllable may still
+        // be composing when Enter lands, and state can be one keystroke behind.
+        const value = input.current?.value ?? typed;
+        setTyped(value);
+        setVerdict(isCorrect(value, accepted));
       }}
     >
-      <p className="mb-1 text-xs uppercase tracking-wide text-stone-500">Type this in Korean</p>
-      <p className="mb-5 text-3xl">{word.english.join(", ")}</p>
+      <p id={labelId} className={`${eyebrow} mb-1`}>
+        Type this in Korean
+      </p>
+      <p id={promptId} className="mb-5 text-3xl">
+        {word.english.join(", ")}
+      </p>
 
       <input
         ref={input}
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
-        disabled={verdict !== null}
+        readOnly={verdict !== null}
+        aria-labelledby={`${labelId} ${promptId}`}
         lang="ko"
         autoComplete="off"
-        className="font-korean w-full rounded-md border border-stone-300 bg-white px-4 py-3 text-2xl outline-none focus:border-stone-500 disabled:opacity-70 dark:border-stone-700 dark:bg-stone-900"
+        autoCapitalize="off"
+        spellCheck={false}
+        className={`${textField} text-2xl`}
         placeholder="한국어"
       />
 
+      <div role="status" className="mt-4">
+        {verdict !== null && (
+          <p className={verdict ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
+            {verdict ? "Correct: " : "Not quite. The answer is "}
+            <span lang="ko" className="text-stone-800 dark:text-stone-200">
+              {word.korean}
+            </span>
+            {word.notes && (
+              <span className="mt-1 block text-sm text-stone-500 dark:text-stone-400">
+                {word.notes}
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+
       {verdict === null ? (
-        <button
-          type="submit"
-          className="mt-4 rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
-        >
+        <button type="submit" className={`${primaryButton} mt-4`}>
           Check
         </button>
       ) : (
-        <div className="mt-4">
-          <p className={verdict ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
-            {verdict ? "Correct." : "Not quite."}{" "}
-            <span className="font-korean text-stone-700 dark:text-stone-200">{word.korean}</span>
-            {word.notes && <span className="block text-sm text-stone-500">{word.notes}</span>}
-          </p>
-          <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="submit" autoFocus className={primaryButton}>
+            Continue
+          </button>
+          {!verdict && (
+            // Deterministic matching cannot know that a different spacing or
+            // an equally valid form was right. The override is recorded as
+            // an override, so how often it is used stays visible.
             <button
-              type="submit"
-              className="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
+              type="button"
+              onClick={() => onAnswer(true, typed, false)}
+              className={secondaryButton}
             >
-              Continue
+              I was right
             </button>
-            {!verdict && (
-              // Deterministic matching cannot know that a different spacing or
-              // an equally valid form was right. The override is recorded as
-              // an override, so how often it is used stays visible.
-              <button
-                type="button"
-                onClick={() => onAnswer(true, typed, false)}
-                className="rounded-md border border-stone-300 px-4 py-2 text-sm hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
-              >
-                I was right
-              </button>
-            )}
-          </div>
+          )}
         </div>
       )}
     </form>

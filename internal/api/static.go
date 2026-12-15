@@ -19,34 +19,58 @@ import (
 // to embed later touches only this file.
 //
 // A missing directory is not an error — it is the state of the project before
-// the frontend exists — but it is logged once, since a blank page with no
-// explanation is a bad way to discover you forgot to run the build.
+// the frontend exists — but it is logged once, with the command that fixes it,
+// since a blank page with no explanation is a bad way to discover you forgot to
+// run the build.
 func StaticHandler(dir string) http.Handler {
 	if dir == "" {
 		return notBuilt()
 	}
 	index := filepath.Join(dir, "index.html")
 	if _, err := os.Stat(index); err != nil {
-		log.Printf("no frontend at %s; serving the API only (run the frontend build to populate it)", dir)
+		log.Printf("WARNING: frontend not built (no %s); serving the API only. Build it with: npm --prefix web ci && npm --prefix web run build", index)
 		return notBuilt()
 	}
 
 	files := http.FileServer(http.Dir(dir))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// A real file wins. Anything else is a client-side route and must
-		// receive index.html, or reloading on /dashboard would 404.
-		if name := path.Clean(r.URL.Path); name != "/" {
-			if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name))); err == nil {
-				// Hashed asset filenames change on every build, so they are
-				// safe to cache hard; index.html must never be.
+		name := path.Clean(r.URL.Path)
+		if name != "/" {
+			info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name)))
+			switch {
+			case err == nil && !info.IsDir():
+				// A real file wins. Hashed asset filenames change on every
+				// build, so they are safe to cache hard; index.html must
+				// never be.
 				if strings.HasPrefix(name, "/assets/") {
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 				}
 				files.ServeHTTP(w, r)
 				return
+
+			case name == "/assets" || strings.HasPrefix(name, "/assets/"):
+				// Missing assets and the assets directory itself are 404s.
+				// A tab left open across a rebuild asks for the old hashed
+				// bundle; answering with index.html made the browser refuse
+				// it as the wrong MIME type and render a blank page, where a
+				// 404 lets the app notice and reload. And a directory request
+				// must not become a file listing.
+				http.NotFound(w, r)
+				return
+
+			case path.Ext(name) != "":
+				// /favicon.ico, /robots.txt and the like: a request for a
+				// file that is not there. Client-side routes have no
+				// extension, so the app shell would only be served here as
+				// the wrong content under a file's name.
+				http.NotFound(w, r)
+				return
 			}
+			// Anything else — including a directory outside /assets, which is
+			// never listed — is a client-side route.
 		}
 
+		// Reloading on /dashboard must render the app, not 404.
 		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFile(w, r, index)
 	})

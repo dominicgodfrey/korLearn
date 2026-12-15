@@ -2,6 +2,9 @@ package api
 
 import (
 	"net/http"
+	"strings"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/dominicgodfrey/korLearn/internal/lexicon"
 	"github.com/dominicgodfrey/korLearn/internal/llm"
@@ -16,14 +19,19 @@ type gradeRequest struct {
 	Answer     string `json:"answer"`
 }
 
+// gradingOffline is the whole of what the client is told when grading cannot
+// run. It is shown to the learner as-is, so it says what happened in their
+// terms; the cause (a dial error, a model not pulled) goes to the log, where
+// the person who can fix it looks.
+const gradingOffline = "Automatic grading is offline right now."
+
 // grade runs one typed answer past the local model.
 //
 // A 503 here is the normal state when nobody is running Ollama, and the client
-// falls back to self-assessment rather than blocking the session. That is why
-// the message says what is missing: it is the only place the user finds out.
+// falls back to self-assessment rather than blocking the session.
 func (s *Server) grade(w http.ResponseWriter, r *http.Request) {
 	if s.grader == nil {
-		writeError(w, http.StatusServiceUnavailable, "grading is not configured", nil)
+		writeError(w, http.StatusServiceUnavailable, gradingOffline, nil)
 		return
 	}
 
@@ -31,7 +39,11 @@ func (s *Server) grade(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if req.Answer == "" {
+	// Composed form, so the grader's token checks and the lexicon (authored
+	// in NFC) agree on what a syllable is. Decomposed jamo from some IMEs
+	// look identical on screen and would otherwise read as unknown words.
+	req.Answer = norm.NFC.String(req.Answer)
+	if strings.TrimSpace(req.Answer) == "" {
 		writeError(w, http.StatusBadRequest, "answer is required", nil)
 		return
 	}
@@ -71,8 +83,15 @@ func (s *Server) grade(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// The grader being unreachable or unusable is not the user's mistake
 		// and must not read like one; 503 is what the client falls back on.
-		writeError(w, http.StatusServiceUnavailable, "the grader is not available: "+err.Error(), err)
+		// The cause is logged once, by writeError, and not sent.
+		s.graderUp.invalidate()
+		writeError(w, http.StatusServiceUnavailable, gradingOffline, err)
 		return
+	}
+	// An answer with no Hangul is settled without calling the model, so it
+	// proves nothing about whether the model is reachable.
+	if len(lexicon.Tokens(req.Answer)) > 0 {
+		s.graderUp.set(true)
 	}
 	writeJSON(w, http.StatusOK, rubric)
 }

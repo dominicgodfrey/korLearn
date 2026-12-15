@@ -10,16 +10,24 @@ package stats
 import (
 	"context"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/dominicgodfrey/korLearn/internal/store"
 )
 
 type Stats struct {
 	db *store.DB
+	// loc is the zone calendar days are counted in. Timestamps are stored in
+	// UTC, but "the day I practised" is a local idea: evening study in New York
+	// is already tomorrow in UTC, and bucketing it there would put it in a cell
+	// the dashboard does not draw yet. A field rather than time.Local read at
+	// call time, so tests can pin a zone without depending on the machine's.
+	loc *time.Location
 }
 
 func New(db *store.DB) *Stats {
-	return &Stats{db: db}
+	return &Stats{db: db, loc: time.Local}
 }
 
 // firstAttemptsCTE selects the first attempt at each item within each session.
@@ -143,7 +151,13 @@ type WeakItem struct {
 // chooses what to study, so this is only ever a suggestion.
 //
 // Retired content is excluded — it cannot be studied, so listing it as a
-// weakness would be advice you cannot act on.
+// weakness would be advice you cannot act on. That includes content whose
+// chapter was retired, which is checked here as well as by the loader so the
+// ranking does not depend on the two staying in step.
+//
+// Only items missed at least once are returned. An item answered right every
+// time is not a weakness, and padding a short list with 100% rows tells the
+// user their strongest words are the ones to drill.
 func (s *Stats) WeakItems(ctx context.Context, limit int) ([]WeakItem, error) {
 	if limit <= 0 {
 		limit = 20
@@ -164,8 +178,10 @@ func (s *Stats) WeakItems(ctx context.Context, limit int) ([]WeakItem, error) {
 		LEFT JOIN exercises         e ON f.item_type = 'exercise'         AND e.id = f.item_id
 		LEFT JOIN passage_questions q ON f.item_type = 'passage_question' AND q.id = f.item_id
 		LEFT JOIN passages          p ON p.id = q.passage_id
-		WHERE COALESCE(v.retired_at, e.retired_at, q.retired_at, p.retired_at) IS NULL
+		JOIN chapters c ON c.id = COALESCE(v.chapter_id, e.chapter_id, p.chapter_id)
+		WHERE COALESCE(v.retired_at, e.retired_at, q.retired_at, p.retired_at, c.retired_at) IS NULL
 		GROUP BY f.item_type, f.item_id
+		HAVING SUM(f.correct) < COUNT(*)
 		ORDER BY (CAST(SUM(f.correct) AS REAL) / COUNT(*)) ASC, COUNT(*) DESC
 		LIMIT ?`, limit)
 	if err != nil {
@@ -199,6 +215,13 @@ type WeakGrammarPoint struct {
 	Accuracy       float64 `json:"accuracy"`
 }
 
+// WeakGrammarPoints ranks grammar points by first-try accuracy on their
+// exercises, worst first. Like WeakItems, it lists only points missed at least
+// once and only points in live chapters.
+//
+// A retired exercise still counts toward its point: rewording a drill retires
+// the old row, and the misses recorded against it were still misses of that
+// grammar.
 func (s *Stats) WeakGrammarPoints(ctx context.Context, limit int) ([]WeakGrammarPoint, error) {
 	if limit <= 0 {
 		limit = 20
@@ -208,8 +231,10 @@ func (s *Stats) WeakGrammarPoints(ctx context.Context, limit int) ([]WeakGrammar
 		FROM firsts f
 		JOIN exercises      e ON f.item_type = 'exercise' AND e.id = f.item_id
 		JOIN grammar_points g ON g.id = e.grammar_point_id
-		WHERE g.retired_at IS NULL
+		JOIN chapters       c ON c.id = g.chapter_id
+		WHERE g.retired_at IS NULL AND c.retired_at IS NULL
 		GROUP BY g.id
+		HAVING SUM(f.correct) < COUNT(*)
 		ORDER BY (CAST(SUM(f.correct) AS REAL) / COUNT(*)) ASC, COUNT(*) DESC
 		LIMIT ?`, limit)
 	if err != nil {
@@ -250,46 +275,103 @@ type CalendarDay struct {
 // Calendar aggregates practice by day. from and to are inclusive YYYY-MM-DD
 // bounds; either may be empty for an open end.
 //
+// Days are local days in s.loc, not UTC days. SQLite's date(x, 'localtime')
+// would do the same in SQL, but it asks the C library for the zone, which
+// neither follows time.Local nor can be pinned by a test. So rows are read in
+// UTC and bucketed here; the dashboard's history is at most tens of thousands
+// of attempts, which is a few milliseconds of Go.
+//
 // Days with no practice are absent rather than zero-filled: the range the UI
 // wants to draw is a display concern, and filling here would mean guessing it.
 func (s *Stats) Calendar(ctx context.Context, from, to string) ([]CalendarDay, error) {
-	rows, err := s.db.QueryContext(ctx, firstAttemptsCTE+`,
-		activity AS (
-			SELECT date(created_at) AS day,
-			       COUNT(DISTINCT session_id) AS sessions,
-			       COUNT(*) AS attempts
-			FROM attempts
-			GROUP BY day
-		),
-		accuracy AS (
-			SELECT date(created_at) AS day,
-			       COUNT(*) AS items,
-			       SUM(correct) AS correct
-			FROM firsts
-			GROUP BY day
-		)
-		SELECT a.day, a.sessions, a.attempts,
-		       COALESCE(f.items, 0), COALESCE(f.correct, 0)
-		FROM activity a
-		LEFT JOIN accuracy f ON f.day = a.day
-		WHERE (? = '' OR a.day >= ?)
-		  AND (? = '' OR a.day <= ?)
-		ORDER BY a.day`, from, from, to, to)
+	loc := s.loc
+	if loc == nil {
+		loc = time.UTC
+	}
+
+	// Narrow the scan in SQL where the bounds parse. A local day spans at most
+	// a UTC day either side of itself (offsets run from -12h to +14h), so
+	// widening by a day on each end can only over-read; the exact cut is made
+	// after bucketing, below.
+	lo, hi := "", ""
+	if d, err := time.Parse(time.DateOnly, from); err == nil {
+		lo = d.AddDate(0, 0, -1).Format(time.DateOnly)
+	}
+	if d, err := time.Parse(time.DateOnly, to); err == nil {
+		hi = d.AddDate(0, 0, 2).Format(time.DateOnly)
+	}
+
+	// first marks the attempts every accuracy figure is computed over: the
+	// first try at each item within each session, as in firstAttemptsCTE.
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT a.created_at, a.session_id, a.correct,
+		       a.id IN (SELECT MIN(id) FROM attempts GROUP BY session_id, item_type, item_id) AS first
+		FROM attempts a
+		WHERE (? = '' OR a.created_at >= ?)
+		  AND (? = '' OR a.created_at < ?)
+		ORDER BY a.created_at`, lo, lo, hi, hi)
 	if err != nil {
 		return nil, fmt.Errorf("calendar: %w", err)
 	}
 	defer rows.Close()
 
-	days := []CalendarDay{}
+	type bucket struct {
+		day      CalendarDay
+		sessions map[int64]struct{}
+	}
+	var order []string
+	buckets := map[string]*bucket{}
 	for rows.Next() {
-		var d CalendarDay
-		if err := rows.Scan(&d.Day, &d.Sessions, &d.Attempts, &d.Items, &d.Correct); err != nil {
+		var (
+			createdAt string
+			sessionID int64
+			correct   bool
+			first     bool
+		)
+		if err := rows.Scan(&createdAt, &sessionID, &correct, &first); err != nil {
 			return nil, err
 		}
-		if d.Items > 0 {
-			d.Accuracy = float64(d.Correct) / float64(d.Items)
+		at, err := time.Parse(time.RFC3339Nano, createdAt)
+		if err != nil {
+			return nil, fmt.Errorf("calendar: attempt timestamp %q: %w", createdAt, err)
 		}
-		days = append(days, d)
+		day := at.In(loc).Format(time.DateOnly)
+		// The same string comparison the bounds have always had, now applied
+		// to the local day rather than the UTC one.
+		if (from != "" && day < from) || (to != "" && day > to) {
+			continue
+		}
+
+		b := buckets[day]
+		if b == nil {
+			b = &bucket{day: CalendarDay{Day: day}, sessions: map[int64]struct{}{}}
+			buckets[day] = b
+			order = append(order, day)
+		}
+		b.sessions[sessionID] = struct{}{}
+		b.day.Attempts++
+		if first {
+			b.day.Items++
+			if correct {
+				b.day.Correct++
+			}
+		}
 	}
-	return days, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Rows arrive in UTC order, which is already day order in any ordinary
+	// zone. Sorting anyway costs nothing and does not lean on that.
+	slices.Sort(order)
+	days := make([]CalendarDay, 0, len(order))
+	for _, day := range order {
+		b := buckets[day]
+		b.day.Sessions = len(b.sessions)
+		if b.day.Items > 0 {
+			b.day.Accuracy = float64(b.day.Correct) / float64(b.day.Items)
+		}
+		days = append(days, b.day)
+	}
+	return days, nil
 }

@@ -18,19 +18,52 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"time"
+
+	"golang.org/x/text/unicode/norm"
 )
 
-// Errors callers distinguish: both mean the request was bad, not the sidecar.
+// Errors callers distinguish. The first two mean the request was bad, not the
+// sidecar; ErrSidecarDown means the sidecar failed recently and was not asked
+// again.
 var (
 	ErrEmptyText   = errors.New("text is empty")
 	ErrTextTooLong = errors.New("text is too long")
+	ErrSidecarDown = errors.New("tts sidecar is down")
 )
 
-// MaxTextLen caps a single synthesis request. Vocabulary and example sentences
-// are short; anything longer is a bug in the caller, and the sidecar holds a
-// single model that a long request would block for everyone.
-const MaxTextLen = 500
+// MaxTextLen caps a single synthesis request, in bytes. It fits the longest
+// passage with room to spare — Hangul is three bytes a syllable, so this is
+// several paragraphs — and still stops a runaway caller from tying up the
+// sidecar's single model for everyone.
+const MaxTextLen = 2000
+
+// Timeouts for one synthesis request.
+//
+// ServeTimeout is what a click on a play button waits for. Steady-state
+// synthesis of a word or sentence takes well under a second on the GPU, so
+// anything past a few seconds is a sidecar that is wedged or still loading, and
+// holding the request open longer only makes the button look broken.
+//
+// PrewarmTimeout is for the -prewarm batch, where nobody is waiting on a
+// single clip and the sidecar's first request loads the model from disk.
+const (
+	ServeTimeout   = 5 * time.Second
+	PrewarmTimeout = 120 * time.Second
+)
+
+// DownFor is how long a failure to reach the sidecar is remembered. Without
+// it, every play button on a page waits out its own timeout against a sidecar
+// already known to be gone; with it, the second click fails at once and the
+// sidecar is tried again half a minute later.
+const DownFor = 30 * time.Second
+
+// healthTimeout bounds the liveness probe in Status. The sidecar's /health is
+// served by its own thread and never waits on the model, so a slow answer is
+// as good as none.
+const healthTimeout = time.Second
 
 type Cache struct {
 	// Dir holds the wav files. Created on first use.
@@ -41,21 +74,42 @@ type Cache struct {
 	// changing it does not serve audio in the previous voice.
 	Voice  string
 	Client *http.Client
+	// Timeout bounds one synthesis request, scaled up for long texts — see
+	// timeoutFor. Zero means no limit beyond the request's own context.
+	Timeout time.Duration
+	// DownFor is how long a transport failure stops further synthesis
+	// attempts. Zero disables the memory, which is what a batch wants: it has
+	// its own long timeout and should try every word.
+	DownFor time.Duration
+
+	mu        sync.Mutex
+	downUntil time.Time
 }
 
+// New returns a cache tuned for serving clicks: a short timeout and a
+// remembered outage. A batch caller such as -prewarm raises Timeout to
+// PrewarmTimeout and sets DownFor to zero.
 func New(dir, sidecarURL, voice string) *Cache {
 	return &Cache{
 		Dir:        dir,
-		SidecarURL: sidecarURL,
+		SidecarURL: strings.TrimRight(sidecarURL, "/"),
 		Voice:      voice,
-		// Model load on the sidecar's first request is slow; steady-state
-		// synthesis is not.
-		Client: &http.Client{Timeout: 120 * time.Second},
+		// No client-level timeout: each request gets its own through its
+		// context, so serving and prewarming can differ on one Cache type.
+		Client:  &http.Client{},
+		Timeout: ServeTimeout,
+		DownFor: DownFor,
 	}
 }
 
 // Path returns the wav file for text, synthesizing it if it is not cached yet.
+//
+// Text is NFC-normalized first. Hangul typed through some IMEs, or pasted
+// from macOS, arrives as decomposed jamo that render identically but are
+// different bytes; without normalizing, the same word would be synthesized and
+// cached twice, and a prewarmed clip would miss.
 func (c *Cache) Path(ctx context.Context, text string) (string, error) {
+	text = norm.NFC.String(text)
 	if text == "" {
 		return "", ErrEmptyText
 	}
@@ -68,6 +122,12 @@ func (c *Cache) Path(ctx context.Context, text string) (string, error) {
 		return path, nil
 	}
 
+	// Checked after the cache, so a prewarmed clip still plays while the
+	// sidecar is stopped.
+	if c.isDown() {
+		return "", fmt.Errorf("%w at %s; retrying shortly", ErrSidecarDown, c.SidecarURL)
+	}
+
 	audio, err := c.synthesize(ctx, text)
 	if err != nil {
 		return "", err
@@ -76,6 +136,87 @@ func (c *Cache) Path(ctx context.Context, text string) (string, error) {
 		return "", err
 	}
 	return path, nil
+}
+
+// Status reports whether audio can be served: sidecar is true when the
+// sidecar answers its health check within a second, and cached is true when
+// the cache already holds at least one clip, which plays with no sidecar at
+// all. It never takes longer than the health check's own timeout.
+//
+// A healthy answer also clears a remembered outage, so restarting the sidecar
+// is noticed by the next status check rather than half a minute later.
+func (c *Cache) Status(ctx context.Context) (sidecar, cached bool) {
+	sidecar = c.probe(ctx)
+	if sidecar {
+		c.mu.Lock()
+		c.downUntil = time.Time{}
+		c.mu.Unlock()
+	}
+	return sidecar, c.hasCachedAudio()
+}
+
+func (c *Cache) probe(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, healthTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.SidecarURL+"/health", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := c.Client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	return resp.StatusCode == http.StatusOK
+}
+
+// hasCachedAudio reports whether Dir holds at least one finished clip. It
+// reads the directory in small batches and stops at the first wav, so a cache
+// of thousands of clips costs no more than one of a few. Temporary files from
+// a write in progress do not count.
+func (c *Cache) hasCachedAudio() bool {
+	d, err := os.Open(c.Dir)
+	if err != nil {
+		return false
+	}
+	defer d.Close()
+	for {
+		entries, err := d.ReadDir(64)
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".wav") {
+				return true
+			}
+		}
+		if err != nil {
+			return false
+		}
+	}
+}
+
+func (c *Cache) isDown() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return time.Now().Before(c.downUntil)
+}
+
+func (c *Cache) markDown() {
+	if c.DownFor <= 0 {
+		return
+	}
+	c.mu.Lock()
+	c.downUntil = time.Now().Add(c.DownFor)
+	c.mu.Unlock()
+}
+
+// timeoutFor scales Timeout with the length of the text: one Timeout per 500
+// bytes, so a word or sentence gets the short limit and a full passage (up to
+// MaxTextLen, four times that) gets proportionally longer to synthesize.
+func (c *Cache) timeoutFor(text string) time.Duration {
+	if c.Timeout <= 0 {
+		return 0
+	}
+	return c.Timeout * time.Duration(1+(len(text)-1)/500)
 }
 
 // key hashes voice and text together. Two texts never collide, and the same
@@ -91,7 +232,14 @@ func (c *Cache) synthesize(ctx context.Context, text string) ([]byte, error) {
 		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.SidecarURL+"/synth", bytes.NewReader(body))
+	reqCtx := ctx
+	if d := c.timeoutFor(text); d > 0 {
+		var cancel context.CancelFunc
+		reqCtx, cancel = context.WithTimeout(ctx, d)
+		defer cancel()
+	}
+
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, c.SidecarURL+"/synth", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -99,6 +247,12 @@ func (c *Cache) synthesize(ctx context.Context, text string) ([]byte, error) {
 
 	resp, err := c.Client.Do(req)
 	if err != nil {
+		// Remember the outage only when the sidecar is to blame. If the
+		// caller's own context ended — the browser navigated away — the
+		// sidecar may be fine, and the next click should still try it.
+		if ctx.Err() == nil {
+			c.markDown()
+		}
 		return nil, fmt.Errorf("tts sidecar unreachable at %s: %w", c.SidecarURL, err)
 	}
 	defer resp.Body.Close()

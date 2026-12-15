@@ -207,6 +207,106 @@ func TestRemovedContentIsRetiredNotDeleted(t *testing.T) {
 	}
 }
 
+// fullLesson is lesson() with one of every kind of child row, so a test can
+// check all of them at once.
+func fullLesson(position int, words ...string) seed.Lesson {
+	l := lesson(position, words...)
+	l.GrammarPoints = []seed.GrammarPoint{{ID: "gp", Title: "Point", Example: seed.Example{Korean: "예문", English: "example"}}}
+	l.Exercises = []seed.Exercise{{Kind: seed.KindFillBlank, GrammarPoint: "gp", Prompt: "___", Answer: []string{"a"}}}
+	l.Passages = []seed.Passage{{
+		Korean:    "지문이에요.",
+		Questions: []seed.PassageQuestion{{Q: "질문이에요?", Reference: "네."}},
+	}}
+	return l
+}
+
+// Deleting a whole lesson file retires its chapter, and must retire everything
+// in it too. Leaving the children live under a retired chapter means any query
+// that does not join on chapters keeps serving a lesson that no longer exists.
+// Restoring the file must bring back the same rows, ids and all, so attempt
+// history reattaches.
+func TestDeletedLessonRetiresItsContent(t *testing.T) {
+	db := open(t)
+	ctx := context.Background()
+
+	if err := db.LoadLessons(ctx, []seed.Lesson{fullLesson(1, "하나"), fullLesson(2, "둘")}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Each child table, the column that ties it to lesson 2's chapter, and
+	// the ids it had before the deletion.
+	children := []struct{ table, chapterOf string }{
+		{"vocab", "chapter_id"},
+		{"grammar_points", "chapter_id"},
+		{"exercises", "chapter_id"},
+		{"passages", "chapter_id"},
+		{"passage_questions", "(SELECT chapter_id FROM passages p WHERE p.id = passage_id)"},
+	}
+	var chapter2 int64
+	if err := db.QueryRow(`SELECT id FROM chapters WHERE position = 2`).Scan(&chapter2); err != nil {
+		t.Fatal(err)
+	}
+	ids := func(table, chapterOf, where string) []int64 {
+		t.Helper()
+		rows, err := db.Query(`SELECT id FROM `+table+` WHERE `+chapterOf+` = ? AND `+where+` ORDER BY id`, chapter2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var out []int64
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, id)
+		}
+		return out
+	}
+	before := map[string][]int64{}
+	for _, c := range children {
+		before[c.table] = ids(c.table, c.chapterOf, "retired_at IS NULL")
+		if len(before[c.table]) == 0 {
+			t.Fatalf("fixture has no %s rows for lesson 2", c.table)
+		}
+	}
+
+	// Lesson 2's file is deleted.
+	if err := db.LoadLessons(ctx, []seed.Lesson{fullLesson(1, "하나")}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range children {
+		if live := ids(c.table, c.chapterOf, "retired_at IS NULL"); len(live) != 0 {
+			t.Errorf("%s: %d rows still live under a retired chapter", c.table, len(live))
+		}
+	}
+	// Lesson 1 is untouched.
+	var live1 int
+	if err := db.QueryRow(`SELECT count(*) FROM vocab WHERE korean = '하나' AND retired_at IS NULL`).Scan(&live1); err != nil {
+		t.Fatal(err)
+	}
+	if live1 != 1 {
+		t.Errorf("lesson 1 vocab live = %d, want 1", live1)
+	}
+
+	// The file comes back.
+	if err := db.LoadLessons(ctx, []seed.Lesson{fullLesson(1, "하나"), fullLesson(2, "둘")}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range children {
+		got := ids(c.table, c.chapterOf, "retired_at IS NULL")
+		if len(got) != len(before[c.table]) {
+			t.Errorf("%s: %d rows live after restore, want %d", c.table, len(got), len(before[c.table]))
+			continue
+		}
+		for i := range got {
+			if got[i] != before[c.table][i] {
+				t.Errorf("%s: revived id %d, want the original %d", c.table, got[i], before[c.table][i])
+			}
+		}
+	}
+}
+
 // Inserting a lesson mid-curriculum shifts every position after it. Positions
 // are globally unique, so the reload must not collide partway through.
 func TestReorderingPositions(t *testing.T) {

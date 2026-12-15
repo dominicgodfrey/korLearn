@@ -1,9 +1,11 @@
 import { useQueries } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { api, type CalendarDay, type WeakItem } from "../api";
 import { Heatmap, isoDay, pct } from "../components/Charts";
 import { ErrorBox, Loading, Page } from "../components/Page";
+import { hasHangul } from "../study";
 
 const WEEKS = 26;
 
@@ -21,30 +23,52 @@ export function DashboardPage() {
 
   const error = grades.error ?? calendar.error ?? weak.error ?? grammar.error;
 
+  // Only items with at least one miss are trouble. The server filters too;
+  // this keeps a perfect item off the list if it ever sends one.
+  const trouble = weak.data?.filter((w) => w.accuracy < 1);
+
+  // A fresh database: say where to start instead of leaving a wall of zeros
+  // to explain itself.
+  const first = grades.data?.[0];
+  const fresh = grades.data !== undefined && grades.data.every((g) => g.sessions === 0);
+
   return (
-    <Page>
+    <Page title="Progress">
       <h1 className="mb-1 text-2xl font-semibold tracking-tight">Progress</h1>
-      <p className="mb-6 text-sm text-stone-500">
+      <p className="mb-6 text-sm text-stone-500 dark:text-stone-400">
         Everything here is first-try accuracy, derived from your answer history. Re-drilling
         an item inside a session never changes it.
       </p>
 
-      {error && <ErrorBox error={error} />}
+      {error && <ErrorBox error={error} title="Progress couldn't be loaded" />}
       {grades.isPending && <Loading what="progress" />}
+
+      {fresh && first && (
+        <p className="mb-6 rounded-lg border border-stone-200 bg-white px-4 py-3 text-sm text-stone-600 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300">
+          Nothing studied yet. Start with{" "}
+          <Link
+            to={`/chapters/${first.chapterId}`}
+            className="font-medium text-stone-900 underline decoration-stone-400 underline-offset-4 hover:decoration-stone-900 dark:text-stone-100 dark:hover:decoration-stone-100"
+          >
+            {first.title}
+          </Link>{" "}
+          and your progress will show up here.
+        </p>
+      )}
 
       {calendar.data && <Totals days={calendar.data} />}
 
       {grades.data && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
             Chapters
           </h2>
           {grades.data.length === 0 ? (
-            <Empty>No chapters loaded.</Empty>
+            <Empty>No chapters yet.</Empty>
           ) : (
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-stone-300 text-xs uppercase tracking-wide text-stone-500 dark:border-stone-700">
+                <tr className="border-b border-stone-300 text-xs uppercase tracking-wide text-stone-500 dark:border-stone-700 dark:text-stone-400">
                   <th className="py-2 pr-4 font-medium">Chapter</th>
                   <th className="py-2 pr-4 text-right font-medium">Sessions</th>
                   <th className="py-2 pr-4 text-right font-medium">Average</th>
@@ -59,13 +83,13 @@ export function DashboardPage() {
                   >
                     <td className="py-2 pr-4">
                       <Link to={`/chapters/${g.chapterId}`} className="hover:underline">
-                        <span className="mr-2 text-xs tabular-nums text-stone-400">
+                        <span className="mr-2 text-xs tabular-nums text-stone-500 dark:text-stone-400">
                           {String(g.position).padStart(2, "0")}
                         </span>
                         {g.title}
                       </Link>
                     </td>
-                    <td className="py-2 pr-4 text-right tabular-nums text-stone-500">
+                    <td className="py-2 pr-4 text-right tabular-nums text-stone-500 dark:text-stone-400">
                       {g.sessions}
                     </td>
                     <td className="py-2 pr-4 text-right tabular-nums">{pct(g.averageScore)}</td>
@@ -80,35 +104,39 @@ export function DashboardPage() {
 
       {calendar.data && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
             Last {WEEKS} weeks
           </h2>
           <Heatmap days={calendar.data} weeks={WEEKS} />
-          <p className="mt-2 text-xs text-stone-500">
-            Darker is more answers. Hover a day for the count and its accuracy.
+          <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+            Each square is a day. Darker squares mean more answers that day.
           </p>
         </section>
       )}
 
-      {weak.data && (
+      {trouble && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
             Trouble spots
           </h2>
-          {weak.data.length === 0 ? (
-            <Empty>Nothing yet — this fills in once you have answered a few things.</Empty>
+          {trouble.length === 0 ? (
+            <Empty>
+              {fresh
+                ? "Nothing yet. This fills in once you have answered a few things."
+                : "Nothing missed so far."}
+            </Empty>
           ) : (
             <ul className="space-y-1 text-sm">
-              {weak.data.map((w) => (
+              {trouble.map((w) => (
                 <li
                   key={`${w.itemType}-${w.itemId}`}
-                  className="flex items-baseline gap-3 border-b border-stone-200 py-1.5 last:border-0 dark:border-stone-800"
+                  className="flex flex-wrap items-baseline gap-x-3 border-b border-stone-200 py-1.5 last:border-0 dark:border-stone-800"
                 >
-                  <span className={w.itemType === "exercise" ? "" : "font-korean text-base"}>
+                  <span lang={hasHangul(w.label) ? "ko" : undefined} className="text-base">
                     {w.label}
                   </span>
-                  <span className="text-xs text-stone-400">{kind(w)}</span>
-                  <span className="ml-auto shrink-0 tabular-nums text-stone-500">
+                  <span className="text-xs text-stone-500 dark:text-stone-400">{kind(w)}</span>
+                  <span className="ml-auto shrink-0 tabular-nums text-stone-500 dark:text-stone-400">
                     {w.correct}/{w.attempts} · {pct(w.accuracy)}
                   </span>
                 </li>
@@ -120,7 +148,7 @@ export function DashboardPage() {
 
       {grammar.data && grammar.data.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
             Grammar points
           </h2>
           <ul className="space-y-1 text-sm">
@@ -129,8 +157,10 @@ export function DashboardPage() {
                 key={p.grammarPointId}
                 className="flex items-baseline gap-3 border-b border-stone-200 py-1.5 last:border-0 dark:border-stone-800"
               >
-                <span className="font-korean text-base">{p.title}</span>
-                <span className="ml-auto shrink-0 tabular-nums text-stone-500">
+                <span lang={hasHangul(p.title) ? "ko" : undefined} className="text-base">
+                  {p.title}
+                </span>
+                <span className="ml-auto shrink-0 tabular-nums text-stone-500 dark:text-stone-400">
                   {p.correct}/{p.attempts} · {pct(p.accuracy)}
                 </span>
               </li>
@@ -162,14 +192,14 @@ function Totals({ days }: { days: CalendarDay[] }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900">
-      <dt className="text-xs uppercase tracking-wide text-stone-500">{label}</dt>
+      <dt className="text-xs uppercase tracking-wide text-stone-500 dark:text-stone-400">{label}</dt>
       <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }
 
-function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-stone-500">{children}</p>;
+function Empty({ children }: { children: ReactNode }) {
+  return <p className="text-sm text-stone-500 dark:text-stone-400">{children}</p>;
 }
 
 function kind(w: WeakItem): string {

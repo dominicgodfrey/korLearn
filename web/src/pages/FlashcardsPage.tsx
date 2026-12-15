@@ -1,9 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 
 import { api, type VocabItem } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
+import {
+  BackLink,
+  DocTitle,
+  isChapterId,
+  primaryButtonTall,
+  secondaryButtonTall,
+} from "../components/Page";
 import { shuffle, useSession, useStopwatch } from "../study";
 
 type Direction = "ko-en" | "en-ko";
@@ -13,55 +20,71 @@ export function FlashcardsPage() {
   const { data, isPending, error } = useQuery({
     queryKey: ["vocab", chapterId],
     queryFn: () => api.vocab(chapterId),
-    enabled: Number.isFinite(chapterId),
+    enabled: isChapterId(chapterId),
   });
 
   const [direction, setDirection] = useState<Direction | null>(null);
 
   return (
     <ModuleFrame
+      chapterId={chapterId}
       loading={isPending}
       error={error}
-      empty={data && data.length === 0 ? "This chapter has no vocabulary." : undefined}
+      empty={data && data.length === 0 ? "This chapter has no vocabulary yet." : undefined}
     >
-      {!direction && <DirectionPicker onPick={setDirection} count={data?.length ?? 0} />}
+      {!direction && (
+        <DirectionPicker chapterId={chapterId} onPick={setDirection} count={data?.length ?? 0} />
+      )}
       {direction && data && <Deck chapterId={chapterId} words={data} direction={direction} />}
     </ModuleFrame>
   );
 }
 
 function DirectionPicker({
+  chapterId,
   onPick,
   count,
 }: {
+  chapterId: number;
   onPick: (d: Direction) => void;
   count: number;
 }) {
+  const choice =
+    "rounded-md border border-stone-300 px-4 py-3 text-left text-sm transition-colors hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500";
   return (
     <div>
-      <h1 className="text-xl font-semibold tracking-tight">Flashcards</h1>
-      <p className="mt-2 text-sm text-stone-500">
-        {count} cards. Which side would you like to see first?
+      <DocTitle page="Flashcards" />
+      <div className="flex items-baseline justify-between gap-4">
+        <h1 className="text-xl font-semibold tracking-tight">Flashcards</h1>
+        <BackLink to={`/chapters/${chapterId}`}>Chapter</BackLink>
+      </div>
+      <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+        {count} {count === 1 ? "card" : "cards"}. Which side would you like to see first?
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => onPick("ko-en")}
-          className="rounded-md border border-stone-300 px-4 py-3 text-left hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
-        >
-          <span className="font-korean block text-lg">한국어 first</span>
-          <span className="text-sm text-stone-500">Recall the meaning</span>
+        <button type="button" onClick={() => onPick("ko-en")} className={choice}>
+          <span className="block text-lg">
+            <span lang="ko">한국어</span> first
+          </span>
+          <span className="text-stone-500 dark:text-stone-400">Recall the meaning</span>
         </button>
-        <button
-          type="button"
-          onClick={() => onPick("en-ko")}
-          className="rounded-md border border-stone-300 px-4 py-3 text-left hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
-        >
+        <button type="button" onClick={() => onPick("en-ko")} className={choice}>
           <span className="block text-lg">English first</span>
-          <span className="text-sm text-stone-500">Recall the Korean — the harder direction</span>
+          <span className="text-stone-500 dark:text-stone-400">
+            Recall the Korean, the harder direction
+          </span>
         </button>
       </div>
     </div>
+  );
+}
+
+/** Keys typed into these belong to them, not to the deck's shortcuts. */
+function ownsKeys(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.closest("a, button, input, textarea, select, [role='button']") !== null)
   );
 }
 
@@ -80,11 +103,16 @@ function Deck({
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [knew, setKnew] = useState(0);
+  const cardRef = useRef<HTMLButtonElement>(null);
 
   const { record, finish, error } = useSession(chapterId, "vocab_flip");
   const watch = useStopwatch();
 
   const card = deck[index];
+
+  // The card has focus from the start, so Space works before anything has
+  // been clicked.
+  useEffect(() => cardRef.current?.focus(), []);
 
   const answer = useCallback(
     (correct: boolean) => {
@@ -102,21 +130,27 @@ function Deck({
       setFlipped(false);
       setIndex((i) => i + 1);
       watch.reset();
+      // The grade buttons disappear with the flip; put focus back on the
+      // card rather than letting it fall to the page.
+      cardRef.current?.focus();
     },
     [card, record, watch],
   );
 
   // Space flips, 1 and 2 grade. Hands stay off the mouse for a 38-card deck.
+  // Space is only taken when focus is on nothing in particular: on the card or
+  // any other button or link, it does what Space does there.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!card) return;
+      if (!card || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === "Space") {
+        // On the card itself the button's own Space handling flips it.
+        if (e.shiftKey || ownsKeys(e.target)) return;
         e.preventDefault();
         setFlipped((f) => !f);
-      } else if (flipped && e.key === "1") {
-        answer(false);
-      } else if (flipped && e.key === "2") {
-        answer(true);
+      } else if (flipped && (e.key === "1" || e.key === "2")) {
+        if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
+        answer(e.key === "2");
       }
     };
     window.addEventListener("keydown", onKey);
@@ -132,14 +166,19 @@ function Deck({
           mode="vocab_flip"
           finish={finish}
           error={error}
-          summary={`You knew ${knew} of ${deck.length} without flipping.`}
+          summary={`You knew ${knew} of ${deck.length}.`}
         />
       </>
     );
   }
 
-  const korean = <span className="font-korean text-4xl">{card.korean}</span>;
-  const english = <span className="text-3xl">{card.english.join(", ")}</span>;
+  const englishText = card.english.join(", ");
+  const korean = (
+    <span lang="ko" className="text-4xl">
+      {card.korean}
+    </span>
+  );
+  const english = <span className="text-3xl">{englishText}</span>;
   const front = direction === "ko-en" ? korean : english;
   const back = direction === "ko-en" ? english : korean;
 
@@ -148,40 +187,54 @@ function Deck({
       <ModuleHeader chapterId={chapterId} title="Flashcards" done={index} total={deck.length} />
 
       <button
+        ref={cardRef}
         type="button"
         onClick={() => setFlipped((f) => !f)}
+        aria-expanded={flipped}
         className="flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-lg border border-stone-300 bg-white px-6 py-10 text-center dark:border-stone-700 dark:bg-stone-900"
       >
         {front}
         {flipped && (
           <>
-            <span className="h-px w-16 bg-stone-300 dark:bg-stone-700" />
+            <span aria-hidden="true" className="h-px w-16 bg-stone-300 dark:bg-stone-700" />
             {back}
           </>
         )}
-        {!flipped && <span className="text-xs text-stone-400">click or press space to flip</span>}
+        {!flipped && (
+          <span className="text-xs text-stone-500 dark:text-stone-400">
+            Click or press Space to flip
+          </span>
+        )}
       </button>
+
+      {/* The revealed side, read out once when the card turns. */}
+      <p aria-live="polite" className="sr-only">
+        {flipped &&
+          (direction === "ko-en" ? (
+            englishText
+          ) : (
+            <span lang="ko">{card.korean}</span>
+          ))}
+      </p>
 
       {flipped ? (
         <div className="mt-4 flex gap-2">
           <button
             type="button"
             onClick={() => answer(false)}
-            className="flex-1 rounded-md border border-stone-300 px-4 py-3 text-sm hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
+            className={`${secondaryButtonTall} flex-1`}
           >
-            Didn&rsquo;t know <span className="text-stone-400">(1)</span>
+            Didn&rsquo;t know{" "}
+            <kbd className="font-sans text-stone-500 dark:text-stone-400">1</kbd>
           </button>
-          <button
-            type="button"
-            onClick={() => answer(true)}
-            className="flex-1 rounded-md bg-stone-800 px-4 py-3 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
-          >
-            Knew it <span className="opacity-60">(2)</span>
+          <button type="button" onClick={() => answer(true)} className={`${primaryButtonTall} flex-1`}>
+            Knew it <kbd className="font-sans opacity-60">2</kbd>
           </button>
         </div>
       ) : (
-        <p className="mt-4 text-center text-sm text-stone-500">
-          <SpeakButton text={card.korean} /> Grade yourself after flipping.
+        <p className="mt-4 flex items-center justify-center gap-1 text-sm text-stone-500 dark:text-stone-400">
+          <SpeakButton text={card.korean} />
+          Grade yourself after flipping.
         </p>
       )}
     </>

@@ -4,7 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
 import "./index.css";
+import { NotFoundPage, RouteErrorPage } from "./components/Page";
+import { healthQuery } from "./health";
 import { ChaptersPage } from "./pages/ChaptersPage";
+import { isNotFound } from "./api";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ChapterPage } from "./pages/ChapterPage";
 import { VocabListPage } from "./pages/VocabListPage";
@@ -18,20 +21,39 @@ import { PracticePage } from "./pages/PracticePage";
 // Content is rebuilt from seed files on startup and never changes while the
 // app is open, so refetching on window focus is pure noise here.
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      // A missing chapter will still be missing a second later; only retry
+      // what might be transient, so "not found" shows at once.
+      retry: (failures, error) => !isNotFound(error) && failures < 1,
+    },
+  },
 });
 
+// Asked once up front, so speaker buttons and the grading fallback know which
+// background services are up before the first screen that needs them.
+void queryClient.prefetchQuery(healthQuery);
+
+// Every route sits under one pathless parent so a screen that throws, or an
+// address that matches nothing, still renders inside the app's own shell.
 const router = createBrowserRouter([
-  { path: "/", element: <ChaptersPage /> },
-  { path: "/progress", element: <DashboardPage /> },
-  { path: "/skills", element: <SkillsPage /> },
-  { path: "/practice", element: <PracticePage /> },
-  { path: "/chapters/:id", element: <ChapterPage /> },
-  { path: "/chapters/:id/words", element: <VocabListPage /> },
-  { path: "/chapters/:id/flashcards", element: <FlashcardsPage /> },
-  { path: "/chapters/:id/learn", element: <LearnPage /> },
-  { path: "/chapters/:id/grammar", element: <GrammarPage /> },
-  { path: "/chapters/:id/comprehension", element: <ComprehensionPage /> },
+  {
+    errorElement: <RouteErrorPage />,
+    children: [
+      { path: "/", element: <ChaptersPage /> },
+      { path: "/progress", element: <DashboardPage /> },
+      { path: "/skills", element: <SkillsPage /> },
+      { path: "/practice", element: <PracticePage /> },
+      { path: "/chapters/:id", element: <ChapterPage /> },
+      { path: "/chapters/:id/words", element: <VocabListPage /> },
+      { path: "/chapters/:id/flashcards", element: <FlashcardsPage /> },
+      { path: "/chapters/:id/learn", element: <LearnPage /> },
+      { path: "/chapters/:id/grammar", element: <GrammarPage /> },
+      { path: "/chapters/:id/comprehension", element: <ComprehensionPage /> },
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
 ]);
 
 createRoot(document.getElementById("root")!).render(
