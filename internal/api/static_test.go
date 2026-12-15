@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -104,5 +105,60 @@ func TestStaticMissingBuildStillServesAPI(t *testing.T) {
 	}
 	if body == "" {
 		t.Error("root returned no explanation of why there is nothing to serve")
+	}
+}
+
+// A tab left open across a rebuild asks for the previous build's hashed
+// bundle. Serving index.html for it made the browser reject HTML as a script
+// and show a blank page; a 404 is what lets the app recover. The assets
+// directory itself must not be listed.
+func TestStaticMissingAssetsAre404(t *testing.T) {
+	srv := staticServer(t, buildDir(t))
+
+	for _, path := range []string{"/assets/app-old999.js", "/assets/", "/assets", "/assets/nested/gone.css"} {
+		code, body, _ := fetch(t, srv, path)
+		if code != http.StatusNotFound {
+			t.Errorf("%s: status %d, want 404", path, code)
+		}
+		if body == "<html>app</html>" {
+			t.Errorf("%s: served the app shell", path)
+		}
+		if strings.Contains(body, "app-abc123.js") {
+			t.Errorf("%s: listed the assets directory", path)
+		}
+	}
+}
+
+// A request for a file that is not there gets 404, not the app shell dressed up
+// under a file's name. Client-side routes have no extension and still fall
+// back.
+func TestStaticMissingFilesAre404(t *testing.T) {
+	srv := staticServer(t, buildDir(t))
+
+	for _, path := range []string{"/favicon.ico", "/robots.txt", "/chapters/3/notes.json"} {
+		if code, body, _ := fetch(t, srv, path); code != http.StatusNotFound || body == "<html>app</html>" {
+			t.Errorf("%s: status %d body %q, want 404", path, code, body)
+		}
+	}
+}
+
+// A directory outside /assets is never listed either; it is treated as a
+// client-side route.
+func TestStaticDoesNotListDirectories(t *testing.T) {
+	dir := buildDir(t)
+	if err := os.MkdirAll(filepath.Join(dir, "img"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "img", "logo.svg"), []byte("<svg/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv := staticServer(t, dir)
+
+	code, body, _ := fetch(t, srv, "/img/")
+	if strings.Contains(body, "logo.svg") {
+		t.Errorf("/img/: status %d listed the directory", code)
+	}
+	if code, body, _ := fetch(t, srv, "/img/logo.svg"); code != http.StatusOK || body != "<svg/>" {
+		t.Errorf("/img/logo.svg: status %d body %q, want the file", code, body)
 	}
 }

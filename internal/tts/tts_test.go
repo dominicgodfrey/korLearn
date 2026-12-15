@@ -6,9 +6,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // fakeSidecar counts synthesis calls so tests can prove the cache is used.
@@ -150,4 +154,197 @@ func TestUnreachableSidecar(t *testing.T) {
 	if !strings.Contains(err.Error(), "unreachable") {
 		t.Errorf("error = %v, want it to name the unreachable sidecar", err)
 	}
+}
+
+// Decomposed Hangul (separate jamo, as some IMEs and macOS paste produce) is
+// the same word as its composed form and must hit the same cached clip.
+func TestDecomposedHangulSharesTheCachedClip(t *testing.T) {
+	srv, calls := fakeSidecar(t, []byte("RIFFfake"), http.StatusOK)
+	c := New(t.TempDir(), srv.URL, "kf_a")
+	ctx := context.Background()
+
+	composed := "한국어"
+	decomposed := norm.NFD.String(composed)
+	if decomposed == composed {
+		t.Fatal("fixture is not decomposed")
+	}
+
+	a, err := c.Path(ctx, composed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := c.Path(ctx, decomposed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a != b {
+		t.Errorf("composed and decomposed text cached as %s and %s", a, b)
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("sidecar called %d times, want 1", n)
+	}
+}
+
+// A sidecar that accepts the connection and never answers must not hold a
+// play request for long, and once it has failed, further clicks must fail at
+// once instead of each waiting out the timeout again.
+func TestHungSidecarFailsFastAndIsRemembered(t *testing.T) {
+	release := make(chan struct{})
+	var calls atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(func() { close(release); srv.Close() })
+
+	c := New(t.TempDir(), srv.URL, "kf_a")
+	c.Timeout = 100 * time.Millisecond
+	ctx := context.Background()
+
+	start := time.Now()
+	if _, err := c.Path(ctx, "하나"); err == nil {
+		t.Fatal("Path succeeded against a hung sidecar")
+	}
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("first request took %v, want about the 100ms timeout", took)
+	}
+
+	start = time.Now()
+	_, err := c.Path(ctx, "둘")
+	if !errors.Is(err, ErrSidecarDown) {
+		t.Fatalf("second request returned %v, want ErrSidecarDown", err)
+	}
+	if took := time.Since(start); took > 50*time.Millisecond {
+		t.Errorf("remembered outage took %v to report, want immediate", took)
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("sidecar called %d times, want 1: the outage should be remembered", n)
+	}
+}
+
+// A clip already on disk plays while the sidecar is down: the outage memory
+// guards synthesis, not the cache.
+func TestCachedClipPlaysDuringOutage(t *testing.T) {
+	dir := t.TempDir()
+	srv, _ := fakeSidecar(t, []byte("RIFFfake"), http.StatusOK)
+	if _, err := New(dir, srv.URL, "kf_a").Path(context.Background(), "하나"); err != nil {
+		t.Fatal(err)
+	}
+
+	c := New(dir, "http://localhost:1", "kf_a")
+	if _, err := c.Path(context.Background(), "둘"); err == nil {
+		t.Fatal("uncached text synthesized with no sidecar")
+	}
+	if _, err := c.Path(context.Background(), "하나"); err != nil {
+		t.Errorf("cached clip refused during an outage: %v", err)
+	}
+}
+
+// A batch caller turns the memory off so one failure does not skip the next
+// thirty seconds of words.
+func TestOutageMemoryCanBeDisabled(t *testing.T) {
+	srv, _ := fakeSidecar(t, nil, http.StatusOK)
+	srv.Close() // closed: every request fails to connect
+
+	c := New(t.TempDir(), srv.URL, "kf_a")
+	c.DownFor = 0
+	for _, text := range []string{"하나", "둘"} {
+		if _, err := c.Path(context.Background(), text); errors.Is(err, ErrSidecarDown) {
+			t.Errorf("%s: got ErrSidecarDown with the memory disabled", text)
+		}
+	}
+}
+
+// A sidecar answering an error status is up — it rejected this request — so
+// the next request must still be tried.
+func TestErrorStatusIsNotAnOutage(t *testing.T) {
+	srv, calls := fakeSidecar(t, nil, http.StatusInternalServerError)
+	c := New(t.TempDir(), srv.URL, "kf_a")
+	c.Path(context.Background(), "하나")
+	c.Path(context.Background(), "둘")
+	if n := calls.Load(); n != 2 {
+		t.Errorf("sidecar called %d times, want 2", n)
+	}
+}
+
+func TestStatus(t *testing.T) {
+	health := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/health" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(`{"status":"ok"}`))
+	}))
+	t.Cleanup(health.Close)
+	ctx := context.Background()
+
+	t.Run("sidecar up, empty cache", func(t *testing.T) {
+		sidecar, cached := New(t.TempDir(), health.URL, "").Status(ctx)
+		if !sidecar || cached {
+			t.Errorf("got sidecar=%v cached=%v, want true/false", sidecar, cached)
+		}
+	})
+
+	t.Run("sidecar down, empty cache", func(t *testing.T) {
+		sidecar, cached := New(t.TempDir(), "http://localhost:1", "").Status(ctx)
+		if sidecar || cached {
+			t.Errorf("got sidecar=%v cached=%v, want false/false", sidecar, cached)
+		}
+	})
+
+	t.Run("sidecar down, prewarmed cache", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "abc.wav"), []byte("RIFF"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		// A half-written temp file alone is not a clip.
+		if err := os.WriteFile(filepath.Join(dir, "synth-1.wav.tmp"), []byte("RI"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sidecar, cached := New(dir, "http://localhost:1", "").Status(ctx)
+		if sidecar || !cached {
+			t.Errorf("got sidecar=%v cached=%v, want false/true", sidecar, cached)
+		}
+	})
+
+	t.Run("missing cache dir", func(t *testing.T) {
+		_, cached := New(filepath.Join(t.TempDir(), "absent"), "http://localhost:1", "").Status(ctx)
+		if cached {
+			t.Error("a missing directory reported cached audio")
+		}
+	})
+
+	t.Run("hung sidecar is bounded", func(t *testing.T) {
+		release := make(chan struct{})
+		hung := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+		}))
+		t.Cleanup(func() { close(release); hung.Close() })
+
+		start := time.Now()
+		if sidecar, _ := New(t.TempDir(), hung.URL, "").Status(ctx); sidecar {
+			t.Error("a sidecar that never answered was reported up")
+		}
+		if took := time.Since(start); took > 2*time.Second {
+			t.Errorf("status took %v, want about a second at most", took)
+		}
+	})
+
+	t.Run("a healthy probe clears a remembered outage", func(t *testing.T) {
+		c := New(t.TempDir(), health.URL, "")
+		c.markDown()
+		if !c.isDown() {
+			t.Fatal("markDown did not take")
+		}
+		c.Status(ctx)
+		if c.isDown() {
+			t.Error("outage still remembered after the sidecar answered its health check")
+		}
+	})
 }

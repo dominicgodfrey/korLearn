@@ -127,40 +127,54 @@ func (db *DB) RecordAttempt(ctx context.Context, a Attempt) (int64, error) {
 		return 0, fmt.Errorf("stage %q: %w", a.Stage, ErrNotFound)
 	}
 
-	// Appending to a finished session would invalidate the score already
-	// stored on it, so it is refused rather than silently accepted.
+	// One statement inserts the row only if the session is still open and the
+	// item exists, so the check and the write cannot be split. Checking first
+	// and inserting second left a window in which EndSession could score and
+	// close the session in between, and the attempt then landed after the
+	// score it should have been part of.
+	//
+	// Both conditions matter for the same reason. Appending to a finished
+	// session would invalidate the score already stored on it, and attempts is
+	// append-only, so a bad item reference is permanent noise in the one table
+	// every metric reads. The item table name comes from itemTables, never
+	// from the request, so concatenating it is safe.
+	res, err := db.ExecContext(ctx, `
+		INSERT INTO attempts (session_id, item_type, item_id, stage, correct,
+		                      original_correct, user_answer, rubric_json, elapsed_ms)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+		WHERE EXISTS (SELECT 1 FROM sessions WHERE id = ? AND ended_at IS NULL)
+		  AND EXISTS (SELECT 1 FROM `+itemTables[a.ItemType]+` WHERE id = ?)`,
+		a.SessionID, a.ItemType, a.ItemID, a.Stage, a.Correct,
+		a.OriginalCorrect, a.UserAnswer, a.Rubric, a.ElapsedMS,
+		a.SessionID, a.ItemID)
+	if err != nil {
+		return 0, fmt.Errorf("record attempt: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return 0, err
+	} else if n == 0 {
+		// Nothing was written, so explaining why can safely take a second
+		// look: whatever it finds, the attempt was refused.
+		return 0, db.whyNotRecorded(ctx, a)
+	}
+	return res.LastInsertId()
+}
+
+// whyNotRecorded names the condition that kept an attempt out, as the
+// sentinel the API maps to a status code: a missing session or item is 404, a
+// closed session is 409.
+func (db *DB) whyNotRecorded(ctx context.Context, a Attempt) error {
 	var ended *string
 	switch err := db.QueryRowContext(ctx,
 		`SELECT ended_at FROM sessions WHERE id = ?`, a.SessionID).Scan(&ended); {
 	case errors.Is(err, sql.ErrNoRows):
-		return 0, fmt.Errorf("session %d: %w", a.SessionID, ErrNotFound)
+		return fmt.Errorf("session %d: %w", a.SessionID, ErrNotFound)
 	case err != nil:
-		return 0, err
+		return err
 	case ended != nil:
-		return 0, fmt.Errorf("session %d: %w", a.SessionID, ErrSessionClosed)
+		return fmt.Errorf("session %d: %w", a.SessionID, ErrSessionClosed)
 	}
-
-	// The referenced item must exist. attempts is append-only, so a bad
-	// reference is permanent noise in the one table every metric reads.
-	var n int
-	if err := db.QueryRowContext(ctx,
-		`SELECT count(*) FROM `+itemTables[a.ItemType]+` WHERE id = ?`, a.ItemID).Scan(&n); err != nil {
-		return 0, err
-	}
-	if n == 0 {
-		return 0, fmt.Errorf("%s %d: %w", a.ItemType, a.ItemID, ErrNotFound)
-	}
-
-	res, err := db.ExecContext(ctx, `
-		INSERT INTO attempts (session_id, item_type, item_id, stage, correct,
-		                      original_correct, user_answer, rubric_json, elapsed_ms)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.SessionID, a.ItemType, a.ItemID, a.Stage, a.Correct,
-		a.OriginalCorrect, a.UserAnswer, a.Rubric, a.ElapsedMS)
-	if err != nil {
-		return 0, fmt.Errorf("record attempt: %w", err)
-	}
-	return res.LastInsertId()
+	return fmt.Errorf("%s %d: %w", a.ItemType, a.ItemID, ErrNotFound)
 }
 
 // SaveSnapshot overwrites the client's session state, so reloading the page

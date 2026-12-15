@@ -81,8 +81,9 @@ func TestWeakItemsEndpoint(t *testing.T) {
 	if code := get(t, srv, "/api/stats/weak", &items); code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", code)
 	}
-	if len(items) != 2 {
-		t.Fatalf("got %d items, want 2", len(items))
+	// 하나 was answered right, so it is not a weakness and is not listed.
+	if len(items) != 1 {
+		t.Fatalf("got %d items, want 1", len(items))
 	}
 	if items[0].Label != "둘" || items[0].Accuracy != 0 {
 		t.Errorf("worst item = %+v, want 둘 at accuracy 0", items[0])

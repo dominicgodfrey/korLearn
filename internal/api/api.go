@@ -6,10 +6,14 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
+	"sync"
+	"time"
 
 	"github.com/dominicgodfrey/korLearn/internal/lexicon"
 	"github.com/dominicgodfrey/korLearn/internal/llm"
@@ -27,10 +31,43 @@ type Server struct {
 	// state, and comprehension falls back to self-assessment.
 	grader *llm.Client
 	stats  *stats.Stats
+
+	// What /api/health reports for each optional service, remembered briefly
+	// so a page that polls health does not probe Ollama and the sidecar on
+	// every request.
+	graderUp *probe
+	audioUp  *probe
 }
 
+// Bounds on the health checks. The frontend calls /api/health on load to
+// decide whether to show play buttons and grading, so it must answer quickly
+// even when a dependency is wedged: the grader check gets two seconds, the
+// audio check one (inside tts.Cache.Status), and they run side by side.
+const (
+	healthTTL          = 30 * time.Second
+	graderCheckTimeout = 2 * time.Second
+)
+
 func New(db *store.DB, audio *tts.Cache, grader *llm.Client) *Server {
-	return &Server{db: db, audio: audio, grader: grader, stats: stats.New(db)}
+	s := &Server{db: db, audio: audio, grader: grader, stats: stats.New(db)}
+	s.graderUp = newProbe(healthTTL, func(ctx context.Context) bool {
+		if grader == nil {
+			return false
+		}
+		ctx, cancel := context.WithTimeout(ctx, graderCheckTimeout)
+		defer cancel()
+		return grader.Available(ctx) == nil
+	})
+	s.audioUp = newProbe(healthTTL, func(ctx context.Context) bool {
+		if audio == nil {
+			return false
+		}
+		// Clips already in the cache play with the sidecar stopped, so a
+		// prewarmed cache is enough for the play buttons to be worth showing.
+		sidecar, cached := audio.Status(ctx)
+		return sidecar || cached
+	})
+	return s
 }
 
 // Routes returns the mux. Patterns use the method-and-wildcard syntax added in
@@ -58,11 +95,121 @@ func (s *Server) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/stats/grammar", s.weakGrammar)
 	mux.HandleFunc("GET /api/stats/calendar", s.calendar)
 	mux.HandleFunc("GET /api/chapters/{id}/trend", s.chapterTrend)
+
+	// Everything else under /api is answered here rather than falling
+	// through to the frontend's catch-all, which would return index.html with
+	// a 200 and leave the client trying to parse HTML as JSON.
+	mux.Handle(apiFallbackPattern, apiFallback(mux))
 	return mux
 }
 
+// health reports the server and its two optional services.
+//
+// status is always "ok": if this handler runs, the server is up. grader and
+// tts say whether written answers can be graded automatically and whether
+// play buttons will produce audio, so the frontend can hide what will not
+// work instead of letting the first click fail. Both are cached for
+// healthTTL and probed concurrently, so this answers within about two seconds
+// even with a wedged dependency.
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	var grader, audio bool
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); grader = s.graderUp.get(r.Context()) }()
+	go func() { defer wg.Done(); audio = s.audioUp.get(r.Context()) }()
+	wg.Wait()
+
+	writeJSON(w, http.StatusOK, healthResponse{Status: "ok", Grader: grader, TTS: audio})
+}
+
+type healthResponse struct {
+	Status string `json:"status"`
+	Grader bool   `json:"grader"`
+	TTS    bool   `json:"tts"`
+}
+
+// probe caches the result of a liveness check for ttl.
+//
+// The lock is held across the check, so concurrent callers with a stale
+// result wait for one probe instead of each starting their own; the wait is
+// bounded by the check's own timeout.
+type probe struct {
+	ttl   time.Duration
+	check func(context.Context) bool
+
+	mu    sync.Mutex
+	at    time.Time
+	ok    bool
+	valid bool
+}
+
+func newProbe(ttl time.Duration, check func(context.Context) bool) *probe {
+	return &probe{ttl: ttl, check: check}
+}
+
+func (p *probe) get(ctx context.Context) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.valid && time.Since(p.at) < p.ttl {
+		return p.ok
+	}
+	// Detached from the request: a client that hangs up mid-probe would
+	// otherwise cancel it and cache a false "down" for everyone else.
+	p.ok = p.check(context.WithoutCancel(ctx))
+	p.at = time.Now()
+	p.valid = true
+	return p.ok
+}
+
+// set records an outcome learned some other way — a grading request that
+// just succeeded proves the grader is up without another probe.
+func (p *probe) set(ok bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.ok, p.at, p.valid = ok, time.Now(), true
+}
+
+// invalidate forgets the cached result, so the next health check probes
+// again rather than repeating an answer just shown to be wrong.
+func (p *probe) invalidate() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.valid = false
+}
+
+const apiFallbackPattern = "/api/"
+
+// apiFallback answers /api requests no route matched: 405 with an Allow
+// header when the path exists under another method, 404 otherwise.
+//
+// ServeMux would produce the 405 by itself, but only when no pattern matches
+// at all, and this catch-all matches everything under /api. So the handler
+// asks the mux which methods would have matched, the same question ServeMux
+// asks internally.
+func apiFallback(mux *http.ServeMux) http.Handler {
+	methods := []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var allowed []string
+		for _, m := range methods {
+			if m == r.Method {
+				continue
+			}
+			alt := r.Clone(r.Context())
+			alt.Method = m
+			if _, pattern := mux.Handler(alt); pattern != "" && pattern != apiFallbackPattern {
+				allowed = append(allowed, m)
+				if m == http.MethodGet {
+					allowed = append(allowed, http.MethodHead)
+				}
+			}
+		}
+		if len(allowed) > 0 {
+			w.Header().Set("Allow", strings.Join(allowed, ", "))
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed", nil)
+			return
+		}
+		writeError(w, http.StatusNotFound, "no such endpoint", nil)
+	})
 }
 
 func (s *Server) listChapters(w http.ResponseWriter, r *http.Request) {
