@@ -5,7 +5,7 @@ placeholder, the book is called "Fixture Book", and nothing in this directory
 should ever be studied.
 
 It exists so the frontend can be built and looked at before real lessons are
-authored: three chapters, complete enough to exercise every part of the chapter
+authored: two chapters, complete enough to exercise every part of the chapter
 flow, and complete enough to pass `korlearn lint` including the coverage check.
 
 ```bash

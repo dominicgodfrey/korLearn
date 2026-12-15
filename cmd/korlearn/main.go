@@ -113,11 +113,13 @@ func run(cfg config) error {
 	return http.ListenAndServe(cfg.addr, mux)
 }
 
-// runLint reports vocabulary used before it is taught.
+// runLint reports vocabulary used before it is taught, and fails on coverage
+// gaps.
 //
-// It always exits 0, even with findings. The check cannot be precise about an
+// Vocabulary findings never fail the run. That check cannot be precise about an
 // agglutinative language — see the lint package — so failing on its output
 // would block real content over guesses. It is a prompt to look, not a verdict.
+// Only a coverage gap or an unparseable file makes the command exit non-zero.
 func runLint(dir string) error {
 	// os.DirFS defers opening, so a missing directory would otherwise surface
 	// as a bare syscall error naming "." rather than the path asked for.
