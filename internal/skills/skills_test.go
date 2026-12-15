@@ -182,6 +182,29 @@ func TestDiagnoseLocalWeaknessAndProbe(t *testing.T) {
 	}
 }
 
+func TestDiagnoseProbesOnlyDirectPrerequisites(t *testing.T) {
+	// A chain root → mid → eo-a → eodo with only eodo tried and failing: eo-a,
+	// the direct prerequisite, is a probe; its untested ancestors are not.
+	list := append(baseSkills(),
+		Skill{ID: "root", Kind: KindScript, Title: "root"},
+		Skill{ID: "mid", Kind: KindScript, Title: "mid", Requires: []string{"root"}},
+	)
+	list[0].Requires = []string{"mid"}
+	g, err := Resolve(lessons(), list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tags := map[ItemRef][]string{itemEodo: {"eodo"}}
+	fs := Diagnose(g, Mastery(attempts(itemEodo, false, false, false), tags, now))
+	var kinds []string
+	for _, f := range fs {
+		kinds = append(kinds, f.Kind+":"+f.Skill.Skill)
+	}
+	if strings.Join(kinds, " ") != "root:eodo probe:eo-a" {
+		t.Errorf("got %v", kinds)
+	}
+}
+
 func TestPlanForPutsWeakPrerequisitesFirst(t *testing.T) {
 	g, err := Resolve(lessons(), baseSkills())
 	if err != nil {

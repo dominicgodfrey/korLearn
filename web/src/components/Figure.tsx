@@ -319,9 +319,9 @@ function Tree({ data, label }: { data: TreeData; label: string }) {
   }
   return (
     <svg
-      viewBox={`-2 -2 ${width + 4} ${height + 4}`}
+      viewBox={`-4 -4 ${width + 8} ${height + 8}`}
       width="100%"
-      style={{ maxWidth: width + 4 }}
+      style={{ maxWidth: width + 8 }}
       className="block"
       role="group"
       aria-label={label}
@@ -360,6 +360,10 @@ function Tree({ data, label }: { data: TreeData; label: string }) {
                 : "fill-white stroke-stone-300 dark:fill-stone-900 dark:stroke-stone-600"
             }
           />
+          {/* The "me" box is filled in the focus stroke's own colour, so its
+              focus ring sits just outside it, against the background. No
+              stroke until focused. */}
+          {p.me && <rect x={-3} y={-3} width={W + 6} height={H + 6} rx={10} fill="none" />}
           <text
             x={W / 2}
             y={21}

@@ -94,6 +94,22 @@ export function SkillsPage() {
     [findings],
   );
 
+  // Closing the panel hands focus back to the skill's node in the graph, once
+  // the graph has redrawn without the panel; if the view no longer shows that
+  // skill, to the graph's first node, so focus is never dropped to the page.
+  const graphBox = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<string | null>(null);
+  useEffect(() => {
+    const id = returnFocus.current;
+    if (id === null) return;
+    returnFocus.current = null;
+    const box = graphBox.current;
+    const node =
+      box?.querySelector<SVGGElement>(`[data-skill="${CSS.escape(id)}"]`) ??
+      box?.querySelector<SVGGElement>("[data-skill]");
+    node?.focus();
+  });
+
   return (
     <Page wide title="Skills">
       <h1 className="text-2xl font-semibold tracking-tight">Skills</h1>
@@ -146,7 +162,10 @@ export function SkillsPage() {
               </span>
             </div>
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-              <div className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+              <div
+                ref={graphBox}
+                className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900"
+              >
                 <SkillGraph
                   skills={graphSkills}
                   selected={selected}
@@ -165,7 +184,10 @@ export function SkillsPage() {
                   skill={byId.get(selected)!}
                   all={skills}
                   onFocus={focusLineage}
-                  onClose={() => set("focus", null)}
+                  onClose={() => {
+                    returnFocus.current = selected;
+                    set("focus", null);
+                  }}
                   takeFocus={focusPanel}
                 />
               )}
@@ -392,7 +414,7 @@ function SkillPanel({
   // takeFocus is read as it was at that moment.
   const focusOnOpen = useRef(takeFocus);
   useEffect(() => {
-    if (focusOnOpen.current) heading.current?.focus({ preventScroll: true });
+    if (focusOnOpen.current) heading.current?.focus();
   }, []);
   const history = useQuery({
     queryKey: ["skillHistory", skill.id],
@@ -606,10 +628,7 @@ function AllSkills({
                   <button
                     type="button"
                     aria-pressed={selected === s.id}
-                    onClick={() => {
-                      onFocus(s.id);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
+                    onClick={() => onFocus(s.id)}
                     className={`flex w-full items-center gap-2.5 rounded px-1 py-1.5 text-left text-sm hover:bg-stone-100 dark:hover:bg-stone-900 ${
                       selected === s.id ? "font-medium" : ""
                     }`}

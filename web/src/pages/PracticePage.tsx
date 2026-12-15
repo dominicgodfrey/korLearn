@@ -49,7 +49,11 @@ export function PracticePage() {
     staleTime: Infinity,
     gcTime: 0,
   });
-  const [started, setStarted] = useState(false);
+  // Which plan was started, so a new ?skill= or a new round shows its intro
+  // instead of carrying "started" over and dropping into a session unseen.
+  const planKey = `${skill ?? ""}:${round}`;
+  const [startedFor, setStartedFor] = useState<string | null>(null);
+  const started = startedFor === planKey;
 
   if (isNotFound(plan.error)) {
     return (
@@ -82,15 +86,12 @@ export function PracticePage() {
       {plan.data &&
         (started ? (
           <Run
-            key={`${skill ?? "auto"}:${round}`}
+            key={planKey}
             steps={plan.data.steps}
-            onAgain={() => {
-              setStarted(false);
-              setRound((r) => r + 1);
-            }}
+            onAgain={() => setRound((r) => r + 1)}
           />
         ) : (
-          <Intro steps={plan.data.steps} focused={!!skill} onStart={() => setStarted(true)} />
+          <Intro steps={plan.data.steps} focused={!!skill} onStart={() => setStartedFor(planKey)} />
         ))}
     </Page>
   );

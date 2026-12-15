@@ -210,6 +210,7 @@ export function SkillGraph({
             return (
               <g
                 key={s.id}
+                data-skill={s.id}
                 transform={`translate(${x},${y})`}
                 onMouseEnter={() => setHover(s.id)}
                 onMouseLeave={() => setHover(null)}

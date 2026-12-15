@@ -92,16 +92,23 @@ func Diagnose(g *Graph, est map[string]Estimate) []Finding {
 		})
 	}
 
-	// Probes: untested prerequisites of a root. Scored below any root with the
+	// Probes: untested direct prerequisites of a root, a couple per root as in
+	// PlanFor. Untested grandparents are not probed: otherwise one miss in
+	// Beginning 1 would list all of Hangul. Scored below any root with the
 	// same reach, since there is no evidence against them yet.
 	probes := map[string][]string{}
 	for _, s := range g.Skills {
 		if !isRoot[s.ID] {
 			continue
 		}
-		for _, a := range ancestors[s.ID] {
-			if get(a).Status == StatusUntested {
-				probes[a] = append(probes[a], s.ID)
+		checks := 0
+		for _, r := range s.Requires {
+			if checks == maxUntestedChecks {
+				break
+			}
+			if get(r).Status == StatusUntested {
+				probes[r] = append(probes[r], s.ID)
+				checks++
 			}
 		}
 	}
