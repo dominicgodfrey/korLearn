@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 
 import { api } from "../api";
 import { ModuleFrame, SpeakButton } from "../components/Module";
+import { BackLink, DocTitle, isChapterId } from "../components/Page";
 
 /**
  * The chapter's words as a table. Reference, not a drill: nothing here is
@@ -13,24 +14,28 @@ export function VocabListPage() {
   const { data, isPending, error } = useQuery({
     queryKey: ["vocab", chapterId],
     queryFn: () => api.vocab(chapterId),
-    enabled: Number.isFinite(chapterId),
+    enabled: isChapterId(chapterId),
   });
 
   return (
-    <ModuleFrame loading={isPending} error={error}>
-      <div className="mb-6 flex items-baseline justify-between">
+    <ModuleFrame
+      chapterId={chapterId}
+      loading={isPending}
+      error={error}
+      empty={data && data.length === 0 ? "This chapter has no vocabulary yet." : undefined}
+    >
+      <DocTitle page="Word list" />
+      <div className="mb-6 flex items-baseline justify-between gap-4">
         <h1 className="text-xl font-semibold tracking-tight">Word list</h1>
-        <Link to={`/chapters/${chapterId}`} className="text-sm text-stone-500 hover:underline">
-          Back to chapter
-        </Link>
+        <BackLink to={`/chapters/${chapterId}`}>Chapter</BackLink>
       </div>
 
       <table className="w-full border-collapse text-left">
         <thead>
-          <tr className="border-b border-stone-300 text-xs uppercase tracking-wide text-stone-500 dark:border-stone-700">
-            <th className="py-2 pr-4 font-medium">English</th>
-            <th className="py-2 pr-4 font-medium">Korean</th>
-            <th className="py-2 font-medium">Part of speech</th>
+          <tr className="border-b border-stone-300 text-xs uppercase tracking-wide text-stone-500 dark:border-stone-700 dark:text-stone-400">
+            <th scope="col" className="py-2 pr-4 font-medium">English</th>
+            <th scope="col" className="py-2 pr-4 font-medium">Korean</th>
+            <th scope="col" className="py-2 font-medium">Part of speech</th>
           </tr>
         </thead>
         <tbody>
@@ -42,14 +47,18 @@ export function VocabListPage() {
               <td className="py-2 pr-4">
                 {v.english.join(", ")}
                 {v.notes && (
-                  <p className="mt-0.5 text-xs text-stone-500">{v.notes}</p>
+                  <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">{v.notes}</p>
                 )}
               </td>
-              <td className="py-2 pr-4 font-korean text-lg">
-                <span className="mr-2">{v.korean}</span>
-                <SpeakButton text={v.korean} />
+              <td className="py-2 pr-4">
+                <span className="inline-flex items-center gap-1">
+                  <span lang="ko" className="text-lg">
+                    {v.korean}
+                  </span>
+                  <SpeakButton text={v.korean} />
+                </span>
               </td>
-              <td className="py-2 text-sm text-stone-500">
+              <td className="py-2 text-sm text-stone-500 dark:text-stone-400">
                 {v.pos}
                 {v.speechLevel && ` · ${v.speechLevel}`}
                 {v.irregular && ` · ${v.irregular} irregular`}

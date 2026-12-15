@@ -1,9 +1,21 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 
-import { api, type StudyMode } from "../api";
+import { api, isNotFound, type StudyMode } from "../api";
+import { useHealth } from "../health";
 import { MODULES } from "../modules";
-import { ErrorBox, Page } from "./Page";
+import {
+  BackLink,
+  DocTitle,
+  ErrorBox,
+  isChapterId,
+  Loading,
+  NotFound,
+  Page,
+  primaryButton,
+  secondaryButton,
+} from "./Page";
 
 /** The header every study module shares: where you are, and a way out. */
 export function ModuleHeader({
@@ -29,17 +41,23 @@ export function ModuleHeader({
   const pct = Math.round(value * 100);
   return (
     <div className="mb-6">
-      <div className="flex items-baseline justify-between">
+      <DocTitle page={title} />
+      <div className="flex items-baseline justify-between gap-4">
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        <Link to={`/chapters/${chapterId}`} className="text-sm text-stone-500 hover:underline">
-          Leave
-        </Link>
+        <BackLink to={`/chapters/${chapterId}`}>Chapter</BackLink>
       </div>
-      <div className="mt-2 h-1 w-full overflow-hidden rounded bg-stone-200 dark:bg-stone-800">
-        <div className="h-full bg-stone-600 dark:bg-stone-400" style={{ width: `${pct}%` }} />
+      {/* The count under it says the same thing in words. */}
+      <div
+        aria-hidden="true"
+        className="mt-2 h-1 w-full overflow-hidden rounded bg-stone-200 dark:bg-stone-800"
+      >
+        <div
+          className="h-full bg-stone-600 transition-[width] dark:bg-stone-400"
+          style={{ width: `${pct}%` }}
+        />
       </div>
-      <p className="mt-1 text-xs tabular-nums text-stone-500">
-        {done} / {total}
+      <p className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">
+        {done} of {total}
       </p>
     </div>
   );
@@ -67,11 +85,11 @@ export function ModuleDone({
   error?: unknown;
 }) {
   const [result, setResult] = useState<{ score: number | null } | null | undefined>(undefined);
-  const navigate = useNavigate();
+  const primary = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     let live = true;
-    finish().then((r) => {
+    void finish().then((r) => {
       if (live) setResult(r);
     });
     return () => {
@@ -79,50 +97,74 @@ export function ModuleDone({
     };
   }, [finish]);
 
+  // Land on the next step, so finishing one module and starting the next is
+  // Enter, Enter from the keyboard.
+  useEffect(() => primary.current?.focus(), []);
+
+  // The next module that has a screen. Conversation has none yet, so the
+  // last real module ends with the way back rather than a dead link.
   const index = MODULES.findIndex((m) => m.mode === mode);
-  const next = MODULES[index + 1];
+  // Read from the cache the chapter page already filled, so this costs no
+  // request; until it is known, any module with a screen is assumed to apply.
+  const counts = useQuery({
+    queryKey: ["chapter", chapterId],
+    queryFn: () => api.chapter(chapterId),
+  }).data?.counts;
+  const next = MODULES.slice(index + 1).find(
+    (m) => MODULE_ROUTES[m.mode] !== undefined && (!counts || m.requires(counts)),
+  );
   const nextRoute = next ? MODULE_ROUTES[next.mode] : undefined;
 
   return (
     <div className="rounded-lg border border-stone-200 bg-white px-5 py-5 dark:border-stone-800 dark:bg-stone-900">
       <h2 className="text-lg font-semibold">Finished</h2>
 
-      {result === undefined && <p className="mt-2 text-sm text-stone-500">Saving…</p>}
-      {result?.score != null && (
-        <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">
-          Scored <span className="font-semibold">{Math.round(result.score * 100)}%</span> — the
-          share of items you got right on the first try.
-        </p>
-      )}
-      {result === null && (
-        <p className="mt-2 text-sm text-stone-500">
-          Nothing was recorded, so there is no score for this run.
-        </p>
-      )}
+      <div role="status">
+        {result === undefined && (
+          <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">Saving…</p>
+        )}
+        {result?.score != null && (
+          <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">
+            Scored <span className="font-semibold">{Math.round(result.score * 100)}%</span>, the
+            share of items you got right on the first try.
+          </p>
+        )}
+        {result != null && result.score == null && (
+          <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">Your answers are saved.</p>
+        )}
+        {result === null && error == null && (
+          <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+            Nothing was answered, so there is no score for this run.
+          </p>
+        )}
+      </div>
 
       {summary && <div className="mt-3 text-sm text-stone-600 dark:text-stone-300">{summary}</div>}
       {error != null && (
         <div className="mt-3">
-          <ErrorBox error={error} />
+          <ErrorBox error={error} title="Some answers may not have been saved" />
         </div>
       )}
 
       <div className="mt-5 flex flex-wrap gap-2">
-        {next && nextRoute && (
-          <button
-            type="button"
-            onClick={() => navigate(`/chapters/${chapterId}/${nextRoute}`)}
-            className="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
-          >
-            Next: {next.name}
-          </button>
+        {next && nextRoute ? (
+          <>
+            <Link
+              ref={primary}
+              to={`/chapters/${chapterId}/${nextRoute}`}
+              className={primaryButton}
+            >
+              Next: {next.name}
+            </Link>
+            <Link to={`/chapters/${chapterId}`} className={secondaryButton}>
+              Back to chapter
+            </Link>
+          </>
+        ) : (
+          <Link ref={primary} to={`/chapters/${chapterId}`} className={primaryButton}>
+            Back to chapter
+          </Link>
         )}
-        <Link
-          to={`/chapters/${chapterId}`}
-          className="rounded-md border border-stone-300 px-4 py-2 text-sm hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
-        >
-          Back to chapter
-        </Link>
       </div>
     </div>
   );
@@ -136,43 +178,100 @@ export const MODULE_ROUTES: Partial<Record<StudyMode, string>> = {
   comprehension: "comprehension",
 };
 
-/** Wraps a module screen so the empty and loading cases are written once. */
+/**
+ * Wraps a module screen so the not-found, empty and loading cases are
+ * written once. An id that is not a chapter id at all is never sent to the
+ * server, so without the check here it would sit on "Loading…" forever.
+ */
 export function ModuleFrame({
+  chapterId,
   loading,
   error,
   empty,
   children,
 }: {
+  chapterId: number;
   loading: boolean;
   error: unknown;
   empty?: string;
   children: ReactNode;
 }) {
-  if (loading) return <Page><p className="text-sm text-stone-500">Loading…</p></Page>;
-  if (error) return <Page><ErrorBox error={error} /></Page>;
-  if (empty) return <Page><p className="text-sm text-stone-500">{empty}</p></Page>;
+  if (!isChapterId(chapterId) || isNotFound(error)) {
+    return (
+      <Page>
+        <NotFound what="chapter" />
+      </Page>
+    );
+  }
+  if (loading) {
+    return (
+      <Page title="">
+        <Loading />
+      </Page>
+    );
+  }
+  if (error) {
+    return (
+      <Page title="Something went wrong">
+        <ErrorBox error={error} title="This chapter couldn't be loaded" />
+      </Page>
+    );
+  }
+  if (empty) {
+    return (
+      <Page>
+        <p className="text-sm text-stone-500 dark:text-stone-400">{empty}</p>
+        <Link to={`/chapters/${chapterId}`} className={`${secondaryButton} mt-4`}>
+          Back to chapter
+        </Link>
+      </Page>
+    );
+  }
   return <Page>{children}</Page>;
 }
 
-/** Speaks Korean text, and disappears once the sidecar proves absent. */
-export function SpeakButton({ text }: { text: string }) {
-  const [broken, setBroken] = useState(false);
-  if (broken) return null;
+/**
+ * Speaks Korean text through the TTS sidecar.
+ *
+ * Renders nothing while the health check says the sidecar is down, so a page
+ * of words does not fill with dead buttons. If one play still fails, that
+ * button stays where it is — it may have focus — and says it is unavailable.
+ */
+export function SpeakButton({ text, label }: { text: string; label?: string }) {
+  const health = useHealth();
+  const [failed, setFailed] = useState(false);
+  if (!health.known || !health.tts) return null;
+
   return (
     <button
       type="button"
-      aria-label={`Play ${text}`}
+      aria-disabled={failed || undefined}
+      title={failed ? "Audio unavailable" : undefined}
       onClick={(e) => {
         e.stopPropagation();
+        if (failed) return;
         const audio = new Audio(api.ttsURL(text));
-        // No sidecar running is the normal state today, not an error worth
-        // showing: the button removes itself and studying continues.
-        audio.onerror = () => setBroken(true);
-        void audio.play().catch(() => setBroken(true));
+        audio.onerror = () => setFailed(true);
+        void audio.play().catch(() => setFailed(true));
       }}
-      className="inline-block align-middle text-stone-400 transition-colors hover:text-stone-700 dark:hover:text-stone-200"
+      className={[
+        "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded align-middle transition-colors",
+        failed
+          ? "cursor-not-allowed text-stone-300 dark:text-stone-600"
+          : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100",
+      ].join(" ")}
     >
       <VolumeIcon />
+      {/* lang="en": the button often sits inside Korean text, and the label
+          should not be read in a Korean voice. */}
+      <span className="sr-only" lang="en">
+        {label ?? (
+          <>
+            Play pronunciation: <span lang="ko">{text}</span>
+          </>
+        )}
+        {failed && " (audio unavailable)"}
+      </span>
     </button>
   );
 }

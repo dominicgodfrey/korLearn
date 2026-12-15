@@ -26,7 +26,7 @@ export const MODULES: ModuleSpec[] = [
     name: "Flashcards",
     summary: "Flip through the chapter's words. You choose which side shows first.",
     requires: (c) => c.vocab > 0,
-    missing: "no vocabulary",
+    missing: "No vocabulary yet",
   },
   {
     mode: "vocab_learn",
@@ -34,7 +34,7 @@ export const MODULES: ModuleSpec[] = [
     name: "Learn vocabulary",
     summary: "Multiple choice until a word is answerable, then typed until it sticks.",
     requires: (c) => c.vocab > 0,
-    missing: "no vocabulary",
+    missing: "No vocabulary yet",
   },
   {
     mode: "grammar",
@@ -42,7 +42,7 @@ export const MODULES: ModuleSpec[] = [
     name: "Grammar",
     summary: "One worked example per pattern, then matching, then fill-in-the-blank.",
     requires: (c) => c.grammar > 0 && c.exercises > 0,
-    missing: "no grammar points or no exercises",
+    missing: "No grammar or exercises yet",
   },
   {
     mode: "comprehension",
@@ -50,7 +50,7 @@ export const MODULES: ModuleSpec[] = [
     name: "Comprehension",
     summary: "Read a passage and answer in full Korean sentences. Graded on grammar and spelling.",
     requires: (c) => c.passages > 0,
-    missing: "no passages",
+    missing: "No passages yet",
   },
   {
     mode: "conversation",
@@ -58,6 +58,6 @@ export const MODULES: ModuleSpec[] = [
     name: "Conversation",
     summary: "Practice back and forth, limited to what you have been taught.",
     requires: (c) => c.vocab > 0,
-    missing: "no vocabulary",
+    missing: "No vocabulary yet",
   },
 ];

@@ -1,9 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 
 import { api, type Passage, type PassageQuestion, type Rubric } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
+import {
+  eyebrow,
+  isChapterId,
+  primaryButton,
+  secondaryButton,
+  textField,
+} from "../components/Page";
+import { useHealth } from "../health";
 import { useSession, useStopwatch } from "../study";
 
 interface Step {
@@ -18,7 +26,7 @@ export function ComprehensionPage() {
   const { data, isPending, error } = useQuery({
     queryKey: ["passages", chapterId],
     queryFn: () => api.passages(chapterId),
-    enabled: Number.isFinite(chapterId),
+    enabled: isChapterId(chapterId),
   });
 
   const steps = useMemo<Step[]>(
@@ -31,9 +39,10 @@ export function ComprehensionPage() {
 
   return (
     <ModuleFrame
+      chapterId={chapterId}
       loading={isPending}
       error={error}
-      empty={data && steps.length === 0 ? "This chapter has no passages." : undefined}
+      empty={data && steps.length === 0 ? "This chapter has no passages yet." : undefined}
     >
       {steps.length > 0 && <Run chapterId={chapterId} steps={steps} />}
     </ModuleFrame>
@@ -43,6 +52,13 @@ export function ComprehensionPage() {
 function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
   const [index, setIndex] = useState(0);
   const [right, setRight] = useState(0);
+  // The grader can be known down before anything is asked (health check) or
+  // found down by the first answer it refuses. Either way the explanation is
+  // given once, on the first question it affects, not on every one after.
+  const health = useHealth();
+  const [graderFailed, setGraderFailed] = useState(false);
+  const [noticeOn, setNoticeOn] = useState<number | null>(null);
+  const graderOffline = !health.grader || graderFailed;
 
   const { record, finish, error } = useSession(chapterId, "comprehension");
   const watch = useStopwatch();
@@ -86,7 +102,7 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
           mode="comprehension"
           finish={finish}
           error={error}
-          summary={`You marked ${right} of ${steps.length} answers correct.`}
+          summary={`${right} of ${steps.length} answers marked correct.`}
         />
       </>
     );
@@ -102,49 +118,92 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
       />
 
       <div className="rounded-lg border border-stone-300 bg-white px-5 py-4 dark:border-stone-700 dark:bg-stone-900">
-        <p className="text-xs uppercase tracking-wide text-stone-500">Passage</p>
-        <p className="font-korean mt-2 text-xl leading-relaxed">
-          {step.passage.korean} <SpeakButton text={step.passage.korean} />
+        <div className="flex items-center justify-between gap-2">
+          <p className={eyebrow}>Passage</p>
+          <SpeakButton text={step.passage.korean} label="Play passage" />
+        </div>
+        {/* pre-line: passages are written with line breaks, and they matter. */}
+        <p lang="ko" className="mt-2 whitespace-pre-line text-xl leading-relaxed">
+          {step.passage.korean}
         </p>
       </div>
 
       <Question
         key={step.question.id}
         question={step.question}
+        graderOffline={graderOffline}
+        explainOffline={noticeOn === null || noticeOn === step.question.id}
+        onUngraded={() => {
+          setGraderFailed(true);
+          setNoticeOn((n) => n ?? step.question.id);
+        }}
         onDone={(correct, typed, rubric) => answered(step.question, correct, typed, rubric)}
       />
     </>
   );
 }
 
+/** The shortcut as this platform writes it. */
+const SUBMIT_KEYS =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent)
+    ? "⌘ Enter"
+    : "Ctrl+Enter";
+
 function Question({
   question,
+  graderOffline,
+  explainOffline,
+  onUngraded,
   onDone,
 }: {
   question: PassageQuestion;
+  /** Skip the grader and go straight to marking your own answer. */
+  graderOffline: boolean;
+  /** Whether this question is the one that explains why. */
+  explainOffline: boolean;
+  /** Grading did not happen for this answer, for whatever reason. */
+  onUngraded: () => void;
   onDone: (correct: boolean, typed: string, rubric: Rubric | null) => void;
 }) {
   const [typed, setTyped] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [grading, setGrading] = useState(false);
   const [rubric, setRubric] = useState<Rubric | null>(null);
-  // Why grading did not happen. Shown once, quietly: a missing local model is
-  // a setup fact, not a mistake the learner made mid-answer.
-  const [ungraded, setUngraded] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const selfGrade = useRef<HTMLDivElement>(null);
+  const labelId = useId();
+  const questionId = useId();
 
   useEffect(() => box.current?.focus(), []);
 
+  const ungraded = submitted && !grading && rubric === null;
+
+  // Marking your own answer has no default — Enter should not pick one for
+  // you — so focus lands on the feedback and Tab reaches the two choices.
+  useEffect(() => {
+    if (ungraded) selfGrade.current?.focus();
+  }, [ungraded]);
+
   async function submit() {
+    // Read the field itself: with a Korean IME the last syllable may still be
+    // composing, and state can be one keystroke behind.
+    const answer = box.current?.value ?? typed;
+    if (answer.trim() === "" || submitted) return;
+    setTyped(answer);
     setSubmitted(true);
+    if (graderOffline) {
+      onUngraded();
+      return;
+    }
     setGrading(true);
     try {
-      setRubric(await api.grade(question.id, typed));
-    } catch (e) {
+      setRubric(await api.grade(question.id, answer));
+    } catch {
       // A 503 here is the ordinary state with no model running. Falling back
       // to self-assessment keeps the session moving; refusing the answer
-      // because a background service is absent would not.
-      setUngraded(e instanceof Error ? e.message : String(e));
+      // because a background service is absent would not. The server's error
+      // text is for the log, never for the screen.
+      onUngraded();
     } finally {
       setGrading(false);
     }
@@ -152,54 +211,76 @@ function Question({
 
   return (
     <div className="mt-6">
-      <p className="text-xs uppercase tracking-wide text-stone-500">
+      <p id={labelId} className={eyebrow}>
         Answer in a full Korean sentence
       </p>
-      <p className="font-korean mt-2 text-xl">{question.q}</p>
+      <p id={questionId} lang="ko" className="mt-2 text-xl">
+        {question.q}
+      </p>
 
       <textarea
         ref={box}
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
-        disabled={submitted}
+        onKeyDown={(e) => {
+          // Ctrl/Cmd+Enter submits. Never mid-composition: that Enter belongs
+          // to the IME, finishing the syllable being typed.
+          if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+          e.preventDefault();
+          void submit();
+        }}
+        readOnly={submitted}
+        aria-labelledby={`${labelId} ${questionId}`}
         lang="ko"
         rows={2}
-        className="font-korean mt-4 w-full resize-y rounded-md border border-stone-300 bg-white px-4 py-3 text-lg outline-none focus:border-stone-500 disabled:opacity-70 dark:border-stone-700 dark:bg-stone-900"
+        spellCheck={false}
+        className={`${textField} mt-4 resize-y text-lg`}
         placeholder="한국어로 쓰세요"
       />
 
       {!submitted && (
-        <button
-          type="button"
-          disabled={typed.trim() === ""}
-          onClick={() => void submit()}
-          className="mt-4 rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-40 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
-        >
-          Check my answer
-        </button>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={typed.trim() === ""}
+            onClick={() => void submit()}
+            className={primaryButton}
+          >
+            Check my answer
+          </button>
+          <span className="text-xs text-stone-500 dark:text-stone-400">
+            or <kbd className="font-sans">{SUBMIT_KEYS}</kbd>
+          </span>
+        </div>
       )}
 
-      {grading && (
-        <p className="mt-4 text-sm text-stone-500">Reading your answer…</p>
-      )}
+      <div role="status" className="mt-4">
+        {grading && (
+          <p className="text-sm text-stone-500 dark:text-stone-400">Reading your answer…</p>
+        )}
+        {rubric && <RubricCard rubric={rubric} />}
+        {ungraded && (
+          <p className="text-sm text-stone-600 dark:text-stone-300">
+            {explainOffline
+              ? "Automatic grading is offline, so mark your own answer against the model answer. Same meaning counts."
+              : "Mark your own answer against the model answer. Same meaning counts."}
+          </p>
+        )}
+      </div>
 
       {submitted && !grading && (
-        <div className="mt-4">
-          {rubric && <RubricCard rubric={rubric} />}
-
+        <div ref={selfGrade} tabIndex={-1} className="focus:outline-none">
           <div className="mt-3 rounded-md border border-stone-300 bg-stone-100 px-4 py-3 dark:border-stone-700 dark:bg-stone-800">
-            <p className="text-xs uppercase tracking-wide text-stone-500">Model answer</p>
-            <p className="font-korean mt-1 text-lg">{question.reference}</p>
+            <p className="text-xs uppercase tracking-wide text-stone-600 dark:text-stone-400">
+              Model answer
+            </p>
+            <p lang="ko" className="mt-1 text-lg">
+              {question.reference}
+            </p>
           </div>
 
-          {ungraded && (
-            <p className="mt-3 text-sm text-stone-500">
-              Not graded — {ungraded}. Compare yours against the model answer and mark it
-              yourself.
-            </p>
-          )}
-
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             {rubric ? (
               // The grader has already decided. These buttons exist to
               // overrule it, and the wording says so — a rubric you silently
@@ -207,34 +288,36 @@ function Question({
               <>
                 <button
                   type="button"
+                  autoFocus
                   onClick={() => onDone(rubric.score >= 2, typed, rubric)}
-                  className="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
+                  className={primaryButton}
                 >
                   Continue
                 </button>
                 <button
                   type="button"
                   onClick={() => onDone(!(rubric.score >= 2), typed, rubric)}
-                  className="rounded-md border border-stone-300 px-4 py-2 text-sm hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
+                  className={secondaryButton}
                 >
                   {rubric.score >= 2 ? "Mark it wrong" : "I was right"}
                 </button>
               </>
             ) : (
+              // Two equal choices, so neither is styled as the one to press.
               <>
                 <button
                   type="button"
                   onClick={() => onDone(false, typed, null)}
-                  className="rounded-md border border-stone-300 px-4 py-2 text-sm hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
+                  className={secondaryButton}
                 >
-                  Got it wrong
+                  I got it wrong
                 </button>
                 <button
                   type="button"
                   onClick={() => onDone(true, typed, null)}
-                  className="rounded-md bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white"
+                  className={secondaryButton}
                 >
-                  Got it right
+                  I got it right
                 </button>
               </>
             )}
@@ -259,13 +342,14 @@ function RubricCard({ rubric }: { rubric: Rubric }) {
           : "border-amber-600 bg-amber-50 dark:border-amber-700 dark:bg-amber-950",
       ].join(" ")}
     >
-      <p className="flex items-baseline gap-2 text-sm font-medium">
+      <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
         <span className={passed ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}>
-          {passed ? "✓" : "✗"} {VERDICTS[rubric.score] ?? "Graded"}
+          <span aria-hidden="true">{passed ? "✓" : "✗"}</span> {VERDICTS[rubric.score] ?? "Graded"}
         </span>
-        {!rubric.comprehension && (
-          <span className="text-xs font-normal text-stone-500">
-            didn&rsquo;t answer the question
+        {/* Score 0 already says so in the headline. */}
+        {!rubric.comprehension && rubric.score > 0 && (
+          <span className="text-xs font-normal text-stone-600 dark:text-stone-400">
+            Doesn&rsquo;t answer the question
           </span>
         )}
       </p>
@@ -273,15 +357,19 @@ function RubricCard({ rubric }: { rubric: Rubric }) {
       {issues.length > 0 && (
         <ul className="mt-2 space-y-0.5 text-sm text-stone-600 dark:text-stone-300">
           {issues.map((issue, i) => (
-            <li key={i}>· {issue}</li>
+            <li key={i}>
+              <span aria-hidden="true">· </span>
+              {issue}
+            </li>
           ))}
         </ul>
       )}
 
-      <p className="mt-2 text-sm">
-        <span className="text-xs uppercase tracking-wide text-stone-500">Corrected</span>
-        <br />
-        <span className="font-korean text-lg">{rubric.corrected}</span>
+      <p className="mt-2 text-xs uppercase tracking-wide text-stone-600 dark:text-stone-400">
+        Corrected
+      </p>
+      <p lang="ko" className="text-lg">
+        {rubric.corrected}
       </p>
     </div>
   );

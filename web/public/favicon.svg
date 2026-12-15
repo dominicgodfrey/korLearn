@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    rect { fill: #292524; }
+    text { fill: #fafaf9; }
+    @media (prefers-color-scheme: dark) {
+      rect { fill: #e7e5e4; }
+      text { fill: #1c1917; }
+    }
+  </style>
+  <rect width="64" height="64" rx="14"/>
+  <text x="32" y="34" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif" font-size="36" font-weight="700" text-anchor="middle" dominant-baseline="central">한</text>
+</svg>

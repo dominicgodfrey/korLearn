@@ -185,16 +185,33 @@ export interface Rubric {
 }
 
 /**
- * The server answers errors as `{error: string}`, so a failed request has a
- * message worth showing. Throwing the bare status instead would turn every
- * failure into "500" on screen.
+ * A failed request. The server answers errors as `{error: string}`, so the
+ * message is worth keeping; the status is kept too, so a caller can tell "no
+ * such chapter" (404) or "already ended" (409) apart from a real failure
+ * without matching on wording.
  */
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+/** Whether an error is the server saying the thing asked for does not exist. */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
+async function failure(res: Response): Promise<ApiError> {
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  return new ApiError(res.status, body?.error ?? `${res.status} ${res.statusText}`);
+}
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? `${res.status} ${res.statusText}`);
-  }
+  if (!res.ok) throw await failure(res);
   return (await res.json()) as T;
 }
 
@@ -204,14 +221,24 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) {
-    const err = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(err?.error ?? `${res.status} ${res.statusText}`);
-  }
+  if (!res.ok) throw await failure(res);
   return (await res.json()) as T;
 }
 
+/**
+ * Which optional background services are up. An older binary answers only
+ * `{status}`, so a missing field means "assume it works" — each caller still
+ * degrades on its own if a request then fails.
+ */
+export interface Health {
+  status: string;
+  grader?: boolean;
+  tts?: boolean;
+}
+
 export const api = {
+  health: () => get<Health>("/api/health"),
+
   chapters: () => get<Chapter[]>("/api/chapters"),
   chapter: (id: number) => get<ChapterDetail>(`/api/chapters/${id}`),
   lexicon: (id: number) => get<Lexicon>(`/api/chapters/${id}/lexicon`),
@@ -227,9 +254,9 @@ export const api = {
   calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
 
   /**
-   * Grades one typed answer. Rejects with the server's message when no local
-   * model is running, which is the normal state — callers fall back to
-   * self-assessment rather than treating it as an error.
+   * Grades one typed answer. Rejects (503) when no local model is running,
+   * which is a normal state — callers fall back to self-assessment rather
+   * than treating it as an error, and never show the rejection's text.
    */
   grade: (questionId: number, answer: string) =>
     post<Rubric>("/api/grade", { questionId, answer }),

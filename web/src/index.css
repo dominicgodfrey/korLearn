@@ -12,3 +12,23 @@
 html {
   color-scheme: light dark;
 }
+
+@layer base {
+  /* Anything marked Korean gets the Hangul stack, so lang="ko" alone is
+     enough for both screen readers and the font. */
+  [lang="ko"] {
+    font-family: var(--font-korean);
+  }
+
+  /* One visible focus ring for every control, keyboard only. */
+  :focus-visible {
+    outline: 2px solid var(--color-stone-900);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :focus-visible {
+      outline-color: var(--color-stone-100);
+    }
+  }
+}
