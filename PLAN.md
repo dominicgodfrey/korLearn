@@ -333,6 +333,83 @@ out of scope. Record WAV in-browser via AudioWorklet to avoid needing ffmpeg for
 
 No VAD, no barge-in, no echo cancellation — those are where projects like this stall.
 
+## Phase 4 — Skill map and diagnosis
+
+Added 2026-12. The question the dashboard could not answer was *why*: "you miss 갔었는데" is a
+symptom, and the cause is often a step upstream. A tutor finds that step by noticing that the same
+learner also misses 가도 되다 and 가니까, which share nothing except the stem form underneath. This
+phase gives the app that move.
+
+**Skill map.** `skills.json` files sit beside the lessons they describe. Each skill is a grammar
+pattern, a conjugation form, a themed vocab set, or a listening skill; it names the lesson that
+first teaches it and the skills it `requires`. Forms that belong to no lesson are allowed (their
+mastery comes only from tagged items). Several maps load together, so a private content pack can
+hang its skills off skills declared in the public repo.
+
+**Tags.** Lessons (schema v3; v2 still loads) tag items with `skills`, primary first. A grammar
+point whose id is also a skill id tags its exercises implicitly, and a vocab skill tags the words it
+lists. `skills.Resolve` validates everything at startup and in `korlearn lint`: unknown ids, cycles,
+a skill requiring something taught later, a word that is not that lesson's vocab, and an item
+tagged with a skill from a later lesson (lexicon gating applies to skills too).
+
+**Mastery.** Pure Go over the attempts table, nothing stored, same first-attempt-per-session basis
+as the other stats. The model is conjunctive: an item needs every skill it is tagged with, so a
+correct answer is full evidence for each, and a miss is shared out in proportion to how weak each
+skill already looks (three passes, squared weakness). Recency halves an attempt's weight every 30
+days; flip and multiple choice count half. The estimate is a Beta(1,1) mean, so one lucky answer
+reads "shaky", not "solid". Buckets: untested (evidence < 1), weak (< 0.6), shaky (< 0.8), solid.
+
+**Diagnosis.** For each weak skill, look upstream through `requires`. Only the most upstream weak
+or shaky skills become findings ("root"), each listing the weak skills it likely explains. Untested
+prerequisites of a root become "probe" findings: a suggestion to check, never an assumption. Shaky
+skills with nothing failing below them are ordinary learning and are not flagged.
+
+**Surface.** `GET /api/skills` (graph + mastery + diagnosis), `GET /api/skills/{id}/items` (each
+item with the learner's record on it), `GET /api/skills/{id}/history` (mastery replayed day by
+day), and `GET /api/practice[?skill=]` (a practice plan).
+
+- *Skills page.* A status summary, the top root causes as "start here" cards, and a layered graph
+  (foundations left, what builds on them right) with three views: your gaps plus their direct
+  prerequisites, one skill's lineage (everything upstream and downstream of it), or everything.
+  Hovering traces a skill's line. A side panel shows the mastery history chart, what it is built
+  on and unlocks, and every tagged item with the learner's record.
+- *Targeted practice.* `skills.PlanFor` orders a skill's non-solid ancestors before the skill
+  itself; with no skill given, `AutoPlan` drills the diagnosis (each root, then its follow-ups,
+  so the session ends by checking whether fixing the root helped). Items per step favour the
+  skill's own items, then last-missed, then never-tried, then oldest. Sessions run in mode
+  `skill_practice` and the end screen shows each step's mastery before and after.
+- *Lessons.* The lesson list opens with the single most useful fix ("next up"). Each lesson shows
+  its skills with status and the earlier skills it rests on, weakest first.
+
+Status colours are the reserved good / warning / critical palette and always sit beside a text
+label.
+
+**Hangul first, and figures.** Three Hangul lessons (positions 1–3, book "Hangul", written for
+korLearn and public) cover vowels, consonants, final consonants and sound changes, ending in a
+"Reading Hangul" skill that Beginning 1 Lesson 1 requires, so every later skill traces back to the
+alphabet. Beginning 1 moved to positions 11–17 to make room (chapters are keyed by book and lesson,
+so history follows them). Lessons can carry `figures` (schema: `letters`, `table`, `scene`,
+`tree`, `timeline`; stored on the chapter, migration 005) shown as a Reference section, and an
+exercise can point at one with `payload.figure` to be answered from it (a campus map for location
+words, a family tree for kinship terms) or carry `payload.speak` for listen-and-write items. Audio
+uses the TTS sidecar when it runs and the browser's Korean voice otherwise.
+
+**Practice planning, revised.** `PlanFor` drills weak and shaky ancestors at any depth but only
+checks untested *direct* prerequisites (two at most); the target's items are reserved before
+foundations share the rest of the 20. Without that, a Beginning 1 skill spent the whole session on
+untested Hangul.
+
+**Content stays separable.** Book-derived content (vocab lists, workbook sentences, transcripts)
+belongs to the publisher and does not go in this public repo. `-content` is repeatable:
+`-content content -content ../korlearn-content` loads a private pack as part of one curriculum,
+with position collisions across them still an error.
+
+**Next, in order:** listening and dictation items that play the course audio from the private pack
+(a `listening` skill already exists per lesson); LLM rubric `grammarIssues` mapped to skills so
+comprehension answers feed mastery; Beginner 1 and 2 content, which anchors the cross-lesson forms
+to the lessons that teach them; then a teacher view over several learners, which needs the user
+table this app has avoided so far.
+
 ## Verification
 
 - `go test ./...` — seed parsing, answer normalization (NFC edge cases), stats SQL, grading golden set.

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 
-import { api, type AttemptInput, type StudyMode } from "./api";
+import { api, type AttemptInput, type SessionMode } from "./api";
 
 /**
  * Normalize a typed answer before comparing it.
@@ -57,7 +57,7 @@ export function distractors(answer: string, pool: string[], count: number): stri
  * behind, and a session created on mount would sit in the database forever as
  * an open session the resume prompt keeps offering.
  */
-export function useSession(chapterId: number, mode: StudyMode) {
+export function useSession(chapterId: number | null, mode: SessionMode) {
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
   // Refs as well as state: two attempts recorded in the same tick would both

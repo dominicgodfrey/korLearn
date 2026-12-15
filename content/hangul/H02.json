@@ -1,0 +1,827 @@
+{
+  "schemaVersion": 3,
+  "book": "Hangul",
+  "lesson": 2,
+  "position": 2,
+  "title": "자음 — Consonants",
+  "intro": "The consonants, and how letters stack into syllable blocks. The basic consonants are drawn from the shape of the mouth saying them. Adding a stroke makes the sound breathier (aspirated: ㅋ ㅌ ㅍ ㅊ), and doubling a letter makes it tight and sharp with no puff of air (tense: ㄲ ㄸ ㅃ ㅆ ㅉ). Plain ㄱ ㄷ ㅂ ㅈ sound softer, close to k/t/p/ch at the start of a word and g/d/b/j between vowels. Written for korLearn, not from the textbook.",
+  "allowExtra": [
+    "라",
+    "마",
+    "자",
+    "카",
+    "타",
+    "파",
+    "차",
+    "까",
+    "따",
+    "빠",
+    "싸",
+    "짜"
+  ],
+  "vocab": [
+    {
+      "korean": "나무",
+      "english": [
+        "tree"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "바다",
+      "english": [
+        "sea"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "모자",
+      "english": [
+        "hat"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "사자",
+      "english": [
+        "lion"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "하마",
+      "english": [
+        "hippo"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "머리",
+      "english": [
+        "head, hair"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "다리",
+      "english": [
+        "leg",
+        "bridge"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "지도",
+      "english": [
+        "map"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "가구",
+      "english": [
+        "furniture"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "기차",
+      "english": [
+        "train"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "코",
+      "english": [
+        "nose"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "포도",
+      "english": [
+        "grapes"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "토마토",
+      "english": [
+        "tomato"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "아빠",
+      "english": [
+        "dad"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "꼬리",
+      "english": [
+        "tail"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "허리",
+      "english": [
+        "waist"
+      ],
+      "pos": "noun"
+    }
+  ],
+  "grammarPoints": [
+    {
+      "id": "hg-basic-consonants",
+      "title": "Basic consonants: ㄱ ㄴ ㄷ ㄹ ㅁ ㅂ ㅅ ㅇ ㅈ ㅎ",
+      "explanation": "ㄱ is the tongue's back touching the roof of the mouth; ㄴ the tongue tip behind the teeth; ㅁ the closed lips. ㄹ is a light flap between vowels (like the tt in American 'butter') and an l at the end of a syllable. ㅅ is s, but sh before ㅣ (시).",
+      "example": {
+        "korean": "가 · 나 · 다 · 라 · 마 · 바 · 사 · 자 · 하",
+        "english": "ga · na · da · ra · ma · ba · sa · ja · ha"
+      }
+    },
+    {
+      "id": "hg-aspirated",
+      "title": "Aspirated consonants: ㅋ ㅌ ㅍ ㅊ",
+      "explanation": "One more stroke adds a strong puff of air: ㄱ → ㅋ, ㄷ → ㅌ, ㅂ → ㅍ, ㅈ → ㅊ. Hold a hand in front of your mouth: 카 should push air, 가 barely.",
+      "example": {
+        "korean": "카 · 타 · 파 · 차",
+        "english": "ka · ta · pa · cha"
+      }
+    },
+    {
+      "id": "hg-tense",
+      "title": "Tense consonants: ㄲ ㄸ ㅃ ㅆ ㅉ",
+      "explanation": "A doubled letter is said with a tight throat and no puff of air, like the k in 'skate' said sharply. 가, 카 and 까 are three different syllables.",
+      "example": {
+        "korean": "까 · 따 · 빠 · 싸 · 짜",
+        "english": "kka · tta · ppa · ssa · jja"
+      }
+    },
+    {
+      "id": "hg-blocks",
+      "title": "Building a syllable block",
+      "explanation": "Every block is consonant + vowel, plus an optional final consonant underneath. Read top-left to bottom-right: ㄴ + ㅏ = 나, ㅁ + ㅜ = 무, so 나무 is two blocks.",
+      "example": {
+        "korean": "ㄴ + ㅏ + ㅁ + ㅜ = 나무",
+        "english": "namu, tree"
+      }
+    }
+  ],
+  "exercises": [
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "ㄱ + ㅏ = ___",
+      "answer": [
+        "가"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "ㄴ + ㅏ = ___",
+      "answer": [
+        "나"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "ㄷ + ㅏ = ___",
+      "answer": [
+        "다"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "ㄹ + ㅏ = ___",
+      "answer": [
+        "라"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "ㅁ + ㅗ = ___",
+      "answer": [
+        "모"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "ㅂ + ㅏ = ___",
+      "answer": [
+        "바"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "ㅅ + ㅏ = ___",
+      "answer": [
+        "사"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "ㅈ + ㅏ = ___",
+      "answer": [
+        "자"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "ㅎ + ㅏ = ___",
+      "answer": [
+        "하"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "Listen #16: write the 2-syllable word you hear.",
+      "answer": [
+        "나무"
+      ],
+      "payload": {
+        "speak": "나무",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "Listen #17: write the 2-syllable word you hear.",
+      "answer": [
+        "바다"
+      ],
+      "payload": {
+        "speak": "바다",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "Listen #18: write the 2-syllable word you hear.",
+      "answer": [
+        "모자"
+      ],
+      "payload": {
+        "speak": "모자",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "Listen #19: write the 2-syllable word you hear.",
+      "answer": [
+        "사자"
+      ],
+      "payload": {
+        "speak": "사자",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "Listen #20: write the 2-syllable word you hear.",
+      "answer": [
+        "머리"
+      ],
+      "payload": {
+        "speak": "머리",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "Listen #21: write the 2-syllable word you hear.",
+      "answer": [
+        "지도"
+      ],
+      "payload": {
+        "speak": "지도",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "matching",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "Match each consonant to its sound.",
+      "answer": [
+        "g/k"
+      ],
+      "payload": {
+        "pairs": [
+          [
+            "ㄱ",
+            "g/k"
+          ],
+          [
+            "ㄴ",
+            "n"
+          ],
+          [
+            "ㄷ",
+            "d/t"
+          ],
+          [
+            "ㄹ",
+            "r/l"
+          ],
+          [
+            "ㅁ",
+            "m"
+          ],
+          [
+            "ㅂ",
+            "b/p"
+          ]
+        ],
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-aspirated",
+      "prompt": "ㄱ + one stroke = ___",
+      "answer": [
+        "ㅋ"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-aspirated",
+      "prompt": "ㄷ + one stroke = ___",
+      "answer": [
+        "ㅌ"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-aspirated",
+      "prompt": "ㅈ + one stroke = ___",
+      "answer": [
+        "ㅊ"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-aspirated",
+      "prompt": "Listen #22: write the 2-syllable word you hear.",
+      "answer": [
+        "기차"
+      ],
+      "payload": {
+        "speak": "기차",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-aspirated",
+      "prompt": "Listen #23: write the 2-syllable word you hear.",
+      "answer": [
+        "포도"
+      ],
+      "payload": {
+        "speak": "포도",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-aspirated",
+      "prompt": "Listen #24: write the 3-syllable word you hear.",
+      "answer": [
+        "토마토"
+      ],
+      "payload": {
+        "speak": "토마토",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-aspirated",
+      "prompt": "Listen #25: write the syllable you hear.",
+      "answer": [
+        "코"
+      ],
+      "payload": {
+        "speak": "코",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-tense",
+      "prompt": "ㄱ doubled = ___",
+      "answer": [
+        "ㄲ"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-tense",
+      "prompt": "ㅂ doubled = ___",
+      "answer": [
+        "ㅃ"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-tense",
+      "prompt": "Listen #26: write the 2-syllable word you hear.",
+      "answer": [
+        "아빠"
+      ],
+      "payload": {
+        "speak": "아빠",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-tense",
+      "prompt": "Listen #27: write the 2-syllable word you hear.",
+      "answer": [
+        "꼬리"
+      ],
+      "payload": {
+        "speak": "꼬리",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "matching",
+      "grammarPoint": "hg-tense",
+      "prompt": "Plain, aspirated or tense?",
+      "answer": [
+        "plain"
+      ],
+      "payload": {
+        "pairs": [
+          [
+            "가",
+            "plain"
+          ],
+          [
+            "카",
+            "aspirated"
+          ],
+          [
+            "까",
+            "tense"
+          ]
+        ],
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "prompt": "ㄴ ㅏ ㅁ ㅜ → ___",
+      "answer": [
+        "나무"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "prompt": "ㅎ ㅏ ㅁ ㅏ → ___",
+      "answer": [
+        "하마"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "prompt": "ㄷ ㅏ ㄹ ㅣ → ___",
+      "answer": [
+        "다리"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "prompt": "ㄱ ㅏ ㄱ ㅜ → ___",
+      "answer": [
+        "가구"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "prompt": "ㅎ ㅓ ㄹ ㅣ → ___",
+      "answer": [
+        "허리"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    }
+  ],
+  "passages": [
+    {
+      "korean": "나무 · 바다 · 모자 · 사자 · 하마 · 머리 · 다리 · 지도 · 가구 · 기차 · 코 · 포도 · 토마토 · 아빠 · 꼬리 · 허리",
+      "questions": [
+        {
+          "q": "Which words mean 'tree', 'sea' and 'hat'?",
+          "reference": "나무, 바다, 모자",
+          "grammarPoints": [
+            "hg-basic-consonants",
+            "hg-blocks"
+          ]
+        },
+        {
+          "q": "Which words mean 'lion', 'hippo' and 'map'?",
+          "reference": "사자, 하마, 지도"
+        },
+        {
+          "q": "Which words mean 'head', 'leg', 'waist' and 'furniture'?",
+          "reference": "머리, 다리, 허리, 가구"
+        },
+        {
+          "q": "Which words use an aspirated consonant? (train, nose, grapes, tomato)",
+          "reference": "기차, 코, 포도, 토마토",
+          "grammarPoints": [
+            "hg-aspirated"
+          ]
+        },
+        {
+          "q": "Which words use a tense consonant? (dad, tail)",
+          "reference": "아빠, 꼬리",
+          "grammarPoints": [
+            "hg-tense"
+          ]
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "id": "consonants",
+      "kind": "letters",
+      "title": "Consonants",
+      "caption": "Each is shown with ㅏ so it can be said. Click to hear; compare a row of plain, aspirated and tense.",
+      "data": {
+        "rows": [
+          {
+            "label": "Basic",
+            "cells": [
+              {
+                "glyph": "가",
+                "say": "가",
+                "roman": "g/k"
+              },
+              {
+                "glyph": "나",
+                "say": "나",
+                "roman": "n"
+              },
+              {
+                "glyph": "다",
+                "say": "다",
+                "roman": "d/t"
+              },
+              {
+                "glyph": "라",
+                "say": "라",
+                "roman": "r/l"
+              },
+              {
+                "glyph": "마",
+                "say": "마",
+                "roman": "m"
+              },
+              {
+                "glyph": "바",
+                "say": "바",
+                "roman": "b/p"
+              },
+              {
+                "glyph": "사",
+                "say": "사",
+                "roman": "s"
+              },
+              {
+                "glyph": "아",
+                "say": "아",
+                "roman": "silent"
+              },
+              {
+                "glyph": "자",
+                "say": "자",
+                "roman": "j"
+              },
+              {
+                "glyph": "하",
+                "say": "하",
+                "roman": "h"
+              }
+            ]
+          },
+          {
+            "label": "Aspirated",
+            "note": "a puff of air",
+            "cells": [
+              {
+                "glyph": "카",
+                "say": "카",
+                "roman": "k"
+              },
+              {
+                "glyph": "타",
+                "say": "타",
+                "roman": "t"
+              },
+              {
+                "glyph": "파",
+                "say": "파",
+                "roman": "p"
+              },
+              {
+                "glyph": "차",
+                "say": "차",
+                "roman": "ch"
+              }
+            ]
+          },
+          {
+            "label": "Tense",
+            "note": "tight, no air",
+            "cells": [
+              {
+                "glyph": "까",
+                "say": "까",
+                "roman": "kk"
+              },
+              {
+                "glyph": "따",
+                "say": "따",
+                "roman": "tt"
+              },
+              {
+                "glyph": "빠",
+                "say": "빠",
+                "roman": "pp"
+              },
+              {
+                "glyph": "싸",
+                "say": "싸",
+                "roman": "ss"
+              },
+              {
+                "glyph": "짜",
+                "say": "짜",
+                "roman": "jj"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "families",
+      "kind": "table",
+      "title": "Three of a kind",
+      "caption": "Four places in the mouth, each with a plain, an aspirated and a tense sound.",
+      "data": {
+        "columns": [
+          "Plain",
+          "Aspirated",
+          "Tense"
+        ],
+        "rows": [
+          [
+            "가 (ㄱ)",
+            "카 (ㅋ)",
+            "까 (ㄲ)"
+          ],
+          [
+            "다 (ㄷ)",
+            "타 (ㅌ)",
+            "따 (ㄸ)"
+          ],
+          [
+            "바 (ㅂ)",
+            "파 (ㅍ)",
+            "빠 (ㅃ)"
+          ],
+          [
+            "자 (ㅈ)",
+            "차 (ㅊ)",
+            "짜 (ㅉ)"
+          ],
+          [
+            "사 (ㅅ)",
+            "-",
+            "싸 (ㅆ)"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blocks",
+      "kind": "table",
+      "title": "Building blocks",
+      "data": {
+        "columns": [
+          "Letters",
+          "Block",
+          "Layout"
+        ],
+        "rows": [
+          [
+            "ㄱ + ㅏ",
+            "가",
+            "consonant left, vowel right"
+          ],
+          [
+            "ㄴ + ㅗ",
+            "노",
+            "consonant top, vowel below"
+          ],
+          [
+            "ㅎ + ㅏ + ㄴ",
+            "한",
+            "final consonant underneath"
+          ],
+          [
+            "ㄱ + ㅡ + ㄹ",
+            "글",
+            "all three stacked"
+          ]
+        ]
+      }
+    }
+  ]
+}

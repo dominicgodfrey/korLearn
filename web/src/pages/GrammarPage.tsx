@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 
 import { api, type Exercise, type GrammarPoint } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
+import { PromptExtras } from "../components/PromptExtras";
 import { isCorrect, shuffle, useSession, useStopwatch } from "../study";
 
 /**
@@ -180,7 +181,7 @@ function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
  * was completed without a single wrong pair — otherwise "matching" would score
  * 100% for anyone willing to click every combination.
  */
-function Matching({
+export function Matching({
   exercise,
   onDone,
 }: {
@@ -306,6 +307,7 @@ function FillBlank({
     >
       <p className="text-xs uppercase tracking-wide text-stone-500">Fill in the blank</p>
       <p className="font-korean mt-2 text-2xl">{exercise.prompt}</p>
+      <PromptExtras payload={exercise.payload} chapterId={Number(useParams().id)} />
 
       <input
         ref={input}

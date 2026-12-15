@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router";
 
 import { api, type ChapterDetail, type ModuleProgress } from "../api";
 import { Sparkline } from "../components/Charts";
+import { Figure } from "../components/Figure";
+import { LessonSkills } from "../components/LessonSkills";
 import { MODULE_ROUTES } from "../components/Module";
 import { ErrorBox, Loading, Page } from "../components/Page";
 import { MODULES, type ModuleSpec } from "../modules";
@@ -76,6 +78,22 @@ export function ChapterPage() {
           </span>
         )}
       </div>
+
+      {c.figures.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+            Reference
+          </h2>
+          <div className="space-y-4">
+            {c.figures.map((f) => (
+              <Figure key={f.id} figure={f} />
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-stone-400">Click any Korean to hear it.</p>
+        </section>
+      )}
+
+      <LessonSkills chapterId={c.id} />
 
       <div className="mt-8 mb-3 flex items-baseline justify-between">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">

@@ -93,8 +93,13 @@ func TestParseErrors(t *testing.T) {
 		},
 		{
 			name: "future schema version",
-			json: `{"schemaVersion":3,"book":"b","lesson":1,"position":1,"title":"t"}`,
-			want: "schemaVersion 3",
+			json: `{"schemaVersion":4,"book":"b","lesson":1,"position":1,"title":"t"}`,
+			want: "schemaVersion 4",
+		},
+		{
+			name: "retired schema version",
+			json: `{"schemaVersion":1,"book":"b","lesson":1,"position":1,"title":"t"}`,
+			want: "schemaVersion 1",
 		},
 		{
 			// Note: encoding/json matches field names case-insensitively, so a

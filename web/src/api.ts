@@ -13,6 +13,9 @@ export const STUDY_MODES = [
 
 export type StudyMode = (typeof STUDY_MODES)[number];
 
+/** Every session mode: the chapter modules, plus cross-chapter skill practice. */
+export type SessionMode = StudyMode | "skill_practice";
+
 export interface Chapter {
   id: number;
   book: string;
@@ -37,8 +40,29 @@ export interface ChapterCounts {
   passages: number;
 }
 
+export type FigureKind = "letters" | "table" | "scene" | "tree" | "timeline";
+
+export interface Figure {
+  id: string;
+  kind: FigureKind;
+  title: string;
+  caption?: string;
+  data: unknown;
+}
+
+/** Extras an exercise can carry: a figure to answer from, a sound to listen to. */
+export interface ExercisePayload {
+  pairs?: [string, string][];
+  source?: string;
+  /** Id of a figure in the same chapter. */
+  figure?: string;
+  /** Korean to play; the prompt is answered from what is heard. */
+  speak?: string;
+}
+
 export interface ChapterDetail extends Chapter {
   intro: string;
+  figures: Figure[];
   counts: ChapterCounts;
   progress: ModuleProgress[];
 }
@@ -92,7 +116,7 @@ export interface Exercise {
   grammarPointSlug: string;
   prompt: string;
   answer: string[];
-  payload: { pairs?: [string, string][] } | null;
+  payload: ExercisePayload | null;
 }
 
 export interface PassageQuestion {
@@ -189,6 +213,93 @@ export interface Rubric {
  * message worth showing. Throwing the bare status instead would turn every
  * failure into "500" on screen.
  */
+export type SkillKind = "grammar" | "form" | "vocab" | "listening" | "script";
+export type SkillStatus = "untested" | "weak" | "shaky" | "solid";
+
+export interface SkillMastery {
+  skill: string;
+  mastery: number;
+  evidence: number;
+  attempts: number;
+  status: SkillStatus;
+  lastAt: string | null;
+}
+
+export interface Skill {
+  id: string;
+  kind: SkillKind;
+  title: string;
+  summary: string;
+  source: string;
+  chapterId: number | null;
+  position: number;
+  book: string;
+  lessonNo: number;
+  requires: string[];
+  items: number;
+  mastery: SkillMastery;
+}
+
+export interface Finding {
+  kind: "root" | "probe";
+  skill: SkillMastery;
+  explains: string[];
+  score: number;
+}
+
+export interface SkillMap {
+  skills: Skill[];
+  diagnosis: Finding[];
+}
+
+export interface ItemRecord {
+  attempts: number;
+  correct: number;
+  lastCorrect: boolean | null;
+  lastAt: string | null;
+}
+
+export interface SkillItem {
+  itemType: "vocab" | "exercise" | "passage_question";
+  itemId: number;
+  chapterId: number;
+  text: string;
+  primary: boolean;
+  record: ItemRecord;
+}
+
+export interface MasteryPoint {
+  day: string;
+  mastery: number;
+  evidence: number;
+  status: SkillStatus;
+}
+
+/** An exercise, or a vocab word drilled as typed recall (kind "recall"). */
+export interface PracticeItem {
+  itemType: "vocab" | "exercise";
+  itemId: number;
+  chapterId: number;
+  kind: ExerciseKind | "recall";
+  prompt: string;
+  answer: string[];
+  payload: ExercisePayload | null;
+  primary: boolean;
+  record: ItemRecord;
+}
+
+export interface PracticeStep {
+  skill: string;
+  reason: "foundation" | "target" | "weak spot" | "check" | "follow-up";
+  title: string;
+  mastery: SkillMastery;
+  items: PracticeItem[];
+}
+
+export interface Practice {
+  steps: PracticeStep[];
+}
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
   if (!res.ok) {
@@ -224,6 +335,12 @@ export const api = {
   chapterTrend: (id: number) => get<TrendPoint[]>(`/api/chapters/${id}/trend`),
   weakItems: (limit = 10) => get<WeakItem[]>(`/api/stats/weak?limit=${limit}`),
   weakGrammar: (limit = 10) => get<WeakGrammarPoint[]>(`/api/stats/grammar?limit=${limit}`),
+  skills: () => get<SkillMap>("/api/skills"),
+  skillHistory: (slug: string) =>
+    get<MasteryPoint[]>(`/api/skills/${encodeURIComponent(slug)}/history`),
+  practice: (skill?: string) =>
+    get<Practice>(skill ? `/api/practice?skill=${encodeURIComponent(skill)}` : "/api/practice"),
+  skillItems: (slug: string) => get<SkillItem[]>(`/api/skills/${encodeURIComponent(slug)}/items`),
   calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
 
   /**
@@ -234,7 +351,7 @@ export const api = {
   grade: (questionId: number, answer: string) =>
     post<Rubric>("/api/grade", { questionId, answer }),
 
-  startSession: (chapterId: number, mode: StudyMode) =>
+  startSession: (chapterId: number | null, mode: SessionMode) =>
     post<{ id: number }>("/api/sessions", { chapterId, mode }),
   recordAttempt: (a: AttemptInput) => post<{ id: number }>("/api/attempts", a),
   endSession: (id: number) =>

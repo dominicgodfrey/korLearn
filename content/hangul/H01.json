@@ -1,0 +1,789 @@
+{
+  "schemaVersion": 3,
+  "book": "Hangul",
+  "lesson": 1,
+  "position": 1,
+  "title": "모음 — Vowels",
+  "intro": "Hangul is an alphabet: each block is one syllable, built from letters. This lesson covers the vowels. Six basic vowels, four that add a y-sound, and the compound vowels made by joining two. Every syllable starts with a consonant, so a vowel on its own is written after the silent ㅇ: ㅏ is written 아. Click any letter in the chart to hear it. Written for korLearn, not from the textbook.",
+  "allowExtra": [
+    "어",
+    "으",
+    "야",
+    "요",
+    "유",
+    "와",
+    "워",
+    "의"
+  ],
+  "vocab": [
+    {
+      "korean": "아이",
+      "english": [
+        "child"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "오이",
+      "english": [
+        "cucumber"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "우유",
+      "english": [
+        "milk"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "여우",
+      "english": [
+        "fox"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "이",
+      "english": [
+        "tooth",
+        "two"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "오",
+      "english": [
+        "five"
+      ],
+      "pos": "number"
+    },
+    {
+      "korean": "예",
+      "english": [
+        "yes (polite)"
+      ],
+      "pos": "interjection"
+    },
+    {
+      "korean": "왜",
+      "english": [
+        "why"
+      ],
+      "pos": "adverb"
+    },
+    {
+      "korean": "위",
+      "english": [
+        "top, above"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "이유",
+      "english": [
+        "reason"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "여유",
+      "english": [
+        "spare time, leeway"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "아야",
+      "english": [
+        "ouch"
+      ],
+      "pos": "interjection"
+    }
+  ],
+  "grammarPoints": [
+    {
+      "id": "hg-basic-vowels",
+      "title": "Six basic vowels: ㅏ ㅓ ㅗ ㅜ ㅡ ㅣ",
+      "explanation": "Vowels are built from a long line and short strokes. ㅏ and ㅓ are a vertical line with a stroke out to the right or left; ㅗ and ㅜ are a horizontal line with a stroke up or down; ㅡ and ㅣ are plain lines. ㅓ is an open 'uh' (like the o in 'son'), ㅗ is a rounded 'o', ㅡ is said with the lips spread flat, not rounded.",
+      "example": {
+        "korean": "아 · 어 · 오 · 우 · 으 · 이",
+        "english": "a · eo · o · u · eu · i"
+      }
+    },
+    {
+      "id": "hg-silent-ieung",
+      "title": "The silent ㅇ at the start of a syllable",
+      "explanation": "A syllable block always begins with a consonant. When it begins with a vowel sound, ㅇ fills that place and is not pronounced. Vertical vowels (ㅏ ㅓ ㅣ) sit to the right of it, horizontal ones (ㅗ ㅜ ㅡ) sit underneath.",
+      "example": {
+        "korean": "ㅇ + ㅏ = 아, ㅇ + ㅗ = 오",
+        "english": "a, o"
+      }
+    },
+    {
+      "id": "hg-y-vowels",
+      "title": "Y-vowels: ㅑ ㅕ ㅛ ㅠ",
+      "explanation": "A second short stroke adds a y-sound in front: ㅏ → ㅑ (ya), ㅓ → ㅕ (yeo), ㅗ → ㅛ (yo), ㅜ → ㅠ (yu).",
+      "example": {
+        "korean": "야 · 여 · 요 · 유",
+        "english": "ya · yeo · yo · yu"
+      }
+    },
+    {
+      "id": "hg-compound-vowels",
+      "title": "Compound vowels: ㅐ ㅔ ㅘ ㅝ ㅟ ㅢ …",
+      "explanation": "Two vowels joined make a new one. ㅐ (ae) and ㅔ (e) sound the same in today's Seoul speech, as do ㅙ, ㅚ and ㅞ (all 'we'). A ㅗ or ㅜ in front adds a w-sound: ㅗ+ㅏ = ㅘ (wa), ㅜ+ㅓ = ㅝ (wo), ㅜ+ㅣ = ㅟ (wi). ㅢ (ui) glides from ㅡ to ㅣ.",
+      "example": {
+        "korean": "와 · 워 · 위 · 의",
+        "english": "wa · wo · wi · ui"
+      }
+    }
+  ],
+  "exercises": [
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-silent-ieung",
+      "prompt": "ㅇ + ㅏ = ___",
+      "answer": [
+        "아"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-silent-ieung",
+      "prompt": "ㅇ + ㅓ = ___",
+      "answer": [
+        "어"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-silent-ieung",
+      "prompt": "ㅇ + ㅗ = ___",
+      "answer": [
+        "오"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-silent-ieung",
+      "prompt": "ㅇ + ㅜ = ___",
+      "answer": [
+        "우"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-silent-ieung",
+      "prompt": "ㅇ + ㅡ = ___",
+      "answer": [
+        "으"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-silent-ieung",
+      "prompt": "ㅇ + ㅣ = ___",
+      "answer": [
+        "이"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "Listen #1: write the syllable you hear.",
+      "answer": [
+        "아"
+      ],
+      "payload": {
+        "speak": "아",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "Listen #2: write the syllable you hear.",
+      "answer": [
+        "어"
+      ],
+      "payload": {
+        "speak": "어",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "Listen #3: write the syllable you hear.",
+      "answer": [
+        "오"
+      ],
+      "payload": {
+        "speak": "오",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "Listen #4: write the syllable you hear.",
+      "answer": [
+        "우"
+      ],
+      "payload": {
+        "speak": "우",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "Listen #5: write the syllable you hear.",
+      "answer": [
+        "으"
+      ],
+      "payload": {
+        "speak": "으",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "Listen #6: write the syllable you hear.",
+      "answer": [
+        "이"
+      ],
+      "payload": {
+        "speak": "이",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "Listen #7: write the 2-syllable word you hear.",
+      "answer": [
+        "오이"
+      ],
+      "payload": {
+        "speak": "오이",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "Listen #8: write the 2-syllable word you hear.",
+      "answer": [
+        "아이"
+      ],
+      "payload": {
+        "speak": "아이",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "matching",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "Match each vowel to its sound.",
+      "answer": [
+        "a"
+      ],
+      "payload": {
+        "pairs": [
+          [
+            "ㅏ",
+            "a"
+          ],
+          [
+            "ㅓ",
+            "eo"
+          ],
+          [
+            "ㅗ",
+            "o"
+          ],
+          [
+            "ㅜ",
+            "u"
+          ],
+          [
+            "ㅡ",
+            "eu"
+          ],
+          [
+            "ㅣ",
+            "i"
+          ]
+        ],
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "ㅇ + ㅑ = ___",
+      "answer": [
+        "야"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "ㅇ + ㅕ = ___",
+      "answer": [
+        "여"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "ㅇ + ㅛ = ___",
+      "answer": [
+        "요"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "ㅇ + ㅠ = ___",
+      "answer": [
+        "유"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "Listen #9: write the 2-syllable word you hear.",
+      "answer": [
+        "우유"
+      ],
+      "payload": {
+        "speak": "우유",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "Listen #10: write the 2-syllable word you hear.",
+      "answer": [
+        "여우"
+      ],
+      "payload": {
+        "speak": "여우",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "Listen #11: write the 2-syllable word you hear.",
+      "answer": [
+        "이유"
+      ],
+      "payload": {
+        "speak": "이유",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "matching",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "Match each y-vowel to its sound.",
+      "answer": [
+        "ya"
+      ],
+      "payload": {
+        "pairs": [
+          [
+            "ㅑ",
+            "ya"
+          ],
+          [
+            "ㅕ",
+            "yeo"
+          ],
+          [
+            "ㅛ",
+            "yo"
+          ],
+          [
+            "ㅠ",
+            "yu"
+          ]
+        ],
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "ㅗ + ㅏ = ___",
+      "answer": [
+        "ㅘ"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "ㅜ + ㅓ = ___",
+      "answer": [
+        "ㅝ"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "ㅜ + ㅣ = ___",
+      "answer": [
+        "ㅟ"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "ㅡ + ㅣ = ___",
+      "answer": [
+        "ㅢ"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "Listen #12: write the syllable you hear.",
+      "answer": [
+        "와"
+      ],
+      "payload": {
+        "speak": "와",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "Listen #13: write the syllable you hear.",
+      "answer": [
+        "위"
+      ],
+      "payload": {
+        "speak": "위",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "Listen #14: write the syllable you hear.",
+      "answer": [
+        "의"
+      ],
+      "payload": {
+        "speak": "의",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "Listen #15: write the syllable you hear.",
+      "answer": [
+        "예"
+      ],
+      "payload": {
+        "speak": "예",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "matching",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "Match each compound vowel to its sound.",
+      "answer": [
+        "wa"
+      ],
+      "payload": {
+        "pairs": [
+          [
+            "ㅘ",
+            "wa"
+          ],
+          [
+            "ㅝ",
+            "wo"
+          ],
+          [
+            "ㅟ",
+            "wi"
+          ],
+          [
+            "ㅢ",
+            "ui"
+          ],
+          [
+            "ㅖ",
+            "ye"
+          ]
+        ],
+        "source": "Written for korLearn"
+      }
+    }
+  ],
+  "passages": [
+    {
+      "korean": "아이 · 오이 · 우유 · 여우 · 이 · 오 · 예 · 왜 · 위 · 이유 · 여유 · 아야",
+      "questions": [
+        {
+          "q": "Read the list aloud. Which word means 'milk'? Write it.",
+          "reference": "우유",
+          "grammarPoints": [
+            "hg-y-vowels"
+          ]
+        },
+        {
+          "q": "Which word means 'child'?",
+          "reference": "아이",
+          "grammarPoints": [
+            "hg-basic-vowels",
+            "hg-silent-ieung"
+          ]
+        },
+        {
+          "q": "Which word means 'why'? Which vowel does it use?",
+          "reference": "왜, ㅙ",
+          "grammarPoints": [
+            "hg-compound-vowels"
+          ]
+        },
+        {
+          "q": "Which words mean 'cucumber' and 'fox'?",
+          "reference": "오이, 여우"
+        },
+        {
+          "q": "Which words mean 'tooth', 'five', 'top' and 'yes'?",
+          "reference": "이, 오, 위, 예"
+        },
+        {
+          "q": "Which words mean 'reason', 'spare time' and 'ouch'?",
+          "reference": "이유, 여유, 아야"
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "id": "vowels",
+      "kind": "letters",
+      "title": "Vowels",
+      "caption": "Written after the silent ㅇ, the way they appear in words. Click to hear.",
+      "data": {
+        "rows": [
+          {
+            "label": "Basic",
+            "cells": [
+              {
+                "glyph": "아",
+                "say": "아",
+                "roman": "a",
+                "hint": "father"
+              },
+              {
+                "glyph": "어",
+                "say": "어",
+                "roman": "eo",
+                "hint": "son"
+              },
+              {
+                "glyph": "오",
+                "say": "오",
+                "roman": "o",
+                "hint": "go, rounded"
+              },
+              {
+                "glyph": "우",
+                "say": "우",
+                "roman": "u",
+                "hint": "moon"
+              },
+              {
+                "glyph": "으",
+                "say": "으",
+                "roman": "eu",
+                "hint": "lips flat"
+              },
+              {
+                "glyph": "이",
+                "say": "이",
+                "roman": "i",
+                "hint": "see"
+              }
+            ]
+          },
+          {
+            "label": "Y-vowels",
+            "note": "one extra stroke",
+            "cells": [
+              {
+                "glyph": "야",
+                "say": "야",
+                "roman": "ya"
+              },
+              {
+                "glyph": "여",
+                "say": "여",
+                "roman": "yeo"
+              },
+              {
+                "glyph": "요",
+                "say": "요",
+                "roman": "yo"
+              },
+              {
+                "glyph": "유",
+                "say": "유",
+                "roman": "yu"
+              }
+            ]
+          },
+          {
+            "label": "Compound",
+            "note": "ㅐ/ㅔ sound alike, as do ㅙ/ㅚ/ㅞ",
+            "cells": [
+              {
+                "glyph": "애",
+                "say": "애",
+                "roman": "ae"
+              },
+              {
+                "glyph": "에",
+                "say": "에",
+                "roman": "e"
+              },
+              {
+                "glyph": "얘",
+                "say": "얘",
+                "roman": "yae"
+              },
+              {
+                "glyph": "예",
+                "say": "예",
+                "roman": "ye"
+              },
+              {
+                "glyph": "와",
+                "say": "와",
+                "roman": "wa"
+              },
+              {
+                "glyph": "왜",
+                "say": "왜",
+                "roman": "wae"
+              },
+              {
+                "glyph": "외",
+                "say": "외",
+                "roman": "oe"
+              },
+              {
+                "glyph": "워",
+                "say": "워",
+                "roman": "wo"
+              },
+              {
+                "glyph": "웨",
+                "say": "웨",
+                "roman": "we"
+              },
+              {
+                "glyph": "위",
+                "say": "위",
+                "roman": "wi"
+              },
+              {
+                "glyph": "의",
+                "say": "의",
+                "roman": "ui"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "placement",
+      "kind": "table",
+      "title": "Where the vowel goes",
+      "caption": "Tall vowels sit to the right of the first consonant; flat ones sit underneath.",
+      "data": {
+        "columns": [
+          "Vowel shape",
+          "Vowels",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Vertical: to the right",
+            "ㅏ ㅓ ㅣ ㅑ ㅕ ㅐ ㅔ",
+            "아 · 어 · 이"
+          ],
+          [
+            "Horizontal: underneath",
+            "ㅗ ㅜ ㅡ ㅛ ㅠ",
+            "오 · 우 · 으"
+          ],
+          [
+            "Both: wraps around",
+            "ㅘ ㅝ ㅟ ㅢ",
+            "와 · 워 · 의"
+          ]
+        ]
+      }
+    }
+  ]
+}

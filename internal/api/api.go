@@ -58,6 +58,10 @@ func (s *Server) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/stats/grammar", s.weakGrammar)
 	mux.HandleFunc("GET /api/stats/calendar", s.calendar)
 	mux.HandleFunc("GET /api/chapters/{id}/trend", s.chapterTrend)
+	mux.HandleFunc("GET /api/skills", s.getSkills)
+	mux.HandleFunc("GET /api/skills/{slug}/items", s.skillItems)
+	mux.HandleFunc("GET /api/skills/{slug}/history", s.skillHistory)
+	mux.HandleFunc("GET /api/practice", s.practice)
 	return mux
 }
 

@@ -17,7 +17,7 @@ content/
 
 ```jsonc
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,                  // 2 still loads; 3 adds the optional skills tags
   "book": "Integrated Korean Beginner 1",
   "lesson": 1,
   "position": 1,                       // global order across ALL books, unique
@@ -136,3 +136,70 @@ study, but its history stays. Putting it back revives the original row.
 
 Changing a word's `korean` text counts as deleting one entry and adding another,
 since that field is its identity. Fix typos early.
+
+## Skill maps
+
+A file named `skills.json` anywhere in a content tree is a skill map, not a
+lesson. It declares what the curriculum teaches as a dependency graph:
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "book": "Integrated Korean Intermediate 1",   // default for skills that name a lesson
+  "skills": [
+    { "id": "form-eo-a", "kind": "form", "title": "어/아 form" },          // no lesson: cross-lesson
+    { "id": "i1-l2-eodo-doeda", "kind": "grammar", "title": "~어/아도 되다",
+      "lesson": 2, "requires": ["form-eo-a"], "source": "WB p28 I" },
+    { "id": "i1-l2-v-colors", "kind": "vocab", "title": "Colors",
+      "lesson": 2, "words": ["흰색", "검정색"] }
+  ]
+}
+```
+
+`kind` is `grammar`, `form`, `vocab` or `listening`. Items opt in with a
+`skills` list (on vocab, exercises and passage questions), primary skill first:
+
+```jsonc
+{ "kind": "fill_blank", "grammarPoint": "i1-l2-eodo-doeda",
+  "skills": ["i1-l2-eodo-doeda", "form-eo-a"],
+  "prompt": "커피를 ___?  (마시다 + ~어/아도 되다)", "answer": ["마셔도 돼요"] }
+```
+
+A grammar point whose id is a skill id tags its exercises without being
+listed, and a vocab skill tags every word in its `words`. Everything is checked
+on load and by `korlearn lint`: ids exist, no cycles, nothing requires a skill
+taught later, and no item is tagged with a skill from a later lesson.
+
+## Private content packs
+
+Book text that cannot be published (vocabulary lists, workbook sentences,
+dialogue transcripts) lives outside this repository and is loaded alongside it:
+
+```
+korlearn -content content -content ../korlearn-content
+korlearn lint content ../korlearn-content
+```
+
+Positions are global across every directory, so a collision between the two is
+still an error.
+
+When a lesson has no written source and its content is inferred (for example
+from the course audio alone), say so in the lesson `intro` and start every
+`source` with "Inferred from", so a learner or teacher can tell it apart from
+content taken from the book.
+
+## Figures
+
+A lesson may add `figures`: visual references shown on the chapter page. Kinds:
+`letters` (a grid of letters or syllables with sounds), `table`, `scene` (labelled
+boxes on a plan; `kind: object` draws a small dark tag, `label: top` puts a
+container's label at its top), `tree` (people by generation, with couples and
+children), and `timeline`. An exercise answered from a figure sets
+`payload.figure` to its id; a listening item sets `payload.speak` to the Korean
+to play. Every Korean string in a figure is clickable to hear it.
+
+## Hangul
+
+`content/hangul/` holds three lessons on reading Hangul (positions 1–3). They are
+written for korLearn, not taken from a textbook, so they live here. Beginning 1
+starts at position 11.

@@ -1,21 +1,41 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, NavLink } from "react-router";
 
-/** The shell every screen sits in: a header that gets you home, and a column. */
-export function Page({ children }: { children: ReactNode }) {
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  isActive
+    ? "text-stone-900 dark:text-stone-100"
+    : "text-stone-500 hover:text-stone-800 dark:hover:text-stone-200";
+
+/** The shell every screen sits in: a header that gets you anywhere, and a column. */
+export function Page({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <header className="border-b border-stone-200 dark:border-stone-800">
-        <div className="mx-auto flex max-w-3xl items-baseline gap-3 px-6 py-4">
+        <div className="mx-auto flex max-w-6xl items-baseline gap-5 px-6 py-4">
           <Link to="/" className="text-lg font-semibold tracking-tight">
             korLearn
           </Link>
-          <Link to="/progress" className="ml-auto text-sm text-stone-500 hover:underline">
-            Progress
-          </Link>
+          <nav className="ml-auto flex gap-5 text-sm">
+            <NavLink to="/" end className={navClass}>
+              Lessons
+            </NavLink>
+            <NavLink to="/skills" className={navClass}>
+              Skills
+            </NavLink>
+            <NavLink to="/practice" className={navClass}>
+              Practice
+            </NavLink>
+            <NavLink to="/progress" className={navClass}>
+              Progress
+            </NavLink>
+          </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-6 py-8">{children}</main>
+      {/* One header width everywhere, so the logo never jumps between pages;
+          reading pages keep a narrow column under it. */}
+      <main className="mx-auto max-w-6xl px-6 py-8">
+        <div className={wide ? "" : "max-w-3xl"}>{children}</div>
+      </main>
     </div>
   );
 }

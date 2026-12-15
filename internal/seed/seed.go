@@ -16,9 +16,16 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// SchemaVersion is the only seed schema this binary understands. Bump it in
+// SchemaVersion is the newest seed schema this binary understands. Bump it in
 // lockstep with a migration when the shape changes.
-const SchemaVersion = 2
+//
+// Version 3 added the optional skills tags. Everything it added is optional,
+// so version 2 files are still accepted unchanged: a content pack written
+// before the skill map existed keeps loading, it just contributes no tags.
+const SchemaVersion = 3
+
+// MinSchemaVersion is the oldest seed schema still accepted.
+const MinSchemaVersion = 2
 
 // Lesson is one seed file: a single lesson of a single textbook.
 type Lesson struct {
@@ -44,6 +51,28 @@ type Lesson struct {
 	GrammarPoints  []GrammarPoint `json:"grammarPoints,omitempty"`
 	Exercises      []Exercise     `json:"exercises,omitempty"`
 	Passages       []Passage      `json:"passages,omitempty"`
+	// Figures are visual references for the lesson: a letter chart, a map to
+	// answer location questions from, a family tree, a table of numbers. An
+	// exercise points at one with payload.figure to be answered from it.
+	Figures []Figure `json:"figures,omitempty"`
+}
+
+// Figure kinds the frontend knows how to draw. Data is kind-specific and
+// stored opaquely, like an exercise payload.
+var FigureKinds = map[string]bool{
+	"letters":  true, // a grid of letters or syllables, each with its sound
+	"table":    true, // rows and columns of text
+	"scene":    true, // labelled places on a plan, for location words
+	"tree":     true, // people in generations, for kinship terms
+	"timeline": true, // events through a day or week
+}
+
+type Figure struct {
+	ID      string          `json:"id"`
+	Kind    string          `json:"kind"`
+	Title   string          `json:"title"`
+	Caption string          `json:"caption,omitempty"`
+	Data    json.RawMessage `json:"data"`
 }
 
 // Vocab is one dictionary entry. The grammatical metadata is carried from the
@@ -60,6 +89,9 @@ type Vocab struct {
 	// nil for regular entries.
 	Irregular *string `json:"irregular"`
 	Notes     string  `json:"notes,omitempty"`
+	// Skills tags the entry with skill-map ids beyond the vocab skills that
+	// already list it by word. Resolved against the skill map at load time.
+	Skills []string `json:"skills,omitempty"`
 }
 
 // GrammarPoint is a named pattern that exercises can be attributed to, so the
@@ -93,10 +125,16 @@ const (
 type Exercise struct {
 	Kind string `json:"kind"`
 	// GrammarPoint optionally references a GrammarPoint.ID in the same lesson.
-	GrammarPoint string          `json:"grammarPoint,omitempty"`
-	Prompt       string          `json:"prompt"`
-	Answer       []string        `json:"answer"`
-	Payload      json.RawMessage `json:"payload,omitempty"`
+	GrammarPoint string `json:"grammarPoint,omitempty"`
+	// Skills names every skill a correct answer demonstrates, most specific
+	// first. The first one is the exercise's primary skill; the rest are the
+	// prerequisites it leans on, which is what lets a miss here be traced
+	// upstream. A grammarPoint whose id is also a skill id is added
+	// implicitly and does not need repeating.
+	Skills  []string        `json:"skills,omitempty"`
+	Prompt  string          `json:"prompt"`
+	Answer  []string        `json:"answer"`
+	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
 // Passage is a reading comprehension text with free-response questions. Answers
@@ -117,6 +155,8 @@ type PassageQuestion struct {
 	// is what the coverage check reads, and the grader's rubric is what
 	// notices when an answer dodges it.
 	GrammarPoints []string `json:"grammarPoints,omitempty"`
+	// Skills adds skill-map tags beyond the grammar points, as on Exercise.
+	Skills []string `json:"skills,omitempty"`
 }
 
 // Parse reads one seed file. name is used only in error messages.
@@ -146,9 +186,9 @@ func (l Lesson) validate() error {
 		errs = append(errs, fmt.Errorf(format, a...))
 	}
 
-	if l.SchemaVersion != SchemaVersion {
+	if l.SchemaVersion < MinSchemaVersion || l.SchemaVersion > SchemaVersion {
 		// Nothing below can be trusted if the shape is from another version.
-		return fmt.Errorf("schemaVersion %d, want %d", l.SchemaVersion, SchemaVersion)
+		return fmt.Errorf("schemaVersion %d, want %d to %d", l.SchemaVersion, MinSchemaVersion, SchemaVersion)
 	}
 	if strings.TrimSpace(l.Book) == "" {
 		bad("book is empty")
@@ -166,6 +206,21 @@ func (l Lesson) validate() error {
 	}
 	if l.Position < 1 {
 		bad("position must be >= 1, got %d", l.Position)
+	}
+
+	seenFigure := make(map[string]bool, len(l.Figures))
+	for i, f := range l.Figures {
+		switch {
+		case strings.TrimSpace(f.ID) == "":
+			bad("figures[%d]: id is empty", i)
+		case seenFigure[f.ID]:
+			bad("figures[%d]: duplicate id %q", i, f.ID)
+		case !FigureKinds[f.Kind]:
+			bad("figures[%d]: unknown kind %q", i, f.Kind)
+		case len(f.Data) == 0 || !json.Valid(f.Data):
+			bad("figures[%d]: data must be JSON", i)
+		}
+		seenFigure[f.ID] = true
 	}
 
 	seenKorean := make(map[string]int, len(l.Vocab))

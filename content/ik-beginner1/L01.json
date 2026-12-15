@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "book": "Integrated Korean Beginner 1",
   "lesson": 1,
-  "position": 1,
+  "position": 11,
   "title": "인사 — Greetings",
   "intro": "Introducing yourself and asking who someone is. By the end of this chapter you can say your name, your year in school, and your nationality; ask someone else theirs; and answer a yes/no question either way. The grammar is the equation sentence — 'A is B' — with the topic marker 은/는 in front of it, its negative form with 이/가 아니에요, and the 도 particle for 'me too'. You also get the pattern behind country names: add 어 for the language, add 사람 for the nationality.",
   "allowExtra": [
@@ -222,6 +222,118 @@
           "grammarPoints": ["g1-1-equation", "g1-4-yes-no"]
         }
       ]
+    }
+  ],
+  "figures": [
+    {
+      "id": "after-sound",
+      "kind": "table",
+      "title": "After a consonant or a vowel",
+      "caption": "Lesson 1's particles and copula each have two shapes. The noun's last sound picks one.",
+      "data": {
+        "columns": [
+          "",
+          "After a consonant",
+          "After a vowel"
+        ],
+        "rows": [
+          [
+            "Topic 'as for'",
+            "학생은",
+            "저는"
+          ],
+          [
+            "Copula 'is'",
+            "학생이에요",
+            "소피아예요"
+          ],
+          [
+            "Subject",
+            "선생님이",
+            "친구가"
+          ],
+          [
+            "'is not'",
+            "학생이 아니에요",
+            "친구가 아니에요"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "countries",
+      "kind": "table",
+      "title": "Countries, people and languages",
+      "caption": "사람 after a country is a person from there; 어 after it is the language (영국 and 미국 both speak 영어).",
+      "data": {
+        "columns": [
+          "Country",
+          "Person",
+          "Language"
+        ],
+        "rows": [
+          [
+            "한국",
+            "한국 사람",
+            "한국어"
+          ],
+          [
+            "미국",
+            "미국 사람",
+            "영어"
+          ],
+          [
+            "영국",
+            "영국 사람",
+            "영어"
+          ],
+          [
+            "일본",
+            "일본 사람",
+            "일본어"
+          ],
+          [
+            "중국",
+            "중국 사람",
+            "중국어"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "years",
+      "kind": "table",
+      "title": "School years",
+      "caption": "Sino-Korean numbers + 학년.",
+      "data": {
+        "columns": [
+          "",
+          "Korean",
+          "Said"
+        ],
+        "rows": [
+          [
+            "Freshman",
+            "1학년",
+            "일 학년"
+          ],
+          [
+            "Sophomore",
+            "2학년",
+            "이 학년"
+          ],
+          [
+            "Junior",
+            "3학년",
+            "삼 학년"
+          ],
+          [
+            "Senior",
+            "4학년",
+            "사 학년"
+          ]
+        ]
+      }
     }
   ]
 }
