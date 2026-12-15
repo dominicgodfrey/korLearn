@@ -40,6 +40,15 @@ export function hasHangul(text: string): boolean {
   return /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(text);
 }
 
+/**
+ * The lang attribute for a piece of text that may be Korean or English, such
+ * as a skill title: "ko" when it holds Hangul, so it gets the Hangul font and
+ * a Korean voice in a screen reader, and nothing otherwise.
+ */
+export function langOf(text: string): "ko" | undefined {
+  return hasHangul(text) ? "ko" : undefined;
+}
+
 /** Fisher-Yates, on a copy. */
 export function shuffle<T>(items: readonly T[]): T[] {
   const out = items.slice();

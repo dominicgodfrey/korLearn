@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { Skill } from "../api";
 import { STATUS_COLOR, ancestors, descendants, statusText } from "../skillUi";
+import { langOf } from "../study";
 
 const NODE_W = 188;
 const NODE_W_MIN = 150;
@@ -162,81 +163,104 @@ export function SkillGraph({
 
   return (
     <div ref={box}>
+      {skills.length === 0 && (
+        <p className="px-1 py-6 text-sm text-stone-500 dark:text-stone-400">
+          Nothing to draw in this view yet.
+        </p>
+      )}
       {/* Laid out to the card's width (see fit); scales down only past that,
           never up. */}
-      <svg
-        width="100%"
-        style={{ maxWidth: width }}
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label="Skill graph. Prerequisites on the left, the skills built on them to the right."
-        className="block"
-      >
-        {edges.map(({ from, to }) => {
-          const x1 = from.x + nodeW;
-          const y1 = from.y + NODE_H / 2;
-          const x2 = to.x;
-          const y2 = to.y + NODE_H / 2;
-          const mid = (x1 + x2) / 2;
-          const on = lit ? lit.has(from.skill.id) && lit.has(to.skill.id) : true;
-          return (
-            <path
-              key={from.skill.id + ">" + to.skill.id}
-              d={`M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`}
-              fill="none"
-              strokeWidth={lit && on ? 1.75 : 1.25}
-              className={
-                lit && on
-                  ? "stroke-stone-500 dark:stroke-stone-400"
-                  : lit
-                    ? "stroke-stone-200 dark:stroke-stone-800"
-                    : "stroke-stone-300 dark:stroke-stone-700"
-              }
-            />
-          );
-        })}
-
-        {nodes.map(({ skill: s, x, y }) => {
-          const dim = lit !== null && !lit.has(s.id);
-          const quiet = context.has(s.id) && (lit === null || !lit.has(s.id));
-          const isSel = selected === s.id;
-          return (
-            <g
-              key={s.id}
-              transform={`translate(${x},${y})`}
-              onMouseEnter={() => setHover(s.id)}
-              onMouseLeave={() => setHover(null)}
-              onClick={() => onSelect(s.id)}
-              className="cursor-pointer"
-              style={{ opacity: dim ? 0.28 : quiet ? 0.55 : 1, transition: "opacity 120ms" }}
-              role="button"
-              aria-label={`${s.title}: ${statusText(s.mastery)}`}
-            >
-              <title>{`${s.title} — ${statusText(s.mastery)}`}</title>
-              <rect
-                width={nodeW}
-                height={NODE_H}
-                rx={8}
-                strokeWidth={isSel ? 1.75 : 1}
+      {skills.length > 0 && (
+        <svg
+          width="100%"
+          style={{ maxWidth: width }}
+          viewBox={`0 0 ${width} ${height}`}
+          role="group"
+          aria-label="Skill graph. Prerequisites on the left, the skills built on them to the right."
+          className="block"
+        >
+          {edges.map(({ from, to }) => {
+            const x1 = from.x + nodeW;
+            const y1 = from.y + NODE_H / 2;
+            const x2 = to.x;
+            const y2 = to.y + NODE_H / 2;
+            const mid = (x1 + x2) / 2;
+            const on = lit ? lit.has(from.skill.id) && lit.has(to.skill.id) : true;
+            return (
+              <path
+                key={from.skill.id + ">" + to.skill.id}
+                d={`M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`}
+                fill="none"
+                strokeWidth={lit && on ? 1.75 : 1.25}
                 className={
-                  isSel
-                    ? "fill-white stroke-stone-800 dark:fill-stone-900 dark:stroke-stone-200"
-                    : "fill-white stroke-stone-200 dark:fill-stone-900 dark:stroke-stone-700"
+                  lit && on
+                    ? "stroke-stone-500 dark:stroke-stone-400"
+                    : lit
+                      ? "stroke-stone-200 dark:stroke-stone-800"
+                      : "stroke-stone-300 dark:stroke-stone-700"
                 }
               />
-              <rect x={0} y={0} width={4} height={NODE_H} rx={2} fill={STATUS_COLOR[s.mastery.status]} />
-              <text x={14} y={18} className="font-korean fill-stone-900 text-[13px] dark:fill-stone-100">
-                {truncate(s.title, chars)}
-              </text>
-              <circle cx={17} cy={31} r={3} fill={STATUS_COLOR[s.mastery.status]} />
-              <text x={25} y={34.5} className="fill-stone-500 text-[11px] dark:fill-stone-400">
-                {statusText(s.mastery)}
-                {roots.has(s.id) ? "  ·  start here" : ""}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+            );
+          })}
+
+          {nodes.map(({ skill: s, x, y }) => {
+            const dim = lit !== null && !lit.has(s.id);
+            const quiet = context.has(s.id) && (lit === null || !lit.has(s.id));
+            const isSel = selected === s.id;
+            return (
+              <g
+                key={s.id}
+                transform={`translate(${x},${y})`}
+                onMouseEnter={() => setHover(s.id)}
+                onMouseLeave={() => setHover(null)}
+                // Keyboard focus traces a lineage the way hovering does.
+                onFocus={() => setHover(s.id)}
+                onBlur={() => setHover(null)}
+                onClick={() => onSelect(s.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelect(s.id);
+                  }
+                }}
+                tabIndex={0}
+                className="cursor-pointer [&:focus-visible>rect:first-of-type]:stroke-stone-900 [&:focus-visible>rect:first-of-type]:stroke-2 dark:[&:focus-visible>rect:first-of-type]:stroke-stone-100"
+                style={{ opacity: dim ? 0.28 : quiet ? 0.55 : 1, transition: "opacity 120ms" }}
+                role="button"
+                aria-pressed={isSel}
+                aria-label={`${s.title}: ${statusText(s.mastery)}${roots.has(s.id) ? ", start here" : ""}`}
+              >
+                <title>{`${s.title} — ${statusText(s.mastery)}`}</title>
+                <rect
+                  width={nodeW}
+                  height={NODE_H}
+                  rx={8}
+                  strokeWidth={isSel ? 1.75 : 1}
+                  className={
+                    isSel
+                      ? "fill-white stroke-stone-800 dark:fill-stone-900 dark:stroke-stone-200"
+                      : "fill-white stroke-stone-200 dark:fill-stone-900 dark:stroke-stone-700"
+                  }
+                />
+                <rect x={0} y={0} width={4} height={NODE_H} rx={2} fill={STATUS_COLOR[s.mastery.status]} />
+                <text
+                  x={14}
+                  y={18}
+                  lang={langOf(s.title)}
+                  className="fill-stone-900 text-[13px] dark:fill-stone-100"
+                >
+                  {truncate(s.title, chars)}
+                </text>
+                <circle cx={17} cy={31} r={3} fill={STATUS_COLOR[s.mastery.status]} />
+                <text x={25} y={34.5} className="fill-stone-500 text-[11px] dark:fill-stone-400">
+                  {statusText(s.mastery)}
+                  {roots.has(s.id) ? "  ·  start here" : ""}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      )}
     </div>
   );
 }

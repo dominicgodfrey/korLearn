@@ -1,5 +1,7 @@
+import type { KeyboardEvent, ReactNode } from "react";
+
 import type { Figure as FigureSpec } from "../api";
-import { speak } from "./Module";
+import { speak, useSpeech } from "./Module";
 
 /**
  * Draws one lesson figure. Every Korean label can be clicked to hear it, so a
@@ -14,9 +16,9 @@ export function Figure({ figure, compact = false }: { figure: FigureSpec; compac
       case "table":
         return <Table data={figure.data as TableData} />;
       case "scene":
-        return <Scene data={figure.data as SceneData} />;
+        return <Scene data={figure.data as SceneData} label={figure.title} />;
       case "tree":
-        return <Tree data={figure.data as TreeData} />;
+        return <Tree data={figure.data as TreeData} label={figure.title} />;
       case "timeline":
         return <Timeline data={figure.data as TimelineData} />;
       default:
@@ -35,7 +37,9 @@ export function Figure({ figure, compact = false }: { figure: FigureSpec; compac
       {!compact && (
         <figcaption className="mb-4">
           <p className="font-medium">{figure.title}</p>
-          {figure.caption && <p className="mt-0.5 text-sm text-stone-500">{figure.caption}</p>}
+          {figure.caption && (
+            <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">{figure.caption}</p>
+          )}
         </figcaption>
       )}
       {body}
@@ -43,19 +47,66 @@ export function Figure({ figure, compact = false }: { figure: FigureSpec; compac
   );
 }
 
-/** A Korean label you can click to hear. */
-function Say({ text, children, className = "" }: { text?: string; children: React.ReactNode; className?: string }) {
-  if (!text) return <span className={className}>{children}</span>;
+/**
+ * A Korean label you can click to hear. Plain text when nothing can speak it,
+ * so a figure never fills with buttons that do nothing.
+ */
+function Say({
+  text,
+  children,
+  className = "",
+  lang,
+}: {
+  text?: string;
+  children: ReactNode;
+  className?: string;
+  lang?: string;
+}) {
+  const speech = useSpeech();
+  if (!text || !speech.known || !speech.available) {
+    return (
+      <span lang={lang} className={className}>
+        {children}
+      </span>
+    );
+  }
   return (
     <button
       type="button"
-      onClick={() => speak(text)}
-      title={`Play ${text}`}
+      lang={lang}
+      onClick={() => void speak(text, { sidecar: speech.sidecar })}
+      title="Play"
       className={`cursor-pointer rounded transition-colors hover:bg-stone-100 dark:hover:bg-stone-800 ${className}`}
     >
       {children}
     </button>
   );
+}
+
+/**
+ * The same for a label drawn in SVG: a group that plays its Korean on click,
+ * Enter or Space, and shows focus on its box. Nothing when audio is off.
+ */
+function useSayProps() {
+  const speech = useSpeech();
+  return (text: string, label: string) => {
+    if (!speech.known || !speech.available) return {};
+    const play = () => void speak(text, { sidecar: speech.sidecar });
+    return {
+      role: "button",
+      tabIndex: 0,
+      "aria-label": label,
+      onClick: play,
+      onKeyDown: (e: KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          play();
+        }
+      },
+      className:
+        "cursor-pointer [&:focus-visible>rect]:stroke-stone-900 [&:focus-visible>rect]:stroke-2 dark:[&:focus-visible>rect]:stroke-stone-100",
+    } as const;
+  };
 }
 
 const HANGUL = /[가-힣]/;
@@ -71,9 +122,13 @@ function Letters({ data }: { data: LettersData }) {
     <div className="space-y-5">
       {data.rows.map((row) => (
         <div key={row.label}>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
             {row.label}
-            {row.note && <span className="ml-2 font-normal normal-case tracking-normal text-stone-400">{row.note}</span>}
+            {row.note && (
+              <span className="ml-2 font-normal normal-case tracking-normal text-stone-500 dark:text-stone-400">
+                {row.note}
+              </span>
+            )}
           </p>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2">
             {row.cells.map((c) => (
@@ -82,9 +137,15 @@ function Letters({ data }: { data: LettersData }) {
                 text={c.say}
                 className="flex flex-col items-center rounded-lg border border-stone-200 px-2 py-2.5 text-center dark:border-stone-700"
               >
-                <span className="font-korean text-2xl leading-none text-stone-900 dark:text-stone-100">{c.glyph}</span>
+                <span lang="ko" className="text-2xl leading-none text-stone-900 dark:text-stone-100">
+                  {c.glyph}
+                </span>
                 {c.roman && <span className="mt-1.5 text-xs tabular-nums text-stone-600 dark:text-stone-300">{c.roman}</span>}
-                {c.hint && <span className="mt-0.5 text-[11px] leading-tight text-stone-400">{c.hint}</span>}
+                {c.hint && (
+                  <span className="mt-0.5 text-[11px] leading-tight text-stone-500 dark:text-stone-400">
+                    {c.hint}
+                  </span>
+                )}
               </Say>
             ))}
           </div>
@@ -110,7 +171,7 @@ function Table({ data }: { data: TableData }) {
             {data.columns.map((c, i) => (
               <th
                 key={i}
-                className="border-b border-stone-200 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-stone-500 dark:border-stone-700"
+                className="border-b border-stone-200 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-stone-500 dark:border-stone-700 dark:text-stone-400"
               >
                 {c}
               </th>
@@ -123,7 +184,11 @@ function Table({ data }: { data: TableData }) {
               {r.map((cell, j) => (
                 <td key={j} className="px-3 py-1.5 align-top">
                   {HANGUL.test(cell) ? (
-                    <Say text={cell.replace(/\[.*?\]|\(.*?\)/g, "").trim()} className="font-korean -mx-1 px-1 text-left text-stone-900 dark:text-stone-100">
+                    <Say
+                      text={cell.replace(/\[.*?\]|\(.*?\)/g, "").trim()}
+                      lang="ko"
+                      className="-mx-1 px-1 text-left text-stone-900 dark:text-stone-100"
+                    >
                       {cell}
                     </Say>
                   ) : (
@@ -151,11 +216,19 @@ interface SceneData {
   compass?: boolean;
 }
 
-function Scene({ data }: { data: SceneData }) {
+function Scene({ data, label }: { data: SceneData; label: string }) {
+  const say = useSayProps();
   const order = { area: 0, path: 1, building: 2, object: 3 } as const;
   const places = [...data.places].sort((a, b) => order[a.kind ?? "building"] - order[b.kind ?? "building"]);
   return (
-    <svg viewBox={`0 0 ${data.width} ${data.height}`} width="100%" style={{ maxWidth: data.width }} className="block" role="img">
+    <svg
+      viewBox={`0 0 ${data.width} ${data.height}`}
+      width="100%"
+      style={{ maxWidth: data.width }}
+      className="block"
+      role="group"
+      aria-label={label}
+    >
       {places.map((p) => {
         const kind = p.kind ?? "building";
         const cls =
@@ -170,7 +243,7 @@ function Scene({ data }: { data: SceneData }) {
         // Areas and boxes with something drawn inside them label at the top.
         const labelAtTop = kind === "area" || p.label === "top";
         return (
-          <g key={p.id} onClick={() => speak(p.ko)} className="cursor-pointer">
+          <g key={p.id} {...say(p.ko, p.en ? `${p.ko}, ${p.en}` : p.ko)}>
             <title>{p.en ? `${p.ko} — ${p.en}` : p.ko}</title>
             <rect x={p.x} y={p.y} width={p.w} height={p.h} rx={kind === "object" ? 4 : 8} strokeWidth={1} className={cls} />
             {kind !== "path" && (
@@ -179,12 +252,18 @@ function Scene({ data }: { data: SceneData }) {
                   x={p.x + p.w / 2}
                   y={labelAtTop ? p.y + 18 : p.y + p.h / 2 + (p.en && kind !== "object" ? -2 : 4)}
                   textAnchor="middle"
-                  className={`font-korean text-[13px] ${textCls}`}
+                  lang="ko"
+                  className={`text-[13px] ${textCls}`}
                 >
                   {p.ko}
                 </text>
                 {p.en && kind !== "object" && kind !== "area" && (
-                  <text x={p.x + p.w / 2} y={labelAtTop ? p.y + 31 : p.y + p.h / 2 + 13} textAnchor="middle" className="fill-stone-400 text-[10px]">
+                  <text
+                    x={p.x + p.w / 2}
+                    y={labelAtTop ? p.y + 31 : p.y + p.h / 2 + 13}
+                    textAnchor="middle"
+                    className="fill-stone-500 text-[10px] dark:fill-stone-400"
+                  >
                     {p.en}
                   </text>
                 )}
@@ -222,7 +301,8 @@ interface TreeData {
   couples?: [string, string][];
 }
 
-function Tree({ data }: { data: TreeData }) {
+function Tree({ data, label }: { data: TreeData; label: string }) {
+  const say = useSayProps();
   const W = 104;
   const H = 48;
   const GX = 18;
@@ -238,7 +318,14 @@ function Tree({ data }: { data: TreeData }) {
     coupleOf.set(b, a);
   }
   return (
-    <svg viewBox={`-2 -2 ${width + 4} ${height + 4}`} width="100%" style={{ maxWidth: width + 4 }} className="block" role="img">
+    <svg
+      viewBox={`-2 -2 ${width + 4} ${height + 4}`}
+      width="100%"
+      style={{ maxWidth: width + 4 }}
+      className="block"
+      role="group"
+      aria-label={label}
+    >
       {(data.couples ?? []).map(([a, b]) => {
         const A = at.get(a)!;
         const B = at.get(b)!;
@@ -261,7 +348,7 @@ function Tree({ data }: { data: TreeData }) {
         );
       })}
       {[...at.values()].map(({ x, y, p }) => (
-        <g key={p.id} transform={`translate(${x},${y})`} onClick={() => speak(p.ko)} className="cursor-pointer">
+        <g key={p.id} transform={`translate(${x},${y})`} {...say(p.ko, `${p.ko}, ${p.en}`)}>
           <title>{`${p.ko} — ${p.en}`}</title>
           <rect
             width={W}
@@ -273,10 +360,21 @@ function Tree({ data }: { data: TreeData }) {
                 : "fill-white stroke-stone-300 dark:fill-stone-900 dark:stroke-stone-600"
             }
           />
-          <text x={W / 2} y={21} textAnchor="middle" className={`font-korean text-[14px] ${p.me ? "fill-white dark:fill-stone-900" : "fill-stone-900 dark:fill-stone-100"}`}>
+          <text
+            x={W / 2}
+            y={21}
+            textAnchor="middle"
+            lang="ko"
+            className={`text-[14px] ${p.me ? "fill-white dark:fill-stone-900" : "fill-stone-900 dark:fill-stone-100"}`}
+          >
             {p.ko}
           </text>
-          <text x={W / 2} y={37} textAnchor="middle" className={`text-[10px] ${p.me ? "fill-stone-300 dark:fill-stone-600" : "fill-stone-400"}`}>
+          <text
+            x={W / 2}
+            y={37}
+            textAnchor="middle"
+            className={`text-[10px] ${p.me ? "fill-stone-300 dark:fill-stone-600" : "fill-stone-500 dark:fill-stone-400"}`}
+          >
             {p.en}
           </text>
         </g>
@@ -296,12 +394,14 @@ function Timeline({ data }: { data: TimelineData }) {
     <ol className="relative ml-2 border-l border-stone-200 dark:border-stone-700">
       {data.events.map((e, i) => (
         <li key={i} className="relative pb-3 pl-5 last:pb-0">
-          <span className="absolute -left-[4.5px] top-2 h-2 w-2 rounded-full bg-stone-400" />
-          <span className="mr-3 inline-block w-24 text-xs tabular-nums text-stone-500">{e.time}</span>
-          <Say text={e.ko} className="font-korean -mx-1 px-1 text-left text-stone-900 dark:text-stone-100">
+          <span aria-hidden="true" className="absolute -left-[4.5px] top-2 h-2 w-2 rounded-full bg-stone-400" />
+          <span className="mr-3 inline-block w-24 text-xs tabular-nums text-stone-500 dark:text-stone-400">
+            {e.time}
+          </span>
+          <Say text={e.ko} lang="ko" className="-mx-1 px-1 text-left text-stone-900 dark:text-stone-100">
             {e.ko}
           </Say>
-          {e.en && <span className="ml-2 text-sm text-stone-400">{e.en}</span>}
+          {e.en && <span className="ml-2 text-sm text-stone-500 dark:text-stone-400">{e.en}</span>}
         </li>
       ))}
     </ol>

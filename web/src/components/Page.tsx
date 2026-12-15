@@ -146,7 +146,7 @@ export function NotFound({ what = "page" }: { what?: "page" | "chapter" }) {
           : "There's nothing at this address."}
       </p>
       <Link to="/" className={`${primaryButton} mt-5`}>
-        Back to chapters
+        Back to lessons
       </Link>
     </div>
   );
@@ -179,7 +179,7 @@ export function RouteErrorPage() {
           Reload
         </button>
         <Link to="/" className={secondaryButton}>
-          Back to chapters
+          Back to lessons
         </Link>
       </div>
     </Page>

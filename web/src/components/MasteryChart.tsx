@@ -11,7 +11,9 @@ import { pctText } from "../skillUi";
 export function MasteryChart({ points }: { points: MasteryPoint[] }) {
   const [hover, setHover] = useState<number | null>(null);
   if (points.length === 0) {
-    return <p className="text-sm text-stone-500">No practice on this skill yet.</p>;
+    return (
+      <p className="text-sm text-stone-500 dark:text-stone-400">No practice on this skill yet.</p>
+    );
   }
 
   const w = 320;
@@ -46,7 +48,7 @@ export function MasteryChart({ points }: { points: MasteryPoint[] }) {
         {[0.6, 0.8].map((t) => (
           <g key={t}>
             <line x1={left} x2={w - right} y1={y(t)} y2={y(t)} strokeWidth={1} className="stroke-stone-200 dark:stroke-stone-800" strokeDasharray="2 3" />
-            <text x={left - 6} y={y(t) + 3.5} textAnchor="end" className="fill-stone-400 text-[10px]">
+            <text x={left - 6} y={y(t) + 3.5} textAnchor="end" className="fill-stone-500 text-[10px] dark:fill-stone-400">
               {t * 100}
             </text>
           </g>
@@ -57,16 +59,16 @@ export function MasteryChart({ points }: { points: MasteryPoint[] }) {
           <line x1={x(shown)} x2={x(shown)} y1={top} y2={top + plotH} strokeWidth={1} className="stroke-stone-300 dark:stroke-stone-700" />
         )}
         <circle cx={x(shown)} cy={y(p.mastery)} r={4} strokeWidth={2} className="fill-stone-700 stroke-white dark:fill-stone-200 dark:stroke-stone-950" />
-        <text x={left} y={h - 4} className="fill-stone-400 text-[10px]">
+        <text x={left} y={h - 4} className="fill-stone-500 text-[10px] dark:fill-stone-400">
           {points[0]!.day}
         </text>
         {points.length > 1 && (
-          <text x={w - right} y={h - 4} textAnchor="end" className="fill-stone-400 text-[10px]">
+          <text x={w - right} y={h - 4} textAnchor="end" className="fill-stone-500 text-[10px] dark:fill-stone-400">
             {points[points.length - 1]!.day}
           </text>
         )}
       </svg>
-      <p className="mt-1 text-xs text-stone-500 tabular-nums">
+      <p className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">
         {p.day} · {pctText(p.mastery)} mastery
       </p>
     </div>

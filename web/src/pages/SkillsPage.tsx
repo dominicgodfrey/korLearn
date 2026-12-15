@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { api, type Finding, type Skill, type SkillItem, type SkillStatus } from "../api";
 import { MasteryChart } from "../components/MasteryChart";
-import { ErrorBox, Loading, Page } from "../components/Page";
+import { ErrorBox, Loading, Page, primaryButton } from "../components/Page";
 import { SkillGraph } from "../components/SkillGraph";
 import {
   KIND_LABEL,
@@ -17,6 +17,7 @@ import {
   pctText,
   statusText,
 } from "../skillUi";
+import { langOf } from "../study";
 
 type View = "gaps" | "lineage" | "all";
 
@@ -31,7 +32,7 @@ type View = "gaps" | "lineage" | "all";
 export function SkillsPage() {
   const map = useQuery({ queryKey: ["skills"], queryFn: api.skills });
   const [params, setParams] = useSearchParams();
-  const selected = params.get("focus");
+  const focusParam = params.get("focus");
   const view: View = (params.get("view") as View) ?? "gaps";
 
   const set = (key: string, value: string | null) =>
@@ -48,6 +49,9 @@ export function SkillsPage() {
   const skills = useMemo(() => map.data?.skills ?? [], [map.data]);
   const findings = useMemo(() => map.data?.diagnosis ?? [], [map.data]);
   const byId = useMemo(() => new Map(skills.map((s) => [s.id, s])), [skills]);
+  // A link to a skill that is no longer in the map selects nothing, rather
+  // than drawing the lineage of a skill that is not there.
+  const selected = focusParam !== null && byId.has(focusParam) ? focusParam : null;
 
   const gaps = useMemo(() => deficitSet(findings, skills), [findings, skills]);
   const fallback: View = gaps.size > 0 ? "gaps" : "all";
@@ -69,8 +73,12 @@ export function SkillsPage() {
   }, [skills, gaps, byId, selected, effectiveView]);
 
   // Choosing a skill from outside the graph opens its lineage: the tree of
-  // what it rests on and what rests on it.
-  const focusLineage = (id: string) =>
+  // what it rests on and what rests on it. Focus follows to the details
+  // panel, since the list it was chosen from may be far down the page; a
+  // choice made in the graph leaves focus in the graph.
+  const [focusPanel, setFocusPanel] = useState(false);
+  const focusLineage = (id: string) => {
+    setFocusPanel(true);
     setParams(
       (p) => {
         const next = new URLSearchParams(p);
@@ -80,25 +88,35 @@ export function SkillsPage() {
       },
       { replace: true },
     );
+  };
   const roots = useMemo(
     () => new Set(findings.filter((f) => f.kind === "root").map((f) => f.skill.skill)),
     [findings],
   );
 
   return (
-    <Page wide>
+    <Page wide title="Skills">
       <h1 className="text-2xl font-semibold tracking-tight">Skills</h1>
-      <p className="mt-1 max-w-2xl text-sm text-stone-500">
+      <p className="mt-1 max-w-2xl text-sm text-stone-500 dark:text-stone-400">
         Every pattern, form and word set in the course, and what each is built on. Misses are
         traced upstream, so what you see here points at the cause, not the symptom.
       </p>
 
-      {map.error && <ErrorBox error={map.error} />}
-      {map.isPending && <Loading what="skills" />}
+      {map.error && (
+        <div className="mt-6">
+          <ErrorBox error={map.error} title="Your skills couldn't be loaded" />
+        </div>
+      )}
+      {map.isPending && (
+        <div className="mt-6">
+          <Loading what="your skills" />
+        </div>
+      )}
 
       {map.data && skills.length === 0 && (
-        <p className="mt-6 text-sm text-stone-500">
-          No skill map loaded. Add a <code>skills.json</code> next to your lessons.
+        <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">
+          No skills to show yet. They appear here once lessons that come with a skill map are
+          added to korLearn&rsquo;s content folder and korLearn is restarted.
         </p>
       )}
 
@@ -109,10 +127,11 @@ export function SkillsPage() {
 
           <section className="mt-12">
             <div className="mb-3 flex flex-wrap items-center gap-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                 How it connects
               </h2>
               <Segmented
+                label="Show in the graph"
                 value={effectiveView}
                 onChange={(v) => set("view", v)}
                 options={[
@@ -121,9 +140,9 @@ export function SkillsPage() {
                   { value: "all", label: "Everything" },
                 ]}
               />
-              <span className="text-xs text-stone-400">
-                Left is the foundation, right is what builds on it. Hover a skill to trace its
-                line.
+              <span className="text-xs text-stone-500 dark:text-stone-400">
+                Left is the foundation, right is what builds on it. Hover or focus a skill to
+                trace its line.
               </span>
             </div>
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -131,19 +150,23 @@ export function SkillsPage() {
                 <SkillGraph
                   skills={graphSkills}
                   selected={selected}
-                  onSelect={(id) => set("focus", selected === id ? null : id)}
+                  onSelect={(id) => {
+                    setFocusPanel(false);
+                    set("focus", selected === id ? null : id);
+                  }}
                   roots={roots}
                   context={context}
                 />
                 <Legend />
               </div>
-              {selected && byId.get(selected) && (
+              {selected !== null && byId.has(selected) && (
                 <SkillPanel
                   key={selected}
                   skill={byId.get(selected)!}
                   all={skills}
                   onFocus={focusLineage}
                   onClose={() => set("focus", null)}
+                  takeFocus={focusPanel}
                 />
               )}
             </div>
@@ -159,7 +182,7 @@ export function SkillsPage() {
 export function Dot({ status, size = 8 }: { status: SkillStatus; size?: number }) {
   return (
     <span
-      aria-hidden
+      aria-hidden="true"
       className="inline-block shrink-0 rounded-full"
       style={{ width: size, height: size, background: STATUS_COLOR[status] }}
     />
@@ -194,11 +217,13 @@ function Summary({ skills }: { skills: Skill[] }) {
         {counts.map((c) => (
           <div key={c.st} className="flex items-center gap-2">
             <Dot status={c.st} />
-            <dt className="text-stone-500">{STATUS_LABEL[c.st]}</dt>
+            <dt className="text-stone-500 dark:text-stone-400">{STATUS_LABEL[c.st]}</dt>
             <dd className="font-medium tabular-nums">{c.n}</dd>
           </div>
         ))}
-        <div className="ml-auto text-stone-400 tabular-nums">{total} skills</div>
+        <div className="ml-auto tabular-nums text-stone-500 dark:text-stone-400">
+          {total} {total === 1 ? "skill" : "skills"}
+        </div>
       </dl>
     </section>
   );
@@ -218,18 +243,17 @@ function StartHere({
   return (
     <section className="mt-10">
       <div className="mb-3 flex items-center gap-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Start here</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+          Start here
+        </h2>
         {top.length > 0 && (
-          <Link
-            to="/practice"
-            className="ml-auto rounded-md bg-stone-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
-          >
-            Practise these
+          <Link to="/practice" className={`${primaryButton} ml-auto`}>
+            Practice these
           </Link>
         )}
       </div>
       {top.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-stone-300 px-5 py-6 text-sm text-stone-500 dark:border-stone-700">
+        <p className="rounded-xl border border-dashed border-stone-300 px-5 py-6 text-sm text-stone-500 dark:border-stone-700 dark:text-stone-400">
           Nothing flagged yet. Weak spots appear here once a skill has a few misses behind it, and
           they point at the most basic thing that is missing.
         </p>
@@ -240,21 +264,25 @@ function StartHere({
               key={f.kind + f.skill.skill}
               className="flex flex-col rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
             >
-              <div className="text-xs text-stone-500">
+              <div className="text-xs text-stone-500 dark:text-stone-400">
                 <span className="tabular-nums">{i + 1}</span>
-                <span className="mx-1.5">·</span>
+                <span aria-hidden="true" className="mx-1.5">
+                  ·
+                </span>
                 {f.kind === "probe" ? "Worth checking" : "Likely root cause"}
               </div>
               <button
+                type="button"
+                lang={langOf(title(f.skill.skill))}
                 onClick={() => onFocus(f.skill.skill)}
-                className="font-korean mt-1.5 text-left text-lg font-medium hover:underline"
+                className="mt-1.5 text-left text-lg font-medium hover:underline"
               >
                 {title(f.skill.skill)}
               </button>
               <div className="mt-1 flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
                 <Dot status={f.skill.status} />
                 {f.kind === "probe"
-                  ? "Never practised"
+                  ? "Never practiced"
                   : `${statusText(f.skill)} over ${f.skill.attempts} answer${f.skill.attempts === 1 ? "" : "s"}`}
               </div>
               <p className="mt-3 flex-1 text-sm text-stone-600 dark:text-stone-300">
@@ -263,19 +291,21 @@ function StartHere({
                 ) : f.explains.length > 0 ? (
                   <>
                     Probably why{" "}
-                    <span className="font-korean">{f.explains.slice(0, 3).map(title).join(", ")}</span>
+                    <span lang={langOf(f.explains.slice(0, 3).map(title).join(""))}>
+                      {f.explains.slice(0, 3).map(title).join(", ")}
+                    </span>
                     {f.explains.length > 3 ? ` and ${f.explains.length - 3} more` : ""}{" "}
                     {f.explains.length === 1 ? "is" : "are"} slipping.
                   </>
                 ) : (
-                  <>Weak on its own. What it builds on looks fine, so practise it directly.</>
+                  <>Weak on its own. What it builds on looks fine, so practice it directly.</>
                 )}
               </p>
               <Link
                 to={`/practice?skill=${encodeURIComponent(f.skill.skill)}`}
                 className="mt-4 self-start text-sm font-medium hover:underline"
               >
-                Practise this →
+                Practice this <span aria-hidden="true">→</span>
               </Link>
             </li>
           ))}
@@ -286,26 +316,41 @@ function StartHere({
 }
 
 function Segmented<T extends string>({
+  label,
   value,
   onChange,
   options,
 }: {
+  label: string;
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: string; disabled?: boolean }[];
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-stone-200 bg-white p-0.5 text-sm dark:border-stone-800 dark:bg-stone-900">
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex rounded-lg border border-stone-200 bg-white p-0.5 text-sm dark:border-stone-800 dark:bg-stone-900"
+    >
       {options.map((o) => (
         <button
           key={o.value}
-          disabled={o.disabled}
-          onClick={() => onChange(o.value)}
+          type="button"
+          aria-pressed={value === o.value}
+          // aria-disabled, not disabled: an option that does not apply yet
+          // stays reachable, and its title says why.
+          aria-disabled={o.disabled || undefined}
+          title={o.disabled ? "Nothing to show here yet" : undefined}
+          onClick={() => {
+            if (!o.disabled) onChange(o.value);
+          }}
           className={[
-            "rounded-md px-3 py-1",
+            "rounded-md px-3 py-1 transition-colors",
             value === o.value
-              ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
-              : "text-stone-600 hover:text-stone-900 disabled:opacity-40 dark:text-stone-400",
+              ? "bg-stone-800 text-white dark:bg-stone-200 dark:text-stone-900"
+              : o.disabled
+                ? "cursor-not-allowed text-stone-400 dark:text-stone-600"
+                : "text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100",
           ].join(" ")}
         >
           {o.label}
@@ -317,7 +362,7 @@ function Segmented<T extends string>({
 
 function Legend() {
   return (
-    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-stone-100 pt-3 text-xs text-stone-500 dark:border-stone-800">
+    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-stone-100 pt-3 text-xs text-stone-500 dark:border-stone-800 dark:text-stone-400">
       {ORDER.map((s) => (
         <span key={s} className="flex items-center gap-1.5">
           <Dot status={s} size={7} />
@@ -334,12 +379,21 @@ function SkillPanel({
   all,
   onFocus,
   onClose,
+  takeFocus,
 }: {
   skill: Skill;
   all: Skill[];
   onFocus: (id: string) => void;
   onClose: () => void;
+  takeFocus: boolean;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The panel is keyed by skill, so this runs once for each skill opened;
+  // takeFocus is read as it was at that moment.
+  const focusOnOpen = useRef(takeFocus);
+  useEffect(() => {
+    if (focusOnOpen.current) heading.current?.focus({ preventScroll: true });
+  }, []);
   const history = useQuery({
     queryKey: ["skillHistory", skill.id],
     queryFn: () => api.skillHistory(skill.id),
@@ -352,17 +406,25 @@ function SkillPanel({
     <aside className="w-full shrink-0 rounded-xl border border-stone-200 bg-white p-5 lg:sticky lg:top-6 lg:w-96 dark:border-stone-800 dark:bg-stone-900">
       <div className="flex items-start gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-stone-500 dark:text-stone-400">
             {KIND_LABEL[skill.kind]} · {lessonLabel(skill)}
           </p>
-          <h3 className="font-korean mt-0.5 text-xl font-medium">{skill.title}</h3>
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            lang={langOf(skill.title)}
+            className="mt-0.5 text-xl font-medium focus:outline-none"
+          >
+            {skill.title}
+          </h3>
         </div>
         <button
+          type="button"
           onClick={onClose}
-          aria-label="Close"
-          className="ml-auto text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+          aria-label="Close skill details"
+          className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-stone-500 transition-colors hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"
         >
-          ✕
+          <span aria-hidden="true">✕</span>
         </button>
       </div>
 
@@ -370,34 +432,53 @@ function SkillPanel({
         <Dot status={skill.mastery.status} />
         <span className="font-medium">{STATUS_LABEL[skill.mastery.status]}</span>
         {skill.mastery.status !== "untested" && (
-          <span className="tabular-nums text-stone-500">
-            {pctText(skill.mastery.mastery)} · {skill.mastery.attempts} answers
+          <span className="tabular-nums text-stone-500 dark:text-stone-400">
+            {pctText(skill.mastery.mastery)} · {skill.mastery.attempts}{" "}
+            {skill.mastery.attempts === 1 ? "answer" : "answers"}
           </span>
         )}
       </div>
 
       {skill.summary && <p className="mt-3 text-sm text-stone-600 dark:text-stone-300">{skill.summary}</p>}
 
-      <div className="mt-4">{history.data && <MasteryChart points={history.data} />}</div>
+      <div className="mt-4">
+        {history.isPending && <Loading what="history" />}
+        {history.error && (
+          <p className="text-sm text-stone-500 dark:text-stone-400">
+            The history for this skill couldn&rsquo;t be loaded.
+          </p>
+        )}
+        {history.data && <MasteryChart points={history.data} />}
+      </div>
 
       <Related label="Built on" ids={skill.requires} byId={byId} onFocus={onFocus} empty="Nothing in the map." />
       <Related label="Unlocks" ids={unlocks.map((s) => s.id)} byId={byId} onFocus={onFocus} empty="Nothing yet." />
 
       <div className="mt-5">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Items</h4>
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+          Items
+        </h4>
         {items.isPending && <Loading what="items" />}
-        {items.data?.length === 0 && <p className="mt-1 text-sm text-stone-400">No items drill this skill yet.</p>}
+        {items.error && (
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+            The items for this skill couldn&rsquo;t be loaded.
+          </p>
+        )}
+        {items.data?.length === 0 && (
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+            No items drill this skill yet.
+          </p>
+        )}
         {items.data && items.data.length > 0 && <ItemList items={items.data} />}
       </div>
 
       <div className="mt-5 flex items-center gap-4">
-        <Link
-          to={`/practice?skill=${encodeURIComponent(skill.id)}`}
-          className="rounded-md bg-stone-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900"
-        >
-          Practise
+        <Link to={`/practice?skill=${encodeURIComponent(skill.id)}`} className={primaryButton}>
+          Practice
         </Link>
-        {skill.source && <span className="text-xs text-stone-400">{skill.source}</span>}
+        {skill.source && (
+          <span className="text-xs text-stone-500 dark:text-stone-400">{skill.source}</span>
+        )}
       </div>
     </aside>
   );
@@ -418,9 +499,11 @@ function Related({
 }) {
   return (
     <div className="mt-5">
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-500">{label}</h4>
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+        {label}
+      </h4>
       {ids.length === 0 ? (
-        <p className="mt-1 text-sm text-stone-400">{empty}</p>
+        <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{empty}</p>
       ) : (
         <ul className="mt-1.5 space-y-1">
           {ids.map((id) => {
@@ -429,12 +512,17 @@ function Related({
             return (
               <li key={id}>
                 <button
+                  type="button"
                   onClick={() => onFocus(id)}
                   className="flex w-full items-center gap-2 text-left text-sm hover:underline"
                 >
                   <Dot status={s.mastery.status} size={7} />
-                  <span className="font-korean truncate">{s.title}</span>
-                  <span className="ml-auto shrink-0 text-xs text-stone-400">{statusText(s.mastery)}</span>
+                  <span lang={langOf(s.title)} className="truncate">
+                    {s.title}
+                  </span>
+                  <span className="ml-auto shrink-0 text-xs text-stone-500 dark:text-stone-400">
+                    {statusText(s.mastery)}
+                  </span>
                 </button>
               </li>
             );
@@ -454,25 +542,31 @@ function ItemList({ items }: { items: SkillItem[] }) {
       {sorted.map((it) => (
         <li key={it.itemType + it.itemId} className="flex items-baseline gap-2 text-sm">
           <span
+            aria-hidden="true"
             className={
               it.record.lastCorrect === false
-                ? "text-red-600 dark:text-red-400"
+                ? "text-red-700 dark:text-red-400"
                 : it.record.lastCorrect
                   ? "text-green-700 dark:text-green-400"
-                  : "text-stone-300 dark:text-stone-600"
-            }
-            aria-label={
-              it.record.lastCorrect === null ? "not tried" : it.record.lastCorrect ? "last right" : "last wrong"
+                  : "text-stone-400 dark:text-stone-500"
             }
           >
             {it.record.lastCorrect === null ? "○" : it.record.lastCorrect ? "✓" : "✕"}
           </span>
-          <span className="font-korean min-w-0 truncate" title={it.text}>
+          <span className="sr-only">
+            {it.record.lastCorrect === null
+              ? "Not tried:"
+              : it.record.lastCorrect
+                ? "Last answered right:"
+                : "Last answered wrong:"}
+          </span>
+          <span lang={langOf(it.text)} className="min-w-0 truncate" title={it.text}>
             {it.text}
           </span>
           {it.record.attempts > 0 && (
-            <span className="ml-auto shrink-0 text-xs tabular-nums text-stone-400">
+            <span className="ml-auto shrink-0 text-xs tabular-nums text-stone-500 dark:text-stone-400">
               {it.record.correct}/{it.record.attempts}
+              <span className="sr-only"> right</span>
             </span>
           )}
         </li>
@@ -499,7 +593,9 @@ function AllSkills({
   }
   return (
     <section className="mt-14">
-      <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-stone-500">All skills</h2>
+      <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+        All skills
+      </h2>
       <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
         {groups.map((g) => (
           <div key={g.label}>
@@ -508,6 +604,8 @@ function AllSkills({
               {g.skills.map((s) => (
                 <li key={s.id}>
                   <button
+                    type="button"
+                    aria-pressed={selected === s.id}
                     onClick={() => {
                       onFocus(s.id);
                       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -517,9 +615,13 @@ function AllSkills({
                     }`}
                   >
                     <Dot status={s.mastery.status} size={7} />
-                    <span className="font-korean truncate">{s.title}</span>
-                    <span className="ml-auto shrink-0 text-xs text-stone-400">{KIND_LABEL[s.kind]}</span>
-                    <span className="w-24 shrink-0 text-right text-xs tabular-nums text-stone-500">
+                    <span lang={langOf(s.title)} className="truncate">
+                      {s.title}
+                    </span>
+                    <span className="ml-auto shrink-0 text-xs text-stone-500 dark:text-stone-400">
+                      {KIND_LABEL[s.kind]}
+                    </span>
+                    <span className="w-24 shrink-0 text-right text-xs tabular-nums text-stone-500 dark:text-stone-400">
                       {statusText(s.mastery)}
                     </span>
                   </button>

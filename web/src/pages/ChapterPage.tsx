@@ -5,7 +5,7 @@ import { api, isNotFound, type ChapterDetail, type ModuleProgress } from "../api
 import { Sparkline } from "../components/Charts";
 import { Figure } from "../components/Figure";
 import { LessonSkills } from "../components/LessonSkills";
-import { MODULE_ROUTES } from "../components/Module";
+import { MODULE_ROUTES, useSpeech } from "../components/Module";
 import { DocTitle, ErrorBox, isChapterId, Loading, NotFound, Page } from "../components/Page";
 import { MODULES, type ModuleSpec } from "../modules";
 
@@ -25,6 +25,8 @@ export function ChapterPage() {
     queryFn: () => api.lexicon(chapterID),
     enabled: valid,
   });
+
+  const speech = useSpeech();
 
   const trend = useQuery({
     queryKey: ["trend", chapterID],
@@ -121,7 +123,11 @@ export function ChapterPage() {
               <Figure key={f.id} figure={f} />
             ))}
           </div>
-          <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">Click any Korean to hear it.</p>
+          {speech.known && speech.available && (
+            <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+              Click any Korean to hear it.
+            </p>
+          )}
         </section>
       )}
 

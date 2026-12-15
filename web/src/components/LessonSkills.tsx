@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, type Skill } from "../api";
 import { Dot } from "../pages/SkillsPage";
 import { lessonLabel, statusText } from "../skillUi";
+import { langOf } from "../study";
 
 const lineage = (id: string) => `/skills?focus=${encodeURIComponent(id)}&view=lineage`;
 
@@ -42,12 +43,14 @@ export function LessonSkills({ chapterId }: { chapterId: number }) {
   return (
     <section className="mt-8">
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Skills</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+          Skills
+        </h2>
         <Link
           to={`/practice?skill=${encodeURIComponent(focus.id)}`}
-          className="text-sm text-stone-600 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-600 dark:text-stone-300"
+          className="text-sm text-stone-600 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-600 dark:text-stone-300 dark:decoration-stone-600 dark:hover:decoration-stone-300"
         >
-          Practise →
+          Practice <span aria-hidden="true">→</span>
         </Link>
       </div>
 
@@ -61,8 +64,8 @@ export function LessonSkills({ chapterId }: { chapterId: number }) {
         <div className="mt-5 rounded-lg border border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900">
           <p className="text-sm text-stone-600 dark:text-stone-300">
             {shaky.length > 0
-              ? `Built on ${upstream.length} earlier skills. ${shaky.length === 1 ? "One needs" : `${shaky.length} need`} work first.`
-              : `Built on ${upstream.length} earlier skills.`}
+              ? `Built on ${earlier(upstream.length)}. ${shaky.length === 1 ? "One needs" : `${shaky.length} need`} work first.`
+              : `Built on ${earlier(upstream.length)}.`}
           </p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {upstream.map((s) => (
@@ -70,10 +73,11 @@ export function LessonSkills({ chapterId }: { chapterId: number }) {
                 <Link
                   to={lineage(s.id)}
                   title={`${lessonLabel(s)} · ${statusText(s.mastery)}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-2.5 py-1 text-xs text-stone-700 transition-colors hover:border-stone-400 dark:border-stone-700 dark:text-stone-300"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-2.5 py-1 text-xs text-stone-700 transition-colors hover:border-stone-400 dark:border-stone-700 dark:text-stone-300 dark:hover:border-stone-500"
                 >
                   <Dot status={s.mastery.status} size={7} />
-                  {s.title}
+                  <span lang={langOf(s.title)}>{s.title}</span>
+                  <span className="sr-only">, {statusText(s.mastery)}</span>
                 </Link>
               </li>
             ))}
@@ -92,11 +96,25 @@ function SkillRow({ skill: s }: { skill: Skill }) {
         className="flex items-center gap-2 border-b border-stone-100 py-2 text-sm transition-colors hover:text-stone-950 dark:border-stone-800 dark:hover:text-white"
       >
         <Dot status={s.mastery.status} />
-        <span className={s.kind === "vocab" ? "text-stone-500" : "text-stone-800 dark:text-stone-200"}>
+        <span
+          lang={langOf(s.title)}
+          className={
+            s.kind === "vocab"
+              ? "text-stone-500 dark:text-stone-400"
+              : "text-stone-800 dark:text-stone-200"
+          }
+        >
           {s.title}
         </span>
-        <span className="ml-auto shrink-0 text-xs tabular-nums text-stone-400">{statusText(s.mastery)}</span>
+        <span className="ml-auto shrink-0 text-xs tabular-nums text-stone-500 dark:text-stone-400">
+          {statusText(s.mastery)}
+        </span>
       </Link>
     </li>
   );
+}
+
+/** "1 earlier skill" / "3 earlier skills". */
+function earlier(n: number) {
+  return `${n} earlier ${n === 1 ? "skill" : "skills"}`;
 }
