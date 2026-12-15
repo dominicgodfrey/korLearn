@@ -32,7 +32,18 @@ export function isCorrect(typed: string, accepted: string[]): boolean {
  */
 export function acceptedForms(korean: string): string[] {
   const forms = [korean, ...korean.split("/")].map((f) => f.trim()).filter(Boolean);
-  return [...new Set(forms)];
+  // A part in parentheses is optional: "눈(이) 오다" accepts 눈이 오다 and
+  // 눈 오다, and "식사(하다)" accepts 식사하다 and 식사.
+  const expanded = forms.flatMap((f) =>
+    /\([^()]+\)/.test(f)
+      ? [
+          f,
+          f.replace(/\(([^()]+)\)/g, "$1"),
+          f.replace(/\([^()]+\)/g, "").replace(/\s+/g, " ").trim(),
+        ]
+      : [f],
+  );
+  return [...new Set(expanded.filter(Boolean))];
 }
 
 /** Whether a string contains Hangul, so it can be marked lang="ko". */
