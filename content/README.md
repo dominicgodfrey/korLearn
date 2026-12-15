@@ -31,7 +31,7 @@ content/
       "english": ["hello"],            // at least one gloss
       "pos": "expression",             // see below; any non-empty string is accepted
       "speechLevel": "polite",         // deferential | polite | intimate | plain | "" 
-      "irregular": null,               // "ㅂ" | "ㄷ" | "ㅅ" | "르" | "으" | "ㄹ" | null
+      "irregular": null,               // "ㅂ" | "ㄷ" | "ㅅ" | "ㅎ" | "르" | "으" | "ㄹ" | null
       "notes": ""
     }
   ],

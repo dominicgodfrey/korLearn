@@ -6,6 +6,7 @@
   "title": "인사 — Greetings",
   "intro": "Introducing yourself and asking who someone is. By the end of this chapter you can say your name, your year in school, and your nationality; ask someone else theirs; and answer a yes/no question either way. The grammar is the equation sentence — 'A is B' — with the topic marker 은/는 in front of it, its negative form with 이/가 아니에요, and the 도 particle for 'me too'. You also get the pattern behind country names: add 어 for the language, add 사람 for the nationality.",
   "allowExtra": [
+    "아뇨",
     "저는",
     "저도",
     "씨는",
@@ -26,7 +27,7 @@
     { "korean": "3학년", "english": ["junior", "third-year student"], "pos": "noun", "irregular": null },
     { "korean": "4학년", "english": ["senior", "fourth-year student"], "pos": "noun", "irregular": null },
     { "korean": "대학생", "english": ["college student"], "pos": "noun", "irregular": null },
-    { "korean": "미국", "english": ["the United States"], "pos": "noun", "irregular": null },
+    { "korean": "미국", "english": ["United States"], "pos": "noun", "irregular": null },
     { "korean": "사람", "english": ["person", "people"], "pos": "noun", "irregular": null },
     { "korean": "인사", "english": ["greeting"], "pos": "noun", "irregular": null },
     { "korean": "학년", "english": ["school year", "year in school"], "pos": "noun", "irregular": null },
@@ -35,13 +36,13 @@
     { "korean": "선생님", "english": ["teacher"], "pos": "noun", "speechLevel": "deferential", "irregular": null },
     { "korean": "씨", "english": ["Mr.", "Ms."], "pos": "noun", "irregular": null,
       "notes": "Attached to a person's name for courtesy: 유미 씨. Never used with your own name." },
-    { "korean": "영국", "english": ["the United Kingdom"], "pos": "noun", "irregular": null },
-    { "korean": "영어", "english": ["the English language"], "pos": "noun", "irregular": null },
+    { "korean": "영국", "english": ["United Kingdom"], "pos": "noun", "irregular": null },
+    { "korean": "영어", "english": ["English (language)"], "pos": "noun", "irregular": null },
     { "korean": "이름", "english": ["name"], "pos": "noun", "irregular": null },
     { "korean": "일본", "english": ["Japan"], "pos": "noun", "irregular": null },
     { "korean": "중국", "english": ["China"], "pos": "noun", "irregular": null },
     { "korean": "클래스", "english": ["class"], "pos": "noun", "irregular": null },
-    { "korean": "한국어", "english": ["the Korean language"], "pos": "noun", "irregular": null,
+    { "korean": "한국어", "english": ["Korean (language)"], "pos": "noun", "irregular": null,
       "notes": "한국말 is the same word in colloquial speech. 한국어 is the one used inside longer noun phrases: 한국어 선생님, 한국어 클래스." },
 
     { "korean": "저", "english": ["I", "me"], "pos": "pronoun", "speechLevel": "deferential", "irregular": null,
@@ -71,7 +72,7 @@
 
     { "korean": "도", "english": ["also", "too"], "pos": "particle", "irregular": null,
       "notes": "Replaces 은/는 rather than stacking with it." },
-    { "korean": "은/는", "english": ["topic particle (\"as for\")"], "pos": "particle", "irregular": null,
+    { "korean": "은/는", "english": ["topic particle ('as for')"], "pos": "particle", "irregular": null,
       "notes": "은 after a consonant, 는 after a vowel." },
     { "korean": "이/가", "english": ["subject particle"], "pos": "particle", "irregular": null,
       "notes": "이 after a consonant, 가 after a vowel. Often dropped in conversation." },
@@ -121,10 +122,10 @@
     { "kind": "fill_blank", "grammarPoint": "g1-1-equation", "prompt": "저는 소피아___.", "answer": ["예요"] },
     { "kind": "fill_blank", "grammarPoint": "g1-2-also", "prompt": "스티브는 3학년이에요. 저___ 3학년이에요.", "answer": ["도"] },
     { "kind": "fill_blank", "grammarPoint": "g1-2-also", "prompt": "유미는 대학생이에요. 마이클___ 대학생이에요.", "answer": ["도"] },
-    { "kind": "fill_blank", "grammarPoint": "g1-3-nationality", "prompt": "중국 사람이에요. ___ 선생님이에요.", "answer": ["중국어"] },
-    { "kind": "fill_blank", "grammarPoint": "g1-3-nationality", "prompt": "미국 사람이에요. ___ 선생님이에요.", "answer": ["영어"] },
-    { "kind": "fill_blank", "grammarPoint": "g1-4-yes-no", "prompt": "일본 사람이에요? ___, 한국 사람이에요.", "answer": ["아니요"] },
-    { "kind": "fill_blank", "grammarPoint": "g1-4-yes-no", "prompt": "대학생이에요? ___, 대학생이에요.", "answer": ["네"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-3-nationality", "prompt": "중국 사람이에요. ___ 선생님이에요. (Chinese teacher)", "answer": ["중국어"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-3-nationality", "prompt": "미국 사람이에요. ___ 선생님이에요. (English teacher)", "answer": ["영어"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-4-yes-no", "prompt": "일본 사람이에요? ___, 한국 사람이에요.", "answer": ["아니요", "아뇨"] },
+    { "kind": "fill_blank", "grammarPoint": "g1-4-yes-no", "prompt": "대학생이에요? ___, 대학생이에요.", "answer": ["네", "예"] },
     { "kind": "fill_blank", "grammarPoint": "g1-5-negation", "prompt": "저는 4학년___ 아니에요.", "answer": ["이"] },
     { "kind": "fill_blank", "grammarPoint": "g1-5-negation", "prompt": "소피아 씨는 한국어 선생님이 ___.", "answer": ["아니에요"] },
     {
@@ -178,7 +179,7 @@
         },
         {
           "q": "1과 이름이 뭐예요?",
-          "reference": "인사예요. 1과 이름은 인사예요.",
+          "reference": "1과 이름은 인사예요.",
           "grammarPoints": ["g1-1-equation"]
         }
       ]
@@ -207,8 +208,8 @@
       "korean": "아, 안녕하세요. 반갑습니다. 이름이 뭐예요? 저는 수잔이에요. 4학년이에요. 일본 사람이에요? 아니요, 일본 사람이 아니에요. 미국 사람이에요. 아, 그래요.",
       "questions": [
         {
-          "q": "이름이 뭐예요?",
-          "reference": "수잔이에요. 저는 수잔이에요.",
+          "q": "4학년 학생 이름이 뭐예요?",
+          "reference": "수잔이에요.",
           "grammarPoints": ["g1-1-equation"]
         },
         {
