@@ -242,17 +242,22 @@ type SkillItem struct {
 	ItemID    int64  `json:"itemId"`
 	ChapterID int64  `json:"chapterId"`
 	// Text is the vocab word, exercise prompt or question.
-	Text    string `json:"text"`
-	Primary bool   `json:"primary"`
+	Text    string     `json:"text"`
+	Primary bool       `json:"primary"`
+	Record  ItemRecord `json:"record"`
 }
 
 // SkillItems lists the live items tagged with a skill, primary-tagged first.
 func (db *DB) SkillItems(ctx context.Context, slug string) ([]SkillItem, error) {
 	rows, err := db.QueryContext(ctx, `
+		WITH `+firstAttemptsByItem+`
 		SELECT i.item_type, i.item_id, i.rank = 0,
 		       COALESCE(v.chapter_id, e.chapter_id, p.chapter_id),
-		       COALESCE(v.korean, e.prompt, pq.q)
+		       COALESCE(v.korean, e.prompt, pq.q),
+		       COALESCE(st.n, 0), COALESCE(st.ok, 0), la.correct, la.created_at
 		FROM item_skills i
+		LEFT JOIN stats st ON st.item_type = i.item_type AND st.item_id = i.item_id
+		LEFT JOIN attempts la ON la.id = st.last_id
 		JOIN skills s ON s.id = i.skill_id
 		LEFT JOIN vocab v ON i.item_type = 'vocab' AND v.id = i.item_id AND v.retired_at IS NULL
 		LEFT JOIN exercises e ON i.item_type = 'exercise' AND e.id = i.item_id AND e.retired_at IS NULL
@@ -268,7 +273,8 @@ func (db *DB) SkillItems(ctx context.Context, slug string) ([]SkillItem, error) 
 	out := []SkillItem{}
 	for rows.Next() {
 		var it SkillItem
-		if err := rows.Scan(&it.ItemType, &it.ItemID, &it.Primary, &it.ChapterID, &it.Text); err != nil {
+		if err := rows.Scan(&it.ItemType, &it.ItemID, &it.Primary, &it.ChapterID, &it.Text,
+			&it.Record.Attempts, &it.Record.Correct, &it.Record.LastCorrect, &it.Record.LastAt); err != nil {
 			return nil, err
 		}
 		out = append(out, it)

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 
 import { api } from "../api";
+import { NextUp } from "../components/NextUp";
 import { ErrorBox, Loading, Page } from "../components/Page";
 
 export function ChaptersPage() {
@@ -12,10 +13,12 @@ export function ChaptersPage() {
 
   return (
     <Page>
-      <h1 className="mb-1 text-2xl font-semibold tracking-tight">Chapters</h1>
+      <h1 className="mb-1 text-2xl font-semibold tracking-tight">Lessons</h1>
       <p className="mb-6 text-sm text-stone-500">
-        In curriculum order. Opening a chapter assumes you know everything before it.
+        In curriculum order. Each lesson assumes everything before it.
       </p>
+
+      <NextUp />
 
       {isPending && <Loading what="chapters" />}
       {error && <ErrorBox error={error} />}

@@ -68,7 +68,7 @@ var StudyModes = []string{
 }
 
 func ValidMode(m string) bool {
-	if m == ModeReview {
+	if m == ModeReview || m == ModeSkillPractice {
 		return true
 	}
 	for _, s := range StudyModes {

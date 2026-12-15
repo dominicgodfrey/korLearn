@@ -1,113 +1,282 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { Link } from "react-router";
+import { useMemo } from "react";
+import { Link, useSearchParams } from "react-router";
 
 import { api, type Finding, type Skill, type SkillItem, type SkillStatus } from "../api";
-import { pct } from "../components/Charts";
+import { MasteryChart } from "../components/MasteryChart";
 import { ErrorBox, Loading, Page } from "../components/Page";
+import { SkillGraph } from "../components/SkillGraph";
+import {
+  KIND_LABEL,
+  STATUS_COLOR,
+  STATUS_LABEL,
+  ancestors,
+  deficitSet,
+  descendants,
+  lessonLabel,
+  pctText,
+  statusText,
+} from "../skillUi";
 
-const STATUS_STYLE: Record<SkillStatus, string> = {
-  solid: "border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950",
-  shaky: "border-amber-400 bg-amber-50 dark:border-amber-700 dark:bg-amber-950",
-  weak: "border-red-400 bg-red-50 dark:border-red-800 dark:bg-red-950",
-  untested: "border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-900",
-};
-
-const KIND_LABEL: Record<Skill["kind"], string> = {
-  grammar: "Grammar",
-  form: "Forms",
-  vocab: "Vocabulary",
-  listening: "Listening",
-};
+type View = "gaps" | "lineage" | "all";
 
 /**
- * The skill map: every skill by the lesson that teaches it, colored by
- * mastery, with the diagnosis on top. The diagnosis is the point of the page —
- * the map is there so you can see why it says what it says.
+ * Skills: where you stand, what is holding you back, and why.
+ *
+ * The page reads top to bottom as the questions a tutor would answer: how am
+ * I doing overall, where should I start, how do my gaps connect, and what
+ * exactly is in each skill. The graph is the middle of that, not the point of
+ * it — the "start here" list is what most visits need.
  */
 export function SkillsPage() {
   const map = useQuery({ queryKey: ["skills"], queryFn: api.skills });
-  const [selected, setSelected] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const selected = params.get("focus");
+  const view: View = (params.get("view") as View) ?? "gaps";
 
-  const byId = new Map((map.data?.skills ?? []).map((s) => [s.id, s]));
+  const set = (key: string, value: string | null) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (value === null) next.delete(key);
+        else next.set(key, value);
+        return next;
+      },
+      { replace: true },
+    );
+
+  const skills = useMemo(() => map.data?.skills ?? [], [map.data]);
+  const findings = useMemo(() => map.data?.diagnosis ?? [], [map.data]);
+  const byId = useMemo(() => new Map(skills.map((s) => [s.id, s])), [skills]);
+
+  const gaps = useMemo(() => deficitSet(findings, skills), [findings, skills]);
+  const fallback: View = gaps.size > 0 ? "gaps" : "all";
+  const effectiveView: View =
+    view === "lineage" ? (selected ? "lineage" : fallback) : view === "gaps" ? fallback : "all";
+
+  // What the graph draws, and which of it is only there for context: in the
+  // gaps view, the solid skills your gaps are built on, so a root is never
+  // shown floating free of what it rests on.
+  const { graphSkills, context } = useMemo(() => {
+    if (effectiveView === "all") return { graphSkills: skills.filter((s) => s.kind !== "vocab"), context: new Set<string>() };
+    if (effectiveView === "lineage" && selected) {
+      const keep = new Set([selected, ...ancestors(selected, byId), ...descendants(selected, skills)]);
+      return { graphSkills: skills.filter((s) => keep.has(s.id)), context: new Set<string>() };
+    }
+    const ctx = new Set<string>();
+    for (const id of gaps) for (const r of byId.get(id)?.requires ?? []) if (!gaps.has(r)) ctx.add(r);
+    return { graphSkills: skills.filter((s) => gaps.has(s.id) || ctx.has(s.id)), context: ctx };
+  }, [skills, gaps, byId, selected, effectiveView]);
+
+  // Choosing a skill from outside the graph opens its lineage: the tree of
+  // what it rests on and what rests on it.
+  const focusLineage = (id: string) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.set("focus", id);
+        next.set("view", "lineage");
+        return next;
+      },
+      { replace: true },
+    );
+  const roots = useMemo(
+    () => new Set(findings.filter((f) => f.kind === "root").map((f) => f.skill.skill)),
+    [findings],
+  );
 
   return (
-    <Page>
-      <h1 className="mb-1 text-2xl font-semibold tracking-tight">Skills</h1>
-      <p className="mb-6 text-sm text-stone-500">
-        Every pattern, form and word set, and what each one is built on. A miss counts against
-        every skill the item needs, weighted toward whichever looks weaker, so weak spots point
-        upstream to the thing that is actually missing.
+    <Page wide>
+      <h1 className="text-2xl font-semibold tracking-tight">Skills</h1>
+      <p className="mt-1 max-w-2xl text-sm text-stone-500">
+        Every pattern, form and word set in the course, and what each is built on. Misses are
+        traced upstream, so what you see here points at the cause, not the symptom.
       </p>
 
       {map.error && <ErrorBox error={map.error} />}
       {map.isPending && <Loading what="skills" />}
 
-      {map.data && map.data.skills.length === 0 && (
-        <p className="text-sm text-stone-500">
+      {map.data && skills.length === 0 && (
+        <p className="mt-6 text-sm text-stone-500">
           No skill map loaded. Add a <code>skills.json</code> next to your lessons.
         </p>
       )}
 
-      {map.data && map.data.skills.length > 0 && (
+      {map.data && skills.length > 0 && (
         <>
-          <Diagnosis findings={map.data.diagnosis} byId={byId} onPick={setSelected} />
-          {selected && byId.get(selected) && (
-            <SkillDetail
-              skill={byId.get(selected)!}
-              all={map.data.skills}
-              onPick={setSelected}
-              onClose={() => setSelected(null)}
-            />
-          )}
-          <SkillGrid skills={map.data.skills} selected={selected} onPick={setSelected} />
+          <Summary skills={skills} />
+          <StartHere findings={findings} byId={byId} onFocus={focusLineage} />
+
+          <section className="mt-12">
+            <div className="mb-3 flex flex-wrap items-center gap-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+                How it connects
+              </h2>
+              <Segmented
+                value={effectiveView}
+                onChange={(v) => set("view", v)}
+                options={[
+                  { value: "gaps", label: "Your gaps", disabled: gaps.size === 0 },
+                  { value: "lineage", label: "Selected skill", disabled: !selected },
+                  { value: "all", label: "Everything" },
+                ]}
+              />
+              <span className="text-xs text-stone-400">
+                Left is the foundation, right is what builds on it. Hover a skill to trace its
+                line.
+              </span>
+            </div>
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+              <div className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+                <SkillGraph
+                  skills={graphSkills}
+                  selected={selected}
+                  onSelect={(id) => set("focus", selected === id ? null : id)}
+                  roots={roots}
+                  context={context}
+                />
+                <Legend />
+              </div>
+              {selected && byId.get(selected) && (
+                <SkillPanel
+                  key={selected}
+                  skill={byId.get(selected)!}
+                  all={skills}
+                  onFocus={focusLineage}
+                  onClose={() => set("focus", null)}
+                />
+              )}
+            </div>
+          </section>
+
+          <AllSkills skills={skills} selected={selected} onFocus={focusLineage} />
         </>
       )}
     </Page>
   );
 }
 
-function Diagnosis({
+export function Dot({ status, size = 8 }: { status: SkillStatus; size?: number }) {
+  return (
+    <span
+      aria-hidden
+      className="inline-block shrink-0 rounded-full"
+      style={{ width: size, height: size, background: STATUS_COLOR[status] }}
+    />
+  );
+}
+
+const ORDER = ["weak", "shaky", "solid", "untested"] as const;
+
+function Summary({ skills }: { skills: Skill[] }) {
+  const counts = ORDER.map((st) => ({ st, n: skills.filter((s) => s.mastery.status === st).length }));
+  const total = skills.length;
+  return (
+    <section className="mt-8">
+      <div
+        className="flex h-2 gap-0.5 overflow-hidden rounded-full"
+        role="img"
+        aria-label={counts.map((c) => `${c.n} ${c.st}`).join(", ")}
+      >
+        {counts.map(
+          (c) =>
+            c.n > 0 && (
+              <div
+                key={c.st}
+                title={`${STATUS_LABEL[c.st]}: ${c.n}`}
+                style={{ flexGrow: c.n, background: STATUS_COLOR[c.st] }}
+                className={c.st === "untested" ? "opacity-40" : ""}
+              />
+            ),
+        )}
+      </div>
+      <dl className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2 text-sm">
+        {counts.map((c) => (
+          <div key={c.st} className="flex items-center gap-2">
+            <Dot status={c.st} />
+            <dt className="text-stone-500">{STATUS_LABEL[c.st]}</dt>
+            <dd className="font-medium tabular-nums">{c.n}</dd>
+          </div>
+        ))}
+        <div className="ml-auto text-stone-400 tabular-nums">{total} skills</div>
+      </dl>
+    </section>
+  );
+}
+
+function StartHere({
   findings,
   byId,
-  onPick,
+  onFocus,
 }: {
   findings: Finding[];
   byId: Map<string, Skill>;
-  onPick: (id: string) => void;
+  onFocus: (id: string) => void;
 }) {
   const title = (id: string) => byId.get(id)?.title ?? id;
+  const top = findings.slice(0, 3);
   return (
-    <section className="mb-8">
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
-        Work on next
-      </h2>
-      {findings.length === 0 ? (
-        <p className="text-sm text-stone-500">
-          Nothing flagged. Weak spots appear here once a skill has a few misses behind it.
+    <section className="mt-10">
+      <div className="mb-3 flex items-center gap-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Start here</h2>
+        {top.length > 0 && (
+          <Link
+            to="/practice"
+            className="ml-auto rounded-md bg-stone-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
+          >
+            Practise these
+          </Link>
+        )}
+      </div>
+      {top.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-stone-300 px-5 py-6 text-sm text-stone-500 dark:border-stone-700">
+          Nothing flagged yet. Weak spots appear here once a skill has a few misses behind it, and
+          they point at the most basic thing that is missing.
         </p>
       ) : (
-        <ol className="space-y-2">
-          {findings.slice(0, 8).map((f) => (
+        <ol className="grid gap-3 md:grid-cols-3">
+          {top.map((f, i) => (
             <li
               key={f.kind + f.skill.skill}
-              className={`rounded-md border px-4 py-3 text-sm ${STATUS_STYLE[f.skill.status]}`}
+              className="flex flex-col rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
             >
-              <button className="font-medium hover:underline" onClick={() => onPick(f.skill.skill)}>
+              <div className="text-xs text-stone-500">
+                <span className="tabular-nums">{i + 1}</span>
+                <span className="mx-1.5">·</span>
+                {f.kind === "probe" ? "Worth checking" : "Likely root cause"}
+              </div>
+              <button
+                onClick={() => onFocus(f.skill.skill)}
+                className="font-korean mt-1.5 text-left text-lg font-medium hover:underline"
+              >
                 {title(f.skill.skill)}
               </button>
-              <span className="ml-2 text-xs text-stone-500">
+              <div className="mt-1 flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
+                <Dot status={f.skill.status} />
                 {f.kind === "probe"
-                  ? "never practised"
-                  : `${pct(f.skill.mastery)} over ${f.skill.attempts} attempt${f.skill.attempts === 1 ? "" : "s"}`}
-              </span>
-              <p className="mt-1 text-stone-600 dark:text-stone-300">
-                {f.kind === "probe"
-                  ? "Untested, and it sits under skills you are missing. A few items here will show whether it is the cause."
-                  : f.explains.length > 0
-                    ? `Likely cause of trouble with ${f.explains.map(title).join(", ")}.`
-                    : "Weak on its own; what it builds on looks fine."}
+                  ? "Never practised"
+                  : `${statusText(f.skill)} over ${f.skill.attempts} answer${f.skill.attempts === 1 ? "" : "s"}`}
+              </div>
+              <p className="mt-3 flex-1 text-sm text-stone-600 dark:text-stone-300">
+                {f.kind === "probe" ? (
+                  <>It sits under skills you are missing. A few items will show whether it is the cause.</>
+                ) : f.explains.length > 0 ? (
+                  <>
+                    Probably why{" "}
+                    <span className="font-korean">{f.explains.slice(0, 3).map(title).join(", ")}</span>
+                    {f.explains.length > 3 ? ` and ${f.explains.length - 3} more` : ""}{" "}
+                    {f.explains.length === 1 ? "is" : "are"} slipping.
+                  </>
+                ) : (
+                  <>Weak on its own. What it builds on looks fine, so practise it directly.</>
+                )}
               </p>
+              <Link
+                to={`/practice?skill=${encodeURIComponent(f.skill.skill)}`}
+                className="mt-4 self-start text-sm font-medium hover:underline"
+              >
+                Practise this →
+              </Link>
             </li>
           ))}
         </ol>
@@ -116,168 +285,250 @@ function Diagnosis({
   );
 }
 
-function SkillGrid({
-  skills,
-  selected,
-  onPick,
+function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
 }: {
-  skills: Skill[];
-  selected: string | null;
-  onPick: (id: string) => void;
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string; disabled?: boolean }[];
 }) {
-  // Group by lesson, keeping server order (teaching order).
-  const lessons: { key: string; label: string; chapterId: number | null; skills: Skill[] }[] = [];
-  for (const s of skills) {
-    const key = s.chapterId == null ? "none" : String(s.chapterId);
-    let group = lessons.find((l) => l.key === key);
-    if (!group) {
-      group = {
-        key,
-        label: s.chapterId == null ? "Across lessons" : `${s.book} · Lesson ${s.lessonNo}`,
-        chapterId: s.chapterId,
-        skills: [],
-      };
-      lessons.push(group);
-    }
-    group.skills.push(s);
-  }
-
   return (
-    <section className="space-y-6">
-      {lessons.map((l) => (
-        <div key={l.key}>
-          <h2 className="mb-2 text-sm font-semibold text-stone-600 dark:text-stone-300">
-            {l.chapterId != null ? (
-              <Link to={`/chapters/${l.chapterId}`} className="hover:underline">
-                {l.label}
-              </Link>
-            ) : (
-              l.label
-            )}
-          </h2>
-          {(["grammar", "form", "vocab", "listening"] as const).map((kind) => {
-            const group = l.skills.filter((s) => s.kind === kind);
-            if (group.length === 0) return null;
-            return (
-              <div key={kind} className="mb-2 flex flex-wrap items-baseline gap-2">
-                <span className="w-24 shrink-0 text-xs uppercase tracking-wide text-stone-500">
-                  {KIND_LABEL[kind]}
-                </span>
-                {group.map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => onPick(s.id)}
-                    title={`${s.mastery.status} · ${pct(s.mastery.mastery)}`}
-                    className={`font-korean rounded border px-2 py-0.5 text-sm ${STATUS_STYLE[s.mastery.status]} ${
-                      selected === s.id ? "ring-2 ring-stone-500" : ""
-                    }`}
-                  >
-                    {s.title}
-                  </button>
-                ))}
-              </div>
-            );
-          })}
-        </div>
+    <div className="inline-flex rounded-lg border border-stone-200 bg-white p-0.5 text-sm dark:border-stone-800 dark:bg-stone-900">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          disabled={o.disabled}
+          onClick={() => onChange(o.value)}
+          className={[
+            "rounded-md px-3 py-1",
+            value === o.value
+              ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
+              : "text-stone-600 hover:text-stone-900 disabled:opacity-40 dark:text-stone-400",
+          ].join(" ")}
+        >
+          {o.label}
+        </button>
       ))}
-    </section>
+    </div>
   );
 }
 
-function SkillDetail({
+function Legend() {
+  return (
+    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-stone-100 pt-3 text-xs text-stone-500 dark:border-stone-800">
+      {ORDER.map((s) => (
+        <span key={s} className="flex items-center gap-1.5">
+          <Dot status={s} size={7} />
+          {STATUS_LABEL[s]}
+        </span>
+      ))}
+      <span className="ml-auto">Weak is under 60%, solid is 80% and up</span>
+    </div>
+  );
+}
+
+function SkillPanel({
   skill,
   all,
-  onPick,
+  onFocus,
   onClose,
 }: {
   skill: Skill;
   all: Skill[];
-  onPick: (id: string) => void;
+  onFocus: (id: string) => void;
   onClose: () => void;
 }) {
-  const items = useQuery({
-    queryKey: ["skillItems", skill.id],
-    queryFn: () => api.skillItems(skill.id),
+  const history = useQuery({
+    queryKey: ["skillHistory", skill.id],
+    queryFn: () => api.skillHistory(skill.id),
   });
-  const title = (id: string) => all.find((s) => s.id === id)?.title ?? id;
-  const usedBy = all.filter((s) => s.requires.includes(skill.id));
+  const items = useQuery({ queryKey: ["skillItems", skill.id], queryFn: () => api.skillItems(skill.id) });
+  const byId = new Map(all.map((s) => [s.id, s]));
+  const unlocks = all.filter((s) => s.requires.includes(skill.id));
 
   return (
-    <section className="mb-8 rounded-md border border-stone-300 px-4 py-3 text-sm dark:border-stone-700">
-      <div className="flex items-baseline gap-2">
-        <h2 className="font-korean text-lg font-medium">{skill.title}</h2>
-        <span className="text-xs text-stone-500">
-          {skill.mastery.status} · {pct(skill.mastery.mastery)} · {skill.mastery.attempts} attempts
-        </span>
-        <button className="ml-auto text-xs text-stone-500 hover:underline" onClick={onClose}>
-          close
+    <aside className="w-full shrink-0 rounded-xl border border-stone-200 bg-white p-5 lg:sticky lg:top-6 lg:w-96 dark:border-stone-800 dark:bg-stone-900">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0">
+          <p className="text-xs text-stone-500">
+            {KIND_LABEL[skill.kind]} · {lessonLabel(skill)}
+          </p>
+          <h3 className="font-korean mt-0.5 text-xl font-medium">{skill.title}</h3>
+        </div>
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="ml-auto text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+        >
+          ✕
         </button>
       </div>
-      {skill.summary && <p className="mt-1 text-stone-600 dark:text-stone-300">{skill.summary}</p>}
-      {skill.source && <p className="mt-1 text-xs text-stone-500">Source: {skill.source}</p>}
-      <Links label="Built on" ids={skill.requires} title={title} onPick={onPick} />
-      <Links label="Needed by" ids={usedBy.map((s) => s.id)} title={title} onPick={onPick} />
-      <div className="mt-3">
-        <span className="text-xs uppercase tracking-wide text-stone-500">Practice</span>
-        {items.isPending && <Loading what="items" />}
-        {items.data && items.data.length === 0 && (
-          <p className="text-stone-500">No study items are tagged with this skill yet.</p>
+
+      <div className="mt-3 flex items-center gap-2 text-sm">
+        <Dot status={skill.mastery.status} />
+        <span className="font-medium">{STATUS_LABEL[skill.mastery.status]}</span>
+        {skill.mastery.status !== "untested" && (
+          <span className="tabular-nums text-stone-500">
+            {pctText(skill.mastery.mastery)} · {skill.mastery.attempts} answers
+          </span>
         )}
+      </div>
+
+      {skill.summary && <p className="mt-3 text-sm text-stone-600 dark:text-stone-300">{skill.summary}</p>}
+
+      <div className="mt-4">{history.data && <MasteryChart points={history.data} />}</div>
+
+      <Related label="Built on" ids={skill.requires} byId={byId} onFocus={onFocus} empty="Nothing in the map." />
+      <Related label="Unlocks" ids={unlocks.map((s) => s.id)} byId={byId} onFocus={onFocus} empty="Nothing yet." />
+
+      <div className="mt-5">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Items</h4>
+        {items.isPending && <Loading what="items" />}
+        {items.data?.length === 0 && <p className="mt-1 text-sm text-stone-400">No items drill this skill yet.</p>}
         {items.data && items.data.length > 0 && <ItemList items={items.data} />}
       </div>
-    </section>
+
+      <div className="mt-5 flex items-center gap-4">
+        <Link
+          to={`/practice?skill=${encodeURIComponent(skill.id)}`}
+          className="rounded-md bg-stone-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900"
+        >
+          Practise
+        </Link>
+        {skill.source && <span className="text-xs text-stone-400">{skill.source}</span>}
+      </div>
+    </aside>
   );
 }
 
-function Links({
+function Related({
   label,
   ids,
-  title,
-  onPick,
+  byId,
+  onFocus,
+  empty,
 }: {
   label: string;
   ids: string[];
-  title: (id: string) => string;
-  onPick: (id: string) => void;
+  byId: Map<string, Skill>;
+  onFocus: (id: string) => void;
+  empty: string;
 }) {
-  if (ids.length === 0) return null;
   return (
-    <p className="mt-2">
-      <span className="mr-2 text-xs uppercase tracking-wide text-stone-500">{label}</span>
-      {ids.map((id, i) => (
-        <span key={id}>
-          {i > 0 && ", "}
-          <button className="font-korean hover:underline" onClick={() => onPick(id)}>
-            {title(id)}
-          </button>
-        </span>
-      ))}
-    </p>
+    <div className="mt-5">
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-500">{label}</h4>
+      {ids.length === 0 ? (
+        <p className="mt-1 text-sm text-stone-400">{empty}</p>
+      ) : (
+        <ul className="mt-1.5 space-y-1">
+          {ids.map((id) => {
+            const s = byId.get(id);
+            if (!s) return null;
+            return (
+              <li key={id}>
+                <button
+                  onClick={() => onFocus(id)}
+                  className="flex w-full items-center gap-2 text-left text-sm hover:underline"
+                >
+                  <Dot status={s.mastery.status} size={7} />
+                  <span className="font-korean truncate">{s.title}</span>
+                  <span className="ml-auto shrink-0 text-xs text-stone-400">{statusText(s.mastery)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
-const ITEM_ROUTE: Record<SkillItem["itemType"], string> = {
-  vocab: "learn",
-  exercise: "grammar",
-  passage_question: "comprehension",
-};
-
 function ItemList({ items }: { items: SkillItem[] }) {
+  // Misses first: they are why the skill looks the way it does.
+  const rank = (it: SkillItem) => (it.record.lastCorrect === false ? 0 : it.record.lastCorrect === null ? 1 : 2);
+  const sorted = [...items].sort((a, b) => rank(a) - rank(b));
   return (
-    <ul className="mt-1 space-y-1">
-      {items.slice(0, 12).map((it) => (
-        <li key={it.itemType + it.itemId} className="flex items-baseline gap-2">
-          <span className="font-korean">{it.text}</span>
-          {!it.primary && <span className="text-xs text-stone-400">(supporting)</span>}
-          <Link
-            to={`/chapters/${it.chapterId}/${ITEM_ROUTE[it.itemType]}`}
-            className="ml-auto text-xs text-stone-500 hover:underline"
+    <ul className="mt-1.5 max-h-64 space-y-1 overflow-y-auto pr-1">
+      {sorted.map((it) => (
+        <li key={it.itemType + it.itemId} className="flex items-baseline gap-2 text-sm">
+          <span
+            className={
+              it.record.lastCorrect === false
+                ? "text-red-600 dark:text-red-400"
+                : it.record.lastCorrect
+                  ? "text-green-700 dark:text-green-400"
+                  : "text-stone-300 dark:text-stone-600"
+            }
+            aria-label={
+              it.record.lastCorrect === null ? "not tried" : it.record.lastCorrect ? "last right" : "last wrong"
+            }
           >
-            open
-          </Link>
+            {it.record.lastCorrect === null ? "○" : it.record.lastCorrect ? "✓" : "✕"}
+          </span>
+          <span className="font-korean min-w-0 truncate" title={it.text}>
+            {it.text}
+          </span>
+          {it.record.attempts > 0 && (
+            <span className="ml-auto shrink-0 text-xs tabular-nums text-stone-400">
+              {it.record.correct}/{it.record.attempts}
+            </span>
+          )}
         </li>
       ))}
-      {items.length > 12 && <li className="text-xs text-stone-500">and {items.length - 12} more</li>}
     </ul>
+  );
+}
+
+function AllSkills({
+  skills,
+  selected,
+  onFocus,
+}: {
+  skills: Skill[];
+  selected: string | null;
+  onFocus: (id: string) => void;
+}) {
+  const groups: { label: string; skills: Skill[] }[] = [];
+  for (const s of skills) {
+    const label = lessonLabel(s);
+    let g = groups.find((x) => x.label === label);
+    if (!g) groups.push((g = { label, skills: [] }));
+    g.skills.push(s);
+  }
+  return (
+    <section className="mt-14">
+      <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-stone-500">All skills</h2>
+      <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+        {groups.map((g) => (
+          <div key={g.label}>
+            <h3 className="mb-1.5 text-sm font-medium text-stone-700 dark:text-stone-300">{g.label}</h3>
+            <ul className="divide-y divide-stone-100 dark:divide-stone-800/70">
+              {g.skills.map((s) => (
+                <li key={s.id}>
+                  <button
+                    onClick={() => {
+                      onFocus(s.id);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className={`flex w-full items-center gap-2.5 rounded px-1 py-1.5 text-left text-sm hover:bg-stone-100 dark:hover:bg-stone-900 ${
+                      selected === s.id ? "font-medium" : ""
+                    }`}
+                  >
+                    <Dot status={s.mastery.status} size={7} />
+                    <span className="font-korean truncate">{s.title}</span>
+                    <span className="ml-auto shrink-0 text-xs text-stone-400">{KIND_LABEL[s.kind]}</span>
+                    <span className="w-24 shrink-0 text-right text-xs tabular-nums text-stone-500">
+                      {statusText(s.mastery)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

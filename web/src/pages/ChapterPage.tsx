@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 
 import { api, type ChapterDetail, type ModuleProgress } from "../api";
 import { Sparkline } from "../components/Charts";
+import { LessonSkills } from "../components/LessonSkills";
 import { MODULE_ROUTES } from "../components/Module";
 import { ErrorBox, Loading, Page } from "../components/Page";
 import { MODULES, type ModuleSpec } from "../modules";
@@ -76,6 +77,8 @@ export function ChapterPage() {
           </span>
         )}
       </div>
+
+      <LessonSkills chapterId={c.id} />
 
       <div className="mt-8 mb-3 flex items-baseline justify-between">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">

@@ -181,3 +181,54 @@ func TestDiagnoseLocalWeaknessAndProbe(t *testing.T) {
 		t.Errorf("got %v", kinds)
 	}
 }
+
+func TestPlanForPutsWeakPrerequisitesFirst(t *testing.T) {
+	g, err := Resolve(lessons(), baseSkills())
+	if err != nil {
+		t.Fatal(err)
+	}
+	est := Mastery(attempts(itemForm, false, false), testTags, now)
+	steps := PlanFor(g, est, "eodo")
+	if len(steps) != 2 || steps[0].Skill != "eo-a" || steps[0].Reason != ReasonFoundation || steps[1].Skill != "eodo" {
+		t.Fatalf("got %+v", steps)
+	}
+	// A solid prerequisite is skipped.
+	est = Mastery(attempts(itemForm, true, true, true, true, true), testTags, now)
+	if steps := PlanFor(g, est, "eodo"); len(steps) != 1 {
+		t.Fatalf("solid foundation should be skipped, got %+v", steps)
+	}
+}
+
+func TestAutoPlanOrdersRootBeforeFollowUps(t *testing.T) {
+	g, err := Resolve(lessons(), baseSkills())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var as []Attempt
+	as = append(as, attempts(itemForm, false, false, true)...)
+	as = append(as, attempts(itemEodo, false, false, false)...)
+	as = append(as, attempts(itemPast, false, false, false)...)
+	est := Mastery(as, testTags, now)
+	steps := AutoPlan(g, est, Diagnose(g, est), 3)
+	var got []string
+	for _, s := range steps {
+		got = append(got, s.Skill+":"+s.Reason)
+	}
+	if strings.Join(got, " ") != "eo-a:weak spot eodo:follow-up past2:follow-up" {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestHistoryReplaysByDay(t *testing.T) {
+	day1 := now.Add(-48 * time.Hour)
+	as := []Attempt{
+		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: false, At: day1},
+		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: false, At: day1.Add(time.Minute)},
+		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: true, At: now},
+		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: true, At: now.Add(time.Minute)},
+	}
+	pts := History(as, testTags, "eo-a")
+	if len(pts) != 2 || pts[0].Status != StatusWeak || pts[1].Mastery <= pts[0].Mastery {
+		t.Fatalf("got %+v", pts)
+	}
+}

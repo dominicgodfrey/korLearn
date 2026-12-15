@@ -12,7 +12,6 @@ func lessonJSON(book string, pos int) string {
 		`,"title":"t","intro":"i","vocab":[]}`
 }
 
-
 func TestLoadDirsMergesAndSkipsSkillMaps(t *testing.T) {
 	public := fstest.MapFS{
 		"a/L01.json":  {Data: []byte(lessonJSON("A", 2))},

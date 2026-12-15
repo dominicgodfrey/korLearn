@@ -182,3 +182,8 @@ korlearn lint content ../korlearn-content
 
 Positions are global across every directory, so a collision between the two is
 still an error.
+
+When a lesson has no written source and its content is inferred (for example
+from the course audio alone), say so in the lesson `intro` and start every
+`source` with "Inferred from", so a learner or teacher can tell it apart from
+content taken from the book.

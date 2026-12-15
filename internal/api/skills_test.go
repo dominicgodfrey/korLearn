@@ -105,3 +105,41 @@ func TestSkillsEndpoint(t *testing.T) {
 		t.Errorf("eo-a items = %+v", items)
 	}
 }
+
+func TestPracticeAndHistoryEndpoints(t *testing.T) {
+	srv := newSkillServer(t)
+
+	var p Practice
+	if code := get(t, srv, "/api/practice?skill=eodo", &p); code != http.StatusOK {
+		t.Fatalf("status = %d", code)
+	}
+	// Untested foundation first, then the target.
+	if len(p.Steps) != 2 || p.Steps[0].Skill != "eo-a" || p.Steps[1].Skill != "eodo" {
+		t.Fatalf("steps = %+v", p.Steps)
+	}
+	if p.Steps[1].Items[0].Prompt != "먹___ 돼요" || p.Steps[1].Items[0].Answer[0] != "어도" {
+		t.Errorf("item = %+v", p.Steps[1].Items[0])
+	}
+	if code := get(t, srv, "/api/practice?skill=nope", nil); code != http.StatusNotFound {
+		t.Errorf("unknown skill status = %d", code)
+	}
+
+	// A practice session has no chapter.
+	var s struct {
+		ID int64 `json:"id"`
+	}
+	if code := post(t, srv, "/api/sessions", `{"mode":"skill_practice"}`, &s); code != http.StatusCreated {
+		t.Fatalf("create practice session = %d", code)
+	}
+	post(t, srv, "/api/attempts", fmt.Sprintf(`{"sessionId":%d,"itemType":"exercise","itemId":1,"stage":"typed","correct":false,"originalCorrect":false,"userAnswer":"x","rubric":null,"elapsedMs":0}`, s.ID), nil)
+
+	var hist []skills.Point
+	if code := get(t, srv, "/api/skills/eo-a/history", &hist); code != http.StatusOK || len(hist) != 1 {
+		t.Fatalf("history = %d %+v", code, hist)
+	}
+	var items []store.SkillItem
+	get(t, srv, "/api/skills/eo-a/items", &items)
+	if items[0].Record.Attempts != 1 || items[0].Record.LastCorrect == nil || *items[0].Record.LastCorrect {
+		t.Errorf("record = %+v", items[0].Record)
+	}
+}

@@ -24,7 +24,7 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	}
 	if !store.ValidMode(req.Mode) {
 		writeError(w, http.StatusBadRequest,
-			"mode must be one of "+strings.Join(store.StudyModes, ", ")+", or "+store.ModeReview, nil)
+			"mode must be one of "+strings.Join(store.StudyModes, ", ")+", "+store.ModeReview+" or "+store.ModeSkillPractice, nil)
 		return
 	}
 

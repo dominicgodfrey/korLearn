@@ -180,7 +180,7 @@ function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
  * was completed without a single wrong pair — otherwise "matching" would score
  * 100% for anyone willing to click every combination.
  */
-function Matching({
+export function Matching({
   exercise,
   onDone,
 }: {

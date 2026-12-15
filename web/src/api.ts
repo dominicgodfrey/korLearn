@@ -13,6 +13,9 @@ export const STUDY_MODES = [
 
 export type StudyMode = (typeof STUDY_MODES)[number];
 
+/** Every session mode: the chapter modules, plus cross-chapter skill practice. */
+export type SessionMode = StudyMode | "skill_practice";
+
 export interface Chapter {
   id: number;
   book: string;
@@ -228,12 +231,52 @@ export interface SkillMap {
   diagnosis: Finding[];
 }
 
+export interface ItemRecord {
+  attempts: number;
+  correct: number;
+  lastCorrect: boolean | null;
+  lastAt: string | null;
+}
+
 export interface SkillItem {
   itemType: "vocab" | "exercise" | "passage_question";
   itemId: number;
   chapterId: number;
   text: string;
   primary: boolean;
+  record: ItemRecord;
+}
+
+export interface MasteryPoint {
+  day: string;
+  mastery: number;
+  evidence: number;
+  status: SkillStatus;
+}
+
+/** An exercise, or a vocab word drilled as typed recall (kind "recall"). */
+export interface PracticeItem {
+  itemType: "vocab" | "exercise";
+  itemId: number;
+  chapterId: number;
+  kind: ExerciseKind | "recall";
+  prompt: string;
+  answer: string[];
+  payload: { pairs?: [string, string][]; source?: string } | null;
+  primary: boolean;
+  record: ItemRecord;
+}
+
+export interface PracticeStep {
+  skill: string;
+  reason: "foundation" | "target" | "weak spot" | "check" | "follow-up";
+  title: string;
+  mastery: SkillMastery;
+  items: PracticeItem[];
+}
+
+export interface Practice {
+  steps: PracticeStep[];
 }
 
 async function get<T>(path: string): Promise<T> {
@@ -272,6 +315,10 @@ export const api = {
   weakItems: (limit = 10) => get<WeakItem[]>(`/api/stats/weak?limit=${limit}`),
   weakGrammar: (limit = 10) => get<WeakGrammarPoint[]>(`/api/stats/grammar?limit=${limit}`),
   skills: () => get<SkillMap>("/api/skills"),
+  skillHistory: (slug: string) =>
+    get<MasteryPoint[]>(`/api/skills/${encodeURIComponent(slug)}/history`),
+  practice: (skill?: string) =>
+    get<Practice>(skill ? `/api/practice?skill=${encodeURIComponent(skill)}` : "/api/practice"),
   skillItems: (slug: string) => get<SkillItem[]>(`/api/skills/${encodeURIComponent(slug)}/items`),
   calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
 
@@ -283,7 +330,7 @@ export const api = {
   grade: (questionId: number, answer: string) =>
     post<Rubric>("/api/grade", { questionId, answer }),
 
-  startSession: (chapterId: number, mode: StudyMode) =>
+  startSession: (chapterId: number | null, mode: SessionMode) =>
     post<{ id: number }>("/api/sessions", { chapterId, mode }),
   recordAttempt: (a: AttemptInput) => post<{ id: number }>("/api/attempts", a),
   endSession: (id: number) =>

@@ -364,8 +364,25 @@ or shaky skills become findings ("root"), each listing the weak skills it likely
 prerequisites of a root become "probe" findings: a suggestion to check, never an assumption. Shaky
 skills with nothing failing below them are ordinary learning and are not flagged.
 
-**Surface.** `GET /api/skills` (graph + mastery + diagnosis), `GET /api/skills/{id}/items` (what to
-practice), and a Skills page: "work on next" on top, the map by lesson below, colored by status.
+**Surface.** `GET /api/skills` (graph + mastery + diagnosis), `GET /api/skills/{id}/items` (each
+item with the learner's record on it), `GET /api/skills/{id}/history` (mastery replayed day by
+day), and `GET /api/practice[?skill=]` (a practice plan).
+
+- *Skills page.* A status summary, the top root causes as "start here" cards, and a layered graph
+  (foundations left, what builds on them right) with three views: your gaps plus their direct
+  prerequisites, one skill's lineage (everything upstream and downstream of it), or everything.
+  Hovering traces a skill's line. A side panel shows the mastery history chart, what it is built
+  on and unlocks, and every tagged item with the learner's record.
+- *Targeted practice.* `skills.PlanFor` orders a skill's non-solid ancestors before the skill
+  itself; with no skill given, `AutoPlan` drills the diagnosis (each root, then its follow-ups,
+  so the session ends by checking whether fixing the root helped). Items per step favour the
+  skill's own items, then last-missed, then never-tried, then oldest. Sessions run in mode
+  `skill_practice` and the end screen shows each step's mastery before and after.
+- *Lessons.* The lesson list opens with the single most useful fix ("next up"). Each lesson shows
+  its skills with status and the earlier skills it rests on, weakest first.
+
+Status colours are the reserved good / warning / critical palette and always sit beside a text
+label.
 
 **Content stays separable.** Book-derived content (vocab lists, workbook sentences, transcripts)
 belongs to the publisher and does not go in this public repo. `-content` is repeatable:
