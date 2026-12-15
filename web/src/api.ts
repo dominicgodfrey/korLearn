@@ -40,8 +40,29 @@ export interface ChapterCounts {
   passages: number;
 }
 
+export type FigureKind = "letters" | "table" | "scene" | "tree" | "timeline";
+
+export interface Figure {
+  id: string;
+  kind: FigureKind;
+  title: string;
+  caption?: string;
+  data: unknown;
+}
+
+/** Extras an exercise can carry: a figure to answer from, a sound to listen to. */
+export interface ExercisePayload {
+  pairs?: [string, string][];
+  source?: string;
+  /** Id of a figure in the same chapter. */
+  figure?: string;
+  /** Korean to play; the prompt is answered from what is heard. */
+  speak?: string;
+}
+
 export interface ChapterDetail extends Chapter {
   intro: string;
+  figures: Figure[];
   counts: ChapterCounts;
   progress: ModuleProgress[];
 }
@@ -95,7 +116,7 @@ export interface Exercise {
   grammarPointSlug: string;
   prompt: string;
   answer: string[];
-  payload: { pairs?: [string, string][] } | null;
+  payload: ExercisePayload | null;
 }
 
 export interface PassageQuestion {
@@ -192,7 +213,7 @@ export interface Rubric {
  * message worth showing. Throwing the bare status instead would turn every
  * failure into "500" on screen.
  */
-export type SkillKind = "grammar" | "form" | "vocab" | "listening";
+export type SkillKind = "grammar" | "form" | "vocab" | "listening" | "script";
 export type SkillStatus = "untested" | "weak" | "shaky" | "solid";
 
 export interface SkillMastery {
@@ -262,7 +283,7 @@ export interface PracticeItem {
   kind: ExerciseKind | "recall";
   prompt: string;
   answer: string[];
-  payload: { pairs?: [string, string][]; source?: string } | null;
+  payload: ExercisePayload | null;
   primary: boolean;
   record: ItemRecord;
 }

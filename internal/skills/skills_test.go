@@ -199,6 +199,25 @@ func TestPlanForPutsWeakPrerequisitesFirst(t *testing.T) {
 	}
 }
 
+func TestPlanForChecksOnlyDirectUntestedPrerequisites(t *testing.T) {
+	// A chain root → mid → eo-a → eodo with nothing tried: only eo-a, the
+	// direct prerequisite, is checked. A long untested chain must not fill
+	// the session before the target is reached.
+	list := append(baseSkills(),
+		Skill{ID: "root", Kind: KindScript, Title: "root"},
+		Skill{ID: "mid", Kind: KindScript, Title: "mid", Requires: []string{"root"}},
+	)
+	list[0].Requires = []string{"mid"}
+	g, err := Resolve(lessons(), list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := PlanFor(g, map[string]Estimate{}, "eodo")
+	if len(steps) != 2 || steps[0].Skill != "eo-a" || steps[0].Reason != ReasonProbe || steps[1].Skill != "eodo" {
+		t.Fatalf("got %+v", steps)
+	}
+}
+
 func TestAutoPlanOrdersRootBeforeFollowUps(t *testing.T) {
 	g, err := Resolve(lessons(), baseSkills())
 	if err != nil {

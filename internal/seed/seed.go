@@ -51,6 +51,28 @@ type Lesson struct {
 	GrammarPoints  []GrammarPoint `json:"grammarPoints,omitempty"`
 	Exercises      []Exercise     `json:"exercises,omitempty"`
 	Passages       []Passage      `json:"passages,omitempty"`
+	// Figures are visual references for the lesson: a letter chart, a map to
+	// answer location questions from, a family tree, a table of numbers. An
+	// exercise points at one with payload.figure to be answered from it.
+	Figures []Figure `json:"figures,omitempty"`
+}
+
+// Figure kinds the frontend knows how to draw. Data is kind-specific and
+// stored opaquely, like an exercise payload.
+var FigureKinds = map[string]bool{
+	"letters":  true, // a grid of letters or syllables, each with its sound
+	"table":    true, // rows and columns of text
+	"scene":    true, // labelled places on a plan, for location words
+	"tree":     true, // people in generations, for kinship terms
+	"timeline": true, // events through a day or week
+}
+
+type Figure struct {
+	ID      string          `json:"id"`
+	Kind    string          `json:"kind"`
+	Title   string          `json:"title"`
+	Caption string          `json:"caption,omitempty"`
+	Data    json.RawMessage `json:"data"`
 }
 
 // Vocab is one dictionary entry. The grammatical metadata is carried from the
@@ -184,6 +206,21 @@ func (l Lesson) validate() error {
 	}
 	if l.Position < 1 {
 		bad("position must be >= 1, got %d", l.Position)
+	}
+
+	seenFigure := make(map[string]bool, len(l.Figures))
+	for i, f := range l.Figures {
+		switch {
+		case strings.TrimSpace(f.ID) == "":
+			bad("figures[%d]: id is empty", i)
+		case seenFigure[f.ID]:
+			bad("figures[%d]: duplicate id %q", i, f.ID)
+		case !FigureKinds[f.Kind]:
+			bad("figures[%d]: unknown kind %q", i, f.Kind)
+		case len(f.Data) == 0 || !json.Valid(f.Data):
+			bad("figures[%d]: data must be JSON", i)
+		}
+		seenFigure[f.ID] = true
 	}
 
 	seenKorean := make(map[string]int, len(l.Vocab))

@@ -48,15 +48,16 @@ func (db *DB) LoadLessons(ctx context.Context, lessons []seed.Lesson) error {
 func loadLesson(ctx context.Context, tx *sql.Tx, l seed.Lesson, now string) error {
 	var chapterID int64
 	err := tx.QueryRowContext(ctx, `
-		INSERT INTO chapters (book, lesson_no, position, title, intro, retired_at)
-		VALUES (?, ?, ?, ?, ?, NULL)
+		INSERT INTO chapters (book, lesson_no, position, title, intro, figures, retired_at)
+		VALUES (?, ?, ?, ?, ?, ?, NULL)
 		ON CONFLICT (book, lesson_no) DO UPDATE SET
 			position   = excluded.position,
 			title      = excluded.title,
 			intro      = excluded.intro,
+			figures    = excluded.figures,
 			retired_at = NULL
 		RETURNING id`,
-		l.Book, l.LessonNo, l.Position, l.Title, l.Intro,
+		l.Book, l.LessonNo, l.Position, l.Title, l.Intro, figuresJSON(l.Figures),
 	).Scan(&chapterID)
 	if err != nil {
 		return fmt.Errorf("upsert chapter: %w", err)
@@ -177,4 +178,17 @@ func loadLesson(ctx context.Context, tx *sql.Tx, l seed.Lesson, now string) erro
 	}
 
 	return nil
+}
+
+// figuresJSON stores a lesson's figures as given; an absent list is "[]" so
+// the API always returns an array.
+func figuresJSON(f []seed.Figure) string {
+	if len(f) == 0 {
+		return "[]"
+	}
+	b, err := json.Marshal(f)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
 }

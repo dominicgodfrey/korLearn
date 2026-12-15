@@ -1,0 +1,785 @@
+{
+  "schemaVersion": 3,
+  "book": "Hangul",
+  "lesson": 3,
+  "position": 3,
+  "title": "받침과 발음 — Final consonants and sound changes",
+  "intro": "A consonant under the vowel is a final consonant (받침). Many letters can sit there, but they collapse to just seven sounds. Then the rules that make spoken Korean differ from spelling: a final consonant slides onto a following vowel (음악 sounds like 으막), and consonants that meet change each other (합니다 sounds like 함니다). Once these are in place you can read anything aloud. Written for korLearn, not from the textbook.",
+  "allowExtra": [
+    "음악",
+    "한국어",
+    "목요일",
+    "일요일",
+    "단어",
+    "이름이",
+    "합니다",
+    "감사합니다",
+    "한국말",
+    "작년",
+    "십만",
+    "좋다",
+    "축하",
+    "입학",
+    "학교",
+    "식당",
+    "학생",
+    "앉다",
+    "읽다",
+    "많다",
+    "옷이",
+    "꽃이",
+    "으막",
+    "모교일",
+    "이료일",
+    "다너",
+    "오시",
+    "함니다",
+    "한궁말",
+    "장년",
+    "조타",
+    "추카",
+    "학꾜",
+    "식땅",
+    "안따",
+    "익따",
+    "꼬치",
+    "한구거",
+    "감사함니다",
+    "닥",
+    "갑",
+    "으마글",
+    "조아함니다"
+  ],
+  "vocab": [
+    {
+      "korean": "밥",
+      "english": [
+        "rice",
+        "meal"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "문",
+      "english": [
+        "door"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "산",
+      "english": [
+        "mountain"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "강",
+      "english": [
+        "river"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "곰",
+      "english": [
+        "bear"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "별",
+      "english": [
+        "star"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "눈",
+      "english": [
+        "eye",
+        "snow"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "숲",
+      "english": [
+        "forest"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "낮",
+      "english": [
+        "daytime"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "부엌",
+      "english": [
+        "kitchen"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "빛",
+      "english": [
+        "light"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "닭",
+      "english": [
+        "chicken"
+      ],
+      "pos": "noun"
+    },
+    {
+      "korean": "값",
+      "english": [
+        "price"
+      ],
+      "pos": "noun"
+    }
+  ],
+  "grammarPoints": [
+    {
+      "id": "hg-batchim",
+      "title": "Final consonants: seven sounds",
+      "explanation": "At the end of a syllable every consonant is said without release, and they fall into seven sounds: k (ㄱ ㅋ ㄲ), n (ㄴ), t (ㄷ ㅅ ㅆ ㅈ ㅊ ㅌ ㅎ), l (ㄹ), m (ㅁ), p (ㅂ ㅍ), ng (ㅇ). So 낮, 낫 and 낟 all sound like 낟, and 부엌 ends in k.",
+      "example": {
+        "korean": "밥 · 문 · 산 · 강 · 곰 · 별",
+        "english": "bap · mun · san · gang · gom · byeol"
+      }
+    },
+    {
+      "id": "hg-liaison",
+      "title": "Linking: the final consonant moves to the next vowel",
+      "explanation": "When a final consonant is followed by a syllable starting with silent ㅇ, it is said as the start of that syllable: 음악 → [으막], 한국어 → [한구거]. ㅇ at the end stays put (강아지 is 강-아-지).",
+      "example": {
+        "korean": "한국어 [한구거]",
+        "english": "Korean language"
+      }
+    },
+    {
+      "id": "hg-sound-changes",
+      "title": "Sound changes: nasalization, ㅎ and tensing",
+      "explanation": "Before ㄴ or ㅁ, a final k/t/p sound becomes ng/n/m: 합니다 → [함니다], 한국말 → [한궁말]. ㅎ next to ㄱ ㄷ ㅂ ㅈ makes them aspirated: 좋다 → [조타], 축하 → [추카]. After k/t/p, a following ㄱ ㄷ ㅂ ㅅ ㅈ turns tense: 학교 → [학꾜], 식당 → [식땅].",
+      "example": {
+        "korean": "감사합니다 [감사함니다]",
+        "english": "Thank you."
+      }
+    },
+    {
+      "id": "hg-double-batchim",
+      "title": "Double final consonants: ㄺ ㅄ ㄵ ㄶ …",
+      "explanation": "Two letters under one vowel. Alone or before a consonant only one is said (닭 → [닥], 값 → [갑], 앉다 → [안따]); before a vowel both are heard, the second one linking over.",
+      "example": {
+        "korean": "닭 [닥] · 값 [갑]",
+        "english": "chicken · price"
+      }
+    },
+    {
+      "id": "hg-read",
+      "title": "Reading Hangul aloud",
+      "explanation": "Putting it together: read block by block, then apply linking and the sound changes across the boundary. The spelling stays the same; only the sound shifts.",
+      "example": {
+        "korean": "음악을 좋아합니다 [으마글 조아함니다]",
+        "english": "I like music."
+      }
+    }
+  ],
+  "exercises": [
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "부엌 ends in which sound? (k, t or p)",
+      "answer": [
+        "k"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "낮 ends in which sound? (k, t or p)",
+      "answer": [
+        "t"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "숲 ends in which sound? (k, t or p)",
+      "answer": [
+        "p"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "빛 ends in which sound? (k, t or p)",
+      "answer": [
+        "t"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "ㅂ ㅏ ㅂ → ___",
+      "answer": [
+        "밥"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "ㅅ ㅏ ㄴ → ___",
+      "answer": [
+        "산"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "ㄱ ㅗ ㅁ → ___",
+      "answer": [
+        "곰"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "ㄱ ㅏ ㅇ → ___",
+      "answer": [
+        "강"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "ㅂ ㅕ ㄹ → ___",
+      "answer": [
+        "별"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "Listen #28: write the syllable you hear.",
+      "answer": [
+        "밥"
+      ],
+      "payload": {
+        "speak": "밥",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "Listen #29: write the syllable you hear.",
+      "answer": [
+        "문"
+      ],
+      "payload": {
+        "speak": "문",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "Listen #30: write the syllable you hear.",
+      "answer": [
+        "강"
+      ],
+      "payload": {
+        "speak": "강",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "Listen #31: write the syllable you hear.",
+      "answer": [
+        "곰"
+      ],
+      "payload": {
+        "speak": "곰",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-batchim",
+      "prompt": "Listen #32: write the syllable you hear.",
+      "answer": [
+        "별"
+      ],
+      "payload": {
+        "speak": "별",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-liaison",
+      "prompt": "음악 is said [___]",
+      "answer": [
+        "으막"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-liaison",
+      "prompt": "한국어 is said [___]",
+      "answer": [
+        "한구거"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-liaison",
+      "prompt": "목요일 is said [___]",
+      "answer": [
+        "모교일"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-liaison",
+      "prompt": "일요일 is said [___]",
+      "answer": [
+        "이료일"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-liaison",
+      "prompt": "단어 is said [___]",
+      "answer": [
+        "다너"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-liaison",
+      "prompt": "옷이 is said [___]",
+      "answer": [
+        "오시"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-sound-changes",
+      "prompt": "합니다 is said [___]",
+      "answer": [
+        "함니다"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-sound-changes",
+      "prompt": "한국말 is said [___]",
+      "answer": [
+        "한궁말"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-sound-changes",
+      "prompt": "작년 is said [___]",
+      "answer": [
+        "장년"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-sound-changes",
+      "prompt": "좋다 is said [___]",
+      "answer": [
+        "조타"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-sound-changes",
+      "prompt": "축하 is said [___]",
+      "answer": [
+        "추카"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-sound-changes",
+      "prompt": "학교 is said [___]",
+      "answer": [
+        "학꾜"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-sound-changes",
+      "prompt": "식당 is said [___]",
+      "answer": [
+        "식땅"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-double-batchim",
+      "prompt": "닭 is said [___]",
+      "answer": [
+        "닥"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-double-batchim",
+      "prompt": "값 is said [___]",
+      "answer": [
+        "갑"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-double-batchim",
+      "prompt": "앉다 is said [___]",
+      "answer": [
+        "안따"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-double-batchim",
+      "prompt": "읽다 is said [___]",
+      "answer": [
+        "익따"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-read",
+      "prompt": "감사합니다 is said [___]",
+      "answer": [
+        "감사함니다"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-read",
+      "prompt": "꽃이 is said [___]",
+      "answer": [
+        "꼬치"
+      ],
+      "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-read",
+      "prompt": "Listen #33: write the 3-syllable word you hear.",
+      "answer": [
+        "한국어"
+      ],
+      "payload": {
+        "speak": "한국어",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-read",
+      "prompt": "Listen #34: write the 2-syllable word you hear.",
+      "answer": [
+        "학생"
+      ],
+      "payload": {
+        "speak": "학생",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-read",
+      "prompt": "Listen #35: write the 5-syllable word you hear.",
+      "answer": [
+        "감사합니다"
+      ],
+      "payload": {
+        "speak": "감사합니다",
+        "source": "Written for korLearn"
+      }
+    }
+  ],
+  "passages": [
+    {
+      "korean": "밥 · 문 · 산 · 강 · 곰 · 별 · 눈 · 숲 · 낮 · 부엌 · 빛 · 닭 · 값",
+      "questions": [
+        {
+          "q": "Which words mean 'rice', 'door' and 'mountain'?",
+          "reference": "밥, 문, 산",
+          "grammarPoints": [
+            "hg-batchim"
+          ]
+        },
+        {
+          "q": "Which words mean 'river', 'bear', 'star' and 'eye'?",
+          "reference": "강, 곰, 별, 눈"
+        },
+        {
+          "q": "Which words mean 'forest', 'daytime', 'kitchen' and 'light'? Which final sound does each end in?",
+          "reference": "숲 (p), 낮 (t), 부엌 (k), 빛 (t)",
+          "grammarPoints": [
+            "hg-batchim"
+          ]
+        },
+        {
+          "q": "Which words have two final consonants? How are they said?",
+          "reference": "닭 [닥], 값 [갑]",
+          "grammarPoints": [
+            "hg-double-batchim"
+          ]
+        },
+        {
+          "q": "How is 한국어 said, and why?",
+          "reference": "[한구거]: the final ㄱ links to the next vowel.",
+          "grammarPoints": [
+            "hg-liaison",
+            "hg-read"
+          ]
+        },
+        {
+          "q": "How is 합니다 said, and why?",
+          "reference": "[함니다]: final ㅂ before ㄴ becomes ㅁ.",
+          "grammarPoints": [
+            "hg-sound-changes"
+          ]
+        }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "id": "finals",
+      "kind": "table",
+      "title": "The seven final sounds",
+      "caption": "Many letters, seven sounds. Click a word to hear its ending.",
+      "data": {
+        "columns": [
+          "Sound",
+          "Letters at the bottom",
+          "Examples"
+        ],
+        "rows": [
+          [
+            "k",
+            "ㄱ ㅋ ㄲ",
+            "부엌 · 닭"
+          ],
+          [
+            "n",
+            "ㄴ",
+            "문 · 산 · 눈"
+          ],
+          [
+            "t",
+            "ㄷ ㅅ ㅆ ㅈ ㅊ ㅌ ㅎ",
+            "낮 · 빛"
+          ],
+          [
+            "l",
+            "ㄹ",
+            "별"
+          ],
+          [
+            "m",
+            "ㅁ",
+            "곰"
+          ],
+          [
+            "p",
+            "ㅂ ㅍ",
+            "밥 · 숲 · 값"
+          ],
+          [
+            "ng",
+            "ㅇ",
+            "강"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "changes",
+      "kind": "table",
+      "title": "Spelling vs. sound",
+      "caption": "Words you will meet in Beginning 1, written as spelled and as said.",
+      "data": {
+        "columns": [
+          "Rule",
+          "Spelled",
+          "Said"
+        ],
+        "rows": [
+          [
+            "Linking",
+            "음악",
+            "[으막]"
+          ],
+          [
+            "Linking",
+            "한국어",
+            "[한구거]"
+          ],
+          [
+            "Linking",
+            "목요일",
+            "[모교일]"
+          ],
+          [
+            "Nasalization",
+            "합니다",
+            "[함니다]"
+          ],
+          [
+            "Nasalization",
+            "한국말",
+            "[한궁말]"
+          ],
+          [
+            "Nasalization",
+            "작년",
+            "[장년]"
+          ],
+          [
+            "ㅎ aspiration",
+            "좋다",
+            "[조타]"
+          ],
+          [
+            "ㅎ aspiration",
+            "축하",
+            "[추카]"
+          ],
+          [
+            "Tensing",
+            "학교",
+            "[학꾜]"
+          ],
+          [
+            "Tensing",
+            "식당",
+            "[식땅]"
+          ],
+          [
+            "Tensing",
+            "학생",
+            "[학쌩]"
+          ],
+          [
+            "Double final",
+            "앉다",
+            "[안따]"
+          ],
+          [
+            "Double final",
+            "읽다",
+            "[익따]"
+          ],
+          [
+            "Double final",
+            "많다",
+            "[만타]"
+          ]
+        ]
+      }
+    }
+  ]
+}

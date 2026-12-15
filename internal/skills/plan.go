@@ -24,15 +24,33 @@ type Step struct {
 // untried prerequisites first, upstream before downstream, then the skill.
 // Solid prerequisites are skipped; drilling what you already know is the
 // opposite of targeted.
+// maxUntestedChecks caps how many untested direct prerequisites PlanFor checks.
+const maxUntestedChecks = 2
+
 func PlanFor(g *Graph, est map[string]Estimate, target string) []Step {
 	if _, ok := g.Get(target); !ok {
 		return nil
 	}
 	var steps []Step
+	// Weak and shaky ancestors are drilled however far upstream they are:
+	// evidence says they need it. Untested ones are only checked when they
+	// are direct prerequisites, a couple at a time; otherwise a skill deep in
+	// the course would spend the whole session on foundations nobody has
+	// shown a problem with (all of Hangul, for anything in Beginning 1).
+	sk, _ := g.Get(target)
+	direct := map[string]bool{}
+	for _, r := range sk.Requires {
+		direct[r] = true
+	}
+	checks := 0
 	for _, a := range g.Ancestors(target) {
 		e := lookup(est, a)
-		if e.Status != StatusSolid {
+		switch {
+		case e.Status == StatusWeak || e.Status == StatusShaky:
 			steps = append(steps, Step{Skill: a, Reason: ReasonFoundation})
+		case e.Status == StatusUntested && direct[a] && checks < maxUntestedChecks:
+			steps = append(steps, Step{Skill: a, Reason: ReasonProbe})
+			checks++
 		}
 	}
 	steps = append(steps, Step{Skill: target, Reason: ReasonTarget})

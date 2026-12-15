@@ -130,6 +130,16 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 	}
 
 	out := Practice{Steps: []PracticeStep{}}
+	// The skills a session is for get their items first: foundations share
+	// whatever is left, so a long chain of prerequisites can never crowd the
+	// target out of its own session.
+	focus := 0
+	for _, st := range steps {
+		if st.Reason == skills.ReasonTarget || st.Reason == skills.ReasonRoot {
+			focus++
+		}
+	}
+	otherBudget := max(itemsMax-focus*itemsForFocus, 0)
 	total := 0
 	for _, st := range steps {
 		if total >= itemsMax {
@@ -140,11 +150,15 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "could not read practice items", err)
 			return
 		}
-		n := itemsOther
-		if st.Reason == skills.ReasonTarget || st.Reason == skills.ReasonRoot {
+		isFocus := st.Reason == skills.ReasonTarget || st.Reason == skills.ReasonRoot
+		n := min(itemsOther, otherBudget)
+		if isFocus {
 			n = itemsForFocus
 		}
 		picked := pickItems(items, min(n, itemsMax-total))
+		if !isFocus {
+			otherBudget -= len(picked)
+		}
 		if len(picked) == 0 {
 			continue // a skill with nothing to drill yet cannot be practiced
 		}

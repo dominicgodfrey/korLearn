@@ -39,9 +39,10 @@ const (
 	KindForm      = "form"      // a conjugation or morphology rule: 어/아 stem, ㅂ irregular
 	KindVocab     = "vocab"     // a themed word set from one lesson
 	KindListening = "listening" // understanding speech: dictation, listening comprehension
+	KindScript    = "script"    // reading and writing Hangul: letters, blocks, sound changes
 )
 
-var kinds = []string{KindGrammar, KindForm, KindVocab, KindListening}
+var kinds = []string{KindGrammar, KindForm, KindVocab, KindListening, KindScript}
 
 // File is one skills.json.
 type File struct {

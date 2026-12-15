@@ -154,8 +154,38 @@ export function ModuleFrame({
   return <Page>{children}</Page>;
 }
 
-/** Speaks Korean text, and disappears once the sidecar proves absent. */
-export function SpeakButton({ text }: { text: string }) {
+/**
+ * Plays Korean text: the TTS sidecar when it is running, otherwise the
+ * browser's own Korean voice. Resolves false when neither can speak.
+ */
+let sidecarDown = false;
+export function speak(text: string): Promise<boolean> {
+  const browser = () => {
+    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+    if (!synth) return false;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "ko-KR";
+    u.rate = 0.85;
+    const voice = synth.getVoices().find((v) => v.lang.startsWith("ko"));
+    if (voice) u.voice = voice;
+    synth.cancel();
+    synth.speak(u);
+    return true;
+  };
+  if (sidecarDown) return Promise.resolve(browser());
+  return new Promise((resolve) => {
+    const audio = new Audio(api.ttsURL(text));
+    const fallback = () => {
+      sidecarDown = true;
+      resolve(browser());
+    };
+    audio.onerror = fallback;
+    audio.play().then(() => resolve(true), fallback);
+  });
+}
+
+/** Speaks Korean text, and disappears only when nothing can speak it. */
+export function SpeakButton({ text, large = false }: { text: string; large?: boolean }) {
   const [broken, setBroken] = useState(false);
   if (broken) return null;
   return (
@@ -164,26 +194,26 @@ export function SpeakButton({ text }: { text: string }) {
       aria-label={`Play ${text}`}
       onClick={(e) => {
         e.stopPropagation();
-        const audio = new Audio(api.ttsURL(text));
-        // No sidecar running is the normal state today, not an error worth
-        // showing: the button removes itself and studying continues.
-        audio.onerror = () => setBroken(true);
-        void audio.play().catch(() => setBroken(true));
+        void speak(text).then((ok) => !ok && setBroken(true));
       }}
-      className="inline-block align-middle text-stone-400 transition-colors hover:text-stone-700 dark:hover:text-stone-200"
+      className={
+        large
+          ? "inline-flex h-14 w-14 items-center justify-center rounded-full border border-stone-300 text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-950 dark:border-stone-600 dark:text-stone-200"
+          : "inline-block align-middle text-stone-400 transition-colors hover:text-stone-700 dark:hover:text-stone-200"
+      }
     >
-      <VolumeIcon />
+      <VolumeIcon size={large ? 22 : 16} />
     </button>
   );
 }
 
 /** A speaker with two waves. Inherits colour and sits on the text baseline. */
-function VolumeIcon() {
+function VolumeIcon({ size = 16 }: { size?: number }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="16"
-      height="16"
+      width={size}
+      height={size}
       fill="none"
       stroke="currentColor"
       strokeWidth="2"

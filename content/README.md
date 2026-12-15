@@ -187,3 +187,19 @@ When a lesson has no written source and its content is inferred (for example
 from the course audio alone), say so in the lesson `intro` and start every
 `source` with "Inferred from", so a learner or teacher can tell it apart from
 content taken from the book.
+
+## Figures
+
+A lesson may add `figures`: visual references shown on the chapter page. Kinds:
+`letters` (a grid of letters or syllables with sounds), `table`, `scene` (labelled
+boxes on a plan; `kind: object` draws a small dark tag, `label: top` puts a
+container's label at its top), `tree` (people by generation, with couples and
+children), and `timeline`. An exercise answered from a figure sets
+`payload.figure` to its id; a listening item sets `payload.speak` to the Korean
+to play. Every Korean string in a figure is clickable to hear it.
+
+## Hangul
+
+`content/hangul/` holds three lessons on reading Hangul (positions 1–3). They are
+written for korLearn, not taken from a textbook, so they live here. Beginning 1
+starts at position 11.

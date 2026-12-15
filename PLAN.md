@@ -384,6 +384,21 @@ day), and `GET /api/practice[?skill=]` (a practice plan).
 Status colours are the reserved good / warning / critical palette and always sit beside a text
 label.
 
+**Hangul first, and figures.** Three Hangul lessons (positions 1–3, book "Hangul", written for
+korLearn and public) cover vowels, consonants, final consonants and sound changes, ending in a
+"Reading Hangul" skill that Beginning 1 Lesson 1 requires, so every later skill traces back to the
+alphabet. Beginning 1 moved to positions 11–17 to make room (chapters are keyed by book and lesson,
+so history follows them). Lessons can carry `figures` (schema: `letters`, `table`, `scene`,
+`tree`, `timeline`; stored on the chapter, migration 005) shown as a Reference section, and an
+exercise can point at one with `payload.figure` to be answered from it (a campus map for location
+words, a family tree for kinship terms) or carry `payload.speak` for listen-and-write items. Audio
+uses the TTS sidecar when it runs and the browser's Korean voice otherwise.
+
+**Practice planning, revised.** `PlanFor` drills weak and shaky ancestors at any depth but only
+checks untested *direct* prerequisites (two at most); the target's items are reserved before
+foundations share the rest of the 20. Without that, a Beginning 1 skill spent the whole session on
+untested Hangul.
+
 **Content stays separable.** Book-derived content (vocab lists, workbook sentences, transcripts)
 belongs to the publisher and does not go in this public repo. `-content` is repeatable:
 `-content content -content ../korlearn-content` loads a private pack as part of one curriculum,

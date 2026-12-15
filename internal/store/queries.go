@@ -311,6 +311,7 @@ func (db *DB) ChapterProgress(ctx context.Context, chapterID int64) ([]ModulePro
 type ChapterDetail struct {
 	Chapter
 	Intro    string           `json:"intro"`
+	Figures  json.RawMessage  `json:"figures"`
 	Counts   ChapterCounts    `json:"counts"`
 	Progress []ModuleProgress `json:"progress"`
 }
@@ -327,15 +328,16 @@ type ChapterCounts struct {
 // ChapterByID returns the detail for one chapter, or ErrNotFound.
 func (db *DB) ChapterByID(ctx context.Context, chapterID int64) (ChapterDetail, error) {
 	var d ChapterDetail
+	var figures string
 	err := db.QueryRowContext(ctx, `
-		SELECT c.id, c.book, c.lesson_no, c.position, c.title, c.intro, c.deadline_at,
+		SELECT c.id, c.book, c.lesson_no, c.position, c.title, c.intro, c.figures, c.deadline_at,
 		       (SELECT count(*) FROM vocab          x WHERE x.chapter_id = c.id AND x.retired_at IS NULL),
 		       (SELECT count(*) FROM grammar_points x WHERE x.chapter_id = c.id AND x.retired_at IS NULL),
 		       (SELECT count(*) FROM exercises      x WHERE x.chapter_id = c.id AND x.retired_at IS NULL),
 		       (SELECT count(*) FROM passages       x WHERE x.chapter_id = c.id AND x.retired_at IS NULL)
 		FROM chapters c
 		WHERE c.id = ? AND c.retired_at IS NULL`, chapterID,
-	).Scan(&d.ID, &d.Book, &d.LessonNo, &d.Position, &d.Title, &d.Intro, &d.DeadlineAt,
+	).Scan(&d.ID, &d.Book, &d.LessonNo, &d.Position, &d.Title, &d.Intro, &figures, &d.DeadlineAt,
 		&d.Counts.Vocab, &d.Counts.Grammar, &d.Counts.Exercises, &d.Counts.Passages)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ChapterDetail{}, fmt.Errorf("chapter %d: %w", chapterID, ErrNotFound)
@@ -344,6 +346,7 @@ func (db *DB) ChapterByID(ctx context.Context, chapterID int64) (ChapterDetail, 
 		return ChapterDetail{}, fmt.Errorf("query chapter %d: %w", chapterID, err)
 	}
 	d.VocabCount = d.Counts.Vocab
+	d.Figures = json.RawMessage(figures)
 
 	d.Progress, err = db.ChapterProgress(ctx, chapterID)
 	if err != nil {

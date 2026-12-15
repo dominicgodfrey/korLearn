@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 
 import { api, type Exercise, type GrammarPoint } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
+import { PromptExtras } from "../components/PromptExtras";
 import { isCorrect, shuffle, useSession, useStopwatch } from "../study";
 
 /**
@@ -306,6 +307,7 @@ function FillBlank({
     >
       <p className="text-xs uppercase tracking-wide text-stone-500">Fill in the blank</p>
       <p className="font-korean mt-2 text-2xl">{exercise.prompt}</p>
+      <PromptExtras payload={exercise.payload} chapterId={Number(useParams().id)} />
 
       <input
         ref={input}

@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { PromptExtras } from "../components/PromptExtras";
+
 import { api, type Exercise, type PracticeItem, type PracticeStep, type SkillMastery } from "../api";
 import { SpeakButton } from "../components/Module";
 import { ErrorBox, Loading, Page } from "../components/Page";
@@ -229,6 +231,7 @@ function Typed({
     >
       <p className="text-xs uppercase tracking-wide text-stone-400">{recall ? "In Korean" : "Fill in the blank"}</p>
       <p className={`mt-2 text-2xl leading-snug ${recall ? "" : "font-korean"}`}>{item.prompt}</p>
+      <PromptExtras payload={item.payload} chapterId={item.chapterId} />
 
       <input
         ref={input}

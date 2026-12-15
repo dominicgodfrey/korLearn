@@ -24,6 +24,7 @@ export const KIND_LABEL: Record<Skill["kind"], string> = {
   form: "Form",
   vocab: "Vocabulary",
   listening: "Listening",
+  script: "Hangul",
 };
 
 export const REASON_LABEL: Record<string, string> = {

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "book": "Integrated Korean Beginner 1",
+  "skills": [
+    {"id": "g1-1-equation", "kind": "grammar", "title": "N은/는 N이에요/예요", "lesson": 1, "requires": ["hg-read"],
+     "summary": "The equation sentence 'A is B', with the topic particle and the copula.", "source": "Beginning 1 L1 G1.1"},
+    {"id": "g1-2-also", "kind": "grammar", "title": "N도 'also'", "lesson": 1, "requires": ["g1-1-equation"],
+     "summary": "도 replaces 은/는 to say 'too'.", "source": "Beginning 1 L1 G1.3"},
+    {"id": "g1-3-nationality", "kind": "grammar", "title": "N 사람 / N어", "lesson": 1, "requires": ["g1-1-equation"],
+     "summary": "Nationality and language from a country name.", "source": "Beginning 1 L1"},
+    {"id": "g1-4-yes-no", "kind": "grammar", "title": "네 / 아니요", "lesson": 1, "requires": ["g1-1-equation"],
+     "summary": "Asking and answering yes/no questions.", "source": "Beginning 1 L1"},
+    {"id": "g1-5-negation", "kind": "grammar", "title": "N이/가 아니에요", "lesson": 1, "requires": ["g1-1-equation", "g1-4-yes-no"],
+     "summary": "'A is not B'.", "source": "Beginning 1 L1 G1.5"},
+    {"id": "b1-l1-v-people", "kind": "vocab", "title": "People and countries", "lesson": 1,
+     "words": ["대학생", "미국", "사람", "학생", "한국", "선생님", "영국", "영어", "일본", "중국", "한국어", "이름", "클래스"], "source": "Beginning 1 L1"},
+    {"id": "b1-l1-v-greetings", "kind": "vocab", "title": "Greetings and answers", "lesson": 1,
+     "words": ["안녕하다", "반갑다", "그렇다", "네", "아니요", "인사", "씨", "저", "뭐"], "source": "Beginning 1 L1"},
+    {"id": "b1-l1-v-years", "kind": "vocab", "title": "Numbers 1–4 and school years", "lesson": 1,
+     "words": ["일", "이", "삼", "사", "학년", "1학년", "2학년", "3학년", "4학년"], "source": "Beginning 1 L1"}
+  ]
+}

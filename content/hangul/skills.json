@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 1,
+  "book": "Hangul",
+  "skills": [
+    {
+      "id": "hg-basic-vowels",
+      "kind": "script",
+      "title": "Basic vowels",
+      "lesson": 1,
+      "summary": "ㅏ ㅓ ㅗ ㅜ ㅡ ㅣ and how each is said.",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-silent-ieung",
+      "kind": "script",
+      "title": "Silent ㅇ",
+      "lesson": 1,
+      "requires": [
+        "hg-basic-vowels"
+      ],
+      "summary": "Writing a vowel-initial syllable: ㅇ + ㅏ = 아.",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-y-vowels",
+      "kind": "script",
+      "title": "Y-vowels",
+      "lesson": 1,
+      "requires": [
+        "hg-basic-vowels"
+      ],
+      "summary": "ㅑ ㅕ ㅛ ㅠ.",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-compound-vowels",
+      "kind": "script",
+      "title": "Compound vowels",
+      "lesson": 1,
+      "requires": [
+        "hg-basic-vowels",
+        "hg-y-vowels"
+      ],
+      "summary": "ㅐ ㅔ ㅘ ㅝ ㅟ ㅢ and the rest.",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-v-1",
+      "kind": "vocab",
+      "title": "First words",
+      "lesson": 1,
+      "words": [
+        "아이",
+        "오이",
+        "우유",
+        "여우",
+        "이",
+        "오",
+        "예",
+        "왜",
+        "위",
+        "이유",
+        "여유",
+        "아야"
+      ],
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-basic-consonants",
+      "kind": "script",
+      "title": "Basic consonants",
+      "lesson": 2,
+      "requires": [
+        "hg-silent-ieung"
+      ],
+      "summary": "ㄱ ㄴ ㄷ ㄹ ㅁ ㅂ ㅅ ㅇ ㅈ ㅎ.",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-aspirated",
+      "kind": "script",
+      "title": "Aspirated consonants",
+      "lesson": 2,
+      "requires": [
+        "hg-basic-consonants"
+      ],
+      "summary": "ㅋ ㅌ ㅍ ㅊ: a puff of air.",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-tense",
+      "kind": "script",
+      "title": "Tense consonants",
+      "lesson": 2,
+      "requires": [
+        "hg-basic-consonants"
+      ],
+      "summary": "ㄲ ㄸ ㅃ ㅆ ㅉ: tight, no air.",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-blocks",
+      "kind": "script",
+      "title": "Syllable blocks",
+      "lesson": 2,
+      "requires": [
+        "hg-basic-consonants",
+        "hg-silent-ieung"
+      ],
+      "summary": "Stacking letters into blocks.",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-v-2",
+      "kind": "vocab",
+      "title": "Words with consonants",
+      "lesson": 2,
+      "words": [
+        "나무",
+        "바다",
+        "모자",
+        "사자",
+        "하마",
+        "머리",
+        "다리",
+        "지도",
+        "가구",
+        "기차",
+        "코",
+        "포도",
+        "토마토",
+        "아빠",
+        "꼬리",
+        "허리"
+      ],
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-batchim",
+      "kind": "script",
+      "title": "Final consonants",
+      "lesson": 3,
+      "requires": [
+        "hg-blocks"
+      ],
+      "summary": "Seven final sounds.",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-liaison",
+      "kind": "script",
+      "title": "Linking",
+      "lesson": 3,
+      "requires": [
+        "hg-batchim"
+      ],
+      "summary": "음악 → [으막].",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-sound-changes",
+      "kind": "script",
+      "title": "Sound changes",
+      "lesson": 3,
+      "requires": [
+        "hg-batchim",
+        "hg-aspirated",
+        "hg-tense"
+      ],
+      "summary": "합니다 → [함니다], 좋다 → [조타], 학교 → [학꾜].",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-double-batchim",
+      "kind": "script",
+      "title": "Double finals",
+      "lesson": 3,
+      "requires": [
+        "hg-batchim"
+      ],
+      "summary": "닭 → [닥], 앉다 → [안따].",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-read",
+      "kind": "script",
+      "title": "Reading Hangul",
+      "lesson": 3,
+      "requires": [
+        "hg-compound-vowels",
+        "hg-liaison",
+        "hg-sound-changes",
+        "hg-double-batchim"
+      ],
+      "summary": "Reading any word aloud. Everything in Beginning 1 builds on this.",
+      "source": "Written for korLearn"
+    },
+    {
+      "id": "hg-v-3",
+      "kind": "vocab",
+      "title": "Words with finals",
+      "lesson": 3,
+      "words": [
+        "밥",
+        "문",
+        "산",
+        "강",
+        "곰",
+        "별",
+        "눈",
+        "숲",
+        "낮",
+        "부엌",
+        "빛",
+        "닭",
+        "값"
+      ],
+      "source": "Written for korLearn"
+    }
+  ]
+}
