@@ -74,7 +74,7 @@ has no screen yet, so it is not listed.
 /chapters/:id/listen         hear a sound and pick it out (Hangul lessons)
 /chapters/:id/flashcards     flip, in whichever direction you choose
 /chapters/:id/learn          pick, build from tiles, then type, until every word sticks
-/chapters/:id/grammar        per point: example, then matching, then fill-in-blank
+/chapters/:id/grammar        per point: example, then matching and picking, then fill-in-blank
 /chapters/:id/speak          hear it, say it from memory, compare, mark yourself
 /chapters/:id/comprehension  passage, typed answers, graded by the local model
 ```
@@ -151,8 +151,6 @@ and the row order decides which try at a step was the first. Scores and accuracy
 are over first tries, one per stage of an item in a session; the server's
 `first_tries` and `item_results` views define both, and no screen works out its
 own.
-
-and the row order is what `MIN(id)` reads as "first try".
 
 Every run can be left and picked up at the same question, in any browser. Its
 place is sent in the same request as the answer that leads to it, and the server

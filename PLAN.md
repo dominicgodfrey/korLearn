@@ -48,7 +48,7 @@ prerequisite for another.
 Chapter page ──┬─ 0. Intro          (read, English)
                ├─    Letters by ear hear a sound, pick it out (Hangul lessons only)
                ├─ 1. Vocab          table → flashcards → learn
-               ├─ 2. Grammar        per point: example → matching → fill-in-blank
+               ├─ 2. Grammar        per point: example → matching, picking → fill-in-blank
                ├─    Listen, repeat hear → say from memory → compare with yourself
                ├─ 3. Comprehension  passage → typed full-sentence answers
                └─ 4. Conversation   live back-and-forth
@@ -78,7 +78,7 @@ and 게. `stage = 'mc'`.
   with override. `stage = 'mc'`, `'tiles'`, then `'typed'`. See "Learn" in `web/README.md`.
 
 **2. Grammar.** Iterates the chapter's grammar points. Each point shows its explanation and
-**exactly one** worked example, then drills that point: matching first (click-to-pair, cheap
+**exactly one** worked example, then drills that point: matching and picking first (cheap
 recognition), then fill-in-blank (typed Hangul, deterministic grading). One example is a
 deliberate constraint — the seed schema carries a single `example` per point, so a chapter cannot
 quietly turn into a grammar textbook.
@@ -404,18 +404,19 @@ one item within a session. An item's result is the mean over the stages it reach
 score is the mean over its items, so misspelling every word once after picking and building them
 all right scores 67%. A slip put right on the spot is one attempt, a miss ("Slips" in
 `web/README.md`). The two SQL views in migration `008` (`first_tries`, `item_results`) are the only
-definition; the score, the dashboard, item records and the skill model all read them.
+definition; the score, the dashboard, item records and the skill model all read them. Marks for your own
+voice (`spoken`) count toward skills, but not toward a score, a day's accuracy or an item's record.
 
 **Mastery.** Pure Go over the attempts table, nothing stored, same first tries as the other stats. The model is conjunctive: an item needs every skill it is tagged with, so a
 correct answer is full evidence for each, and a miss is shared out in proportion to how weak each
 skill already looks (three passes, squared weakness). Recency halves an attempt's weight every 30
-days; flips, multiple choice and tiles count half. The estimate is a Beta(1,1) mean, so one lucky answer
+days; flips, multiple choice, tiles and marks for your own voice count half. The estimate is a Beta(1,1) mean, so one lucky answer
 reads "shaky", not "solid". Solid also needs typing: the typed answers taken by themselves have to
 reach 0.8 too, and until they do the estimate is held at 0.79. Without that, flips and multiple
 choice added up to solid on their own, and could bury a word misspelled every time. The number is
 held and not just the label, so the screen never shows "Shaky · 95%". Three right typed answers are
 enough, as they always were; a test checks that one perfect run of the lessons makes every public
-skill solid, script skills included. A skill whose items are all matching can never be solid. Buckets: untested (evidence < 0.9, so one full answer counts until it has faded a little), weak (< 0.6), shaky (< 0.8), solid.
+skill solid, script skills included. A skill whose items are all matched or picked can never be solid. Buckets: untested (evidence < 0.9, so one full answer counts until it has faded a little), weak (< 0.6), shaky (< 0.8), solid.
 
 **Diagnosis.** For each weak skill, look upstream through `requires`, as far as the nearest solid
 skill: what is under something you get right is not why the thing above it fails. Only the most upstream weak
@@ -450,7 +451,7 @@ korLearn and public) cover vowels, consonants, final consonants and sound change
 "Reading Hangul" skill that Beginning 1 Lesson 1 requires, so every later skill traces back to the
 alphabet. Beginning 1 moved to positions 11–17 to make room (chapters are keyed by book and lesson,
 so history follows them). Lessons can carry `figures` (schema: `letters`, `table`, `scene`,
-`tree`, `timeline`; stored on the chapter, migration 005) shown as a Reference section, and an
+`tree`, `timeline`; stored on the chapter, migration 005) folded away under the lesson's steps, and an
 exercise can point at one with `payload.figure` to be answered from it (a campus map for location
 words, a family tree for kinship terms) or carry `payload.speak` for listen-and-write items. Audio
 uses the TTS sidecar when it runs and the browser's Korean voice otherwise.
