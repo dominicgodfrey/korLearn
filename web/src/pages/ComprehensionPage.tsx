@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useParams } from "react-router";
 
 import { isBlank, spokenPassage, spokenText, wantsHangul } from "../answers";
 import { api, DONT_KNOW, type Passage, type PassageQuestion, type Rubric } from "../api";
 import { speak } from "../audio";
-import { DontKnowButton, KoreanField, type Field } from "../components/KoreanField";
+import { Icon } from "../components/Icon";
+import { DontKnowButton, useKoreanField, type Field } from "../components/KoreanField";
 import {
   ModuleDone,
   ModuleFrame,
@@ -14,15 +15,19 @@ import {
   useSpeech,
 } from "../components/Module";
 import {
-  eyebrow,
+  Dock,
   isChapterId,
-  primaryButton,
-  secondaryButton,
+  mainButton,
+  Mixed,
+  quietButton,
+  secondaryButtonTall,
   StepButton,
 } from "../components/Page";
+import { CROSS, TICK } from "../components/Verdict";
 import { useHealth } from "../health";
 import type { Line } from "../place";
-import { langOf, useLine, usePickup, useStopwatch, type Pickup } from "../study";
+import { isSecondClick } from "../step";
+import { useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
 interface Step {
   passage: Passage;
@@ -50,6 +55,7 @@ export function ComprehensionPage() {
 
   return (
     <ModuleFrame
+      wide
       chapterId={chapterId}
       loading={isPending || pickup.isPending}
       error={(data ? null : error) || pickup.error}
@@ -144,38 +150,41 @@ function Run({
         pickedUp={run.pickedUp}
       />
 
-      <div className="rounded-lg border border-line bg-paper px-5 py-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className={eyebrow}>Passage</p>
-          <SpeakButton text={spokenPassage(step.passage.korean)} label="Play passage" />
-        </div>
-        {/* pre-line: passages are written with line breaks, and they matter. */}
-        <p id={passageId} lang="ko" className="mt-2 whitespace-pre-line text-xl leading-relaxed">
-          {step.passage.korean}
-        </p>
-      </div>
+      {/* Side by side where there is room, so the passage never has to be
+          looked for. On a phone it is right above the question. */}
+      <div className="flex grow flex-col lg:grid lg:grow-0 lg:grid-cols-[1.618fr_1fr] lg:gap-x-[5.5rem] lg:pt-6">
+        <section aria-label="Passage" className="pb-8 lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto">
+          <SpeakButton
+            text={spokenPassage(step.passage.korean)}
+            label="Listen"
+            named
+          />
+          {/* pre-line: passages are written with line breaks, and they matter. */}
+          <p
+            id={passageId}
+            lang="ko"
+            className="mt-2 whitespace-pre-line text-[1.375rem] leading-[2] lg:text-2xl lg:leading-[2.1]"
+          >
+            {step.passage.korean}
+          </p>
+        </section>
 
-      <Question
-        key={step.question.id}
-        question={step.question}
-        newPassage={newPassage ? passageId : undefined}
-        graderOffline={graderOffline}
-        explainOffline={noticeOn === null || noticeOn === step.question.id}
-        onUngraded={() => {
-          setGraderFailed(true);
-          setNoticeOn((n) => n ?? step.question.id);
-        }}
-        onDone={(correct, typed, rubric) => answered(step.question, correct, typed, rubric)}
-      />
+        <Question
+          key={step.question.id}
+          question={step.question}
+          newPassage={newPassage ? passageId : undefined}
+          graderOffline={graderOffline}
+          explainOffline={noticeOn === null || noticeOn === step.question.id}
+          onUngraded={() => {
+            setGraderFailed(true);
+            setNoticeOn((n) => n ?? step.question.id);
+          }}
+          onDone={(correct, typed, rubric) => answered(step.question, correct, typed, rubric)}
+        />
+      </div>
     </>
   );
 }
-
-/** The shortcut as this platform writes it. */
-const SUBMIT_KEYS =
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent)
-    ? "⌘ Enter"
-    : "Ctrl+Enter";
 
 function Question({
   question,
@@ -203,7 +212,7 @@ function Question({
   const [gaveUp, setGaveUp] = useState(false);
   const speech = useSpeech();
   const box = useRef<Field>(null);
-  const selfGrade = useRef<HTMLDivElement>(null);
+  const outcome = useRef<HTMLDivElement>(null);
   const labelId = useId();
   const questionId = useId();
   const answerId = useId();
@@ -215,12 +224,32 @@ function Question({
     if (newPassage !== undefined) window.scrollTo(0, 0);
   }, [newPassage]);
 
-  const ungraded = submitted && !gaveUp && !grading && rubric === null;
+  const settled = submitted && !grading;
+  const ungraded = settled && !gaveUp && rubric === null;
+
+  const { field, keys, keysSwitch, touch } = useKoreanField({
+    ref: box,
+    value: typed,
+    onChange: setTyped,
+    korean: wantsHangul([question.reference]),
+    readOnly: submitted,
+    long: true,
+    digits: /\d/.test(question.reference),
+    reading: true,
+    labelledBy: `${questionId} ${labelId}`,
+    describedBy: newPassage,
+    className: "written-long block min-h-[2lh] resize-none field-sizing-content scroll-mb-48 sm:text-xl!",
+  });
+
+  // On a phone the Dock may be over it.
+  useEffect(() => {
+    if (settled) outcome.current?.scrollIntoView({ block: "nearest" });
+  }, [settled]);
 
   // Marking your own answer has no default — Enter should not pick one for
   // you — so focus lands on the feedback and Tab reaches the two choices.
   useEffect(() => {
-    if (ungraded) selfGrade.current?.focus();
+    if (ungraded) outcome.current?.focus({ preventScroll: true });
   }, [ungraded]);
 
   async function submit() {
@@ -256,167 +285,139 @@ function Question({
     if (sound && speech.available) void speak(sound, { sidecar: speech.sidecar });
   }
 
+  /** As in TypedAnswer: a held key never counts, nor does Enter with nothing typed. */
+  function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
+    if (e.key !== "Enter" || e.target !== box.current) return;
+    if (e.repeat || isBlank(box.current?.value ?? "")) e.preventDefault();
+  }
+
   return (
-    <div className="mt-6">
-      <p id={labelId} className={eyebrow}>
-        {/[a-z]/i.test(question.q) ? "Answer the question" : "Answer in a full Korean sentence"}
+    <form
+      onKeyDown={onKeyDown}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!submitted) void submit();
+      }}
+      className="arrive flex grow flex-col lg:grow-0"
+    >
+      <p id={questionId} className="text-xl font-medium leading-snug lg:text-[1.375rem]">
+        <Mixed>{question.q}</Mixed>
       </p>
-      <p id={questionId} lang={langOf(question.q)} className="mt-2 text-xl">
-        {question.q}
-      </p>
+      <div className="mt-3">{field}</div>
 
-      <KoreanField
-        ref={box}
-        value={typed}
-        onChange={setTyped}
-        onKeyDown={(e) => {
-          // Ctrl/Cmd+Enter submits. Never mid-composition: that Enter belongs
-          // to the IME, finishing the syllable being typed.
-          if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
-          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-          e.preventDefault();
-          void submit();
-        }}
-        korean={wantsHangul([question.reference])}
-        readOnly={submitted}
-        labelledBy={`${labelId} ${questionId}`}
-        describedBy={newPassage}
-        reading={newPassage !== undefined}
-        lines={2}
-        className="text-lg"
-        placeholder="한국어로 쓰세요"
-      >
-        {!submitted && (
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <button
-              type="button"
-              disabled={isBlank(typed)}
-              onClick={() => void submit()}
-              className={primaryButton}
-            >
-              Check my answer
-            </button>
-            <DontKnowButton onGiveUp={giveUp} />
-            <span className="text-xs text-quiet pointer-coarse:hidden">
-              or <kbd className="font-sans">{SUBMIT_KEYS}</kbd>
-            </span>
-          </div>
-        )}
-      </KoreanField>
+      {/* What comes of it takes the place of the keys, so the buttons stay. */}
+      <div className="pb-4 lg:min-h-[12.5rem] lg:pb-0">
+        <p id={labelId} hidden={submitted} className="min-h-9 pt-2 text-sm text-quiet">
+          {/[a-z]/i.test(question.q) ? "Answer the question" : "Answer in a full Korean sentence"}
+        </p>
+        {!touch && keys}
 
-      <div role="status" className="mt-4">
-        {grading && (
-          <p className="text-sm text-quiet">Reading your answer…</p>
-        )}
-        {rubric && <RubricCard rubric={rubric} />}
-        {ungraded && (
-          <p className="text-sm text-quiet">
-            {explainOffline
-              ? "Automatic grading is offline, so mark your own answer against the model answer. Same meaning counts."
-              : "Mark your own answer against the model answer. Same meaning counts."}
-          </p>
-        )}
-      </div>
-
-      {submitted && !grading && (
-        <div ref={selfGrade} tabIndex={-1} className="focus:outline-none">
-          <div className="mt-3 rounded-md border border-line bg-soft px-4 py-3">
-            <p className="text-xs uppercase tracking-wide text-quiet">
-              Model answer
-            </p>
-            <p id={answerId} lang={langOf(question.reference)} className="mt-1 text-lg">
-              {question.reference}
-            </p>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {gaveUp ? (
-              <StepButton describedBy={answerId} onStep={() => onDone(false, DONT_KNOW, null)}>
-                Continue
-              </StepButton>
-            ) : rubric ? (
-              // The grader has already decided. These buttons exist to
-              // overrule it, and the wording says so — a rubric you silently
-              // re-grade every time is a rubric nobody trusts.
-              <>
-                <StepButton onStep={() => onDone(rubric.score >= 2, typed, rubric)}>
-                  Continue
-                </StepButton>
-                <button
-                  type="button"
-                  onClick={() => onDone(!(rubric.score >= 2), typed, rubric)}
-                  className={secondaryButton}
-                >
-                  {rubric.score >= 2 ? "Mark it wrong" : "I was right"}
-                </button>
-              </>
-            ) : (
-              // Two equal choices, so neither is styled as the one to press.
-              <>
-                <button
-                  type="button"
-                  onClick={() => onDone(false, typed, null)}
-                  className={secondaryButton}
-                >
-                  I got it wrong
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDone(true, typed, null)}
-                  className={secondaryButton}
-                >
-                  I got it right
-                </button>
-              </>
+        <div ref={outcome} tabIndex={-1} className="scroll-mb-40 focus:outline-none">
+          <div role="status">
+            {grading && <p className="pt-3 text-quiet">Reading your answer…</p>}
+            {rubric && <RubricNotes rubric={rubric} />}
+            {ungraded && (
+              <p className="pt-3 text-sm text-quiet">
+                {explainOffline
+                  ? "Automatic grading is offline, so mark your own answer against the model answer. Same meaning counts."
+                  : "Mark your own answer against the model answer. Same meaning counts."}
+              </p>
             )}
           </div>
+          {settled && (
+            <div className="pt-3">
+              <p className="text-sm text-quiet">Model answer</p>
+              <p id={answerId} className="mt-0.5 text-xl font-medium">
+                <Mixed>{question.reference}</Mixed>
+              </p>
+            </div>
+          )}
         </div>
-      )}
-    </div>
+      </div>
+
+      <Dock>
+        <div className="flex min-h-14 w-full justify-center">
+          {!submitted ? (
+            <button
+              type="submit"
+              disabled={isBlank(typed)}
+              onClick={(e) => {
+                if (isSecondClick(e)) e.preventDefault();
+              }}
+              className={mainButton}
+            >
+              Check
+            </button>
+          ) : gaveUp ? (
+            <StepButton describedBy={answerId} onStep={() => onDone(false, DONT_KNOW, null)}>
+              Continue
+            </StepButton>
+          ) : rubric ? (
+            <StepButton onStep={() => onDone(rubric.score >= 2, typed, rubric)}>Continue</StepButton>
+          ) : (
+            ungraded && (
+              // Two equal choices, so neither is styled as the one to press.
+              <div className="grid w-full grid-cols-2 gap-2 sm:w-80">
+                <button type="button" onClick={(e) => isSecondClick(e) || onDone(false, typed, null)} className={selfMark}>
+                  I got it wrong
+                </button>
+                <button type="button" onClick={(e) => isSecondClick(e) || onDone(true, typed, null)} className={selfMark}>
+                  I got it right
+                </button>
+              </div>
+            )
+          )}
+        </div>
+        <div className="flex min-h-11 flex-wrap justify-center gap-x-8">
+          {!submitted && (
+            <>
+              <DontKnowButton onGiveUp={giveUp} />
+              {keysSwitch}
+            </>
+          )}
+          {settled && rubric && (
+            // The grader has already decided. This is there to overrule it, and
+            // the wording says so — a rubric you silently re-grade every time
+            // is a rubric nobody trusts.
+            <button
+              type="button"
+              onClick={() => onDone(!(rubric.score >= 2), typed, rubric)}
+              className={quietButton}
+            >
+              {rubric.score >= 2 ? "Mark it wrong" : "I was right"}
+            </button>
+          )}
+        </div>
+        {touch && keys && <div className="-mx-[18px] w-[calc(100%+36px)] sm:mx-0 sm:w-full">{keys}</div>}
+      </Dock>
+    </form>
   );
 }
 
+const selfMark = `${secondaryButtonTall} px-2!`;
+
 /** The grader's verdict: the headline, then what was wrong, then the fix. */
-function RubricCard({ rubric }: { rubric: Rubric }) {
+function RubricNotes({ rubric }: { rubric: Rubric }) {
   const passed = rubric.score >= 2;
   const issues = [...rubric.grammarIssues, ...rubric.vocabIssues];
 
   return (
-    <div
-      className={[
-        "rounded-md border px-4 py-3",
-        passed
-          ? "border-good bg-good-soft"
-          : "border-warn bg-warn-soft",
-      ].join(" ")}
-    >
-      <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
-        <span className={passed ? "text-good" : "text-warn"}>
-          <span aria-hidden="true">{passed ? "✓" : "✗"}</span> {VERDICTS[rubric.score] ?? "Graded"}
-        </span>
-        {/* Score 0 already says so in the headline. */}
-        {!rubric.comprehension && rubric.score > 0 && (
-          <span className="text-xs font-normal text-quiet">
-            Doesn&rsquo;t answer the question
-          </span>
-        )}
+    <div className="pt-3">
+      <p className={`flex items-start gap-1.5 font-medium ${passed ? "text-good" : "text-warn"}`}>
+        <Icon d={passed ? TICK : CROSS} className="mt-0.5" />
+        {VERDICTS[rubric.score] ?? "Graded"}
       </p>
-
+      {/* Score 0 already says so in the headline. */}
+      {!rubric.comprehension && rubric.score > 0 && <p>Doesn&rsquo;t answer the question</p>}
       {issues.length > 0 && (
-        <ul className="mt-2 space-y-0.5 text-sm text-quiet">
+        <ul className="mt-1">
           {issues.map((issue, i) => (
-            <li key={i}>
-              <span aria-hidden="true">· </span>
-              {issue}
-            </li>
+            <li key={i}>{issue}</li>
           ))}
         </ul>
       )}
-
-      <p className="mt-2 text-xs uppercase tracking-wide text-quiet">
-        Corrected
-      </p>
-      <p lang="ko" className="text-lg">
+      <p className="mt-3 text-sm text-quiet">Corrected</p>
+      <p lang="ko" className="mt-0.5 text-xl font-medium">
         {rubric.corrected}
       </p>
     </div>

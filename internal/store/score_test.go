@@ -57,6 +57,11 @@ func TestScoreCountsEachStepOnce(t *testing.T) {
 			attempt(0, one, StageMC, true), attempt(0, two, StageMC, true),
 			attempt(0, one, StageTyped, true), attempt(0, two, StageTyped, true),
 		}, 0.5},
+		{"tiles are a step like any other", ModeVocabLearn, []Attempt{
+			attempt(0, one, StageMC, true), attempt(0, one, StageTiles, false),
+			attempt(0, one, StageTiles, true), attempt(0, one, StageTyped, true),
+			attempt(0, one, StageTyped, true),
+		}, 2.0 / 3},
 		{"every step right", ModeVocabLearn, []Attempt{
 			attempt(0, one, StageMC, true), attempt(0, two, StageMC, true),
 			attempt(0, one, StageTyped, true), attempt(0, two, StageTyped, true),

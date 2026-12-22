@@ -64,9 +64,13 @@ export function StepButton({
 
 /**
  * Text that mixes the two languages, with each run of Hangul marked Korean:
- * the marking is what gives it the Hangul font and a Korean voice.
+ * the marking is what gives it the Hangul font and a Korean voice. With no
+ * Latin letters in it the whole text is Korean, its figures and stops too.
  */
 export function Mixed({ children }: { children: string }) {
+  if (!/[a-z]/i.test(children) && /[\u3130-\u318f\uac00-\ud7af]/.test(children)) {
+    return <span lang="ko">{children}</span>;
+  }
   return children
     .split(/((?:~|-)?[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+(?:[/ ][\u3130-\u318f\uac00-\ud7af]+)*)/)
     .map((part, i) =>
@@ -119,13 +123,6 @@ export function PatternTitle({ title }: { title: string }) {
     </>
   );
 }
-
-/**
- * A typed-answer field. It goes read-only, not disabled, once answered, so
- * focus stays put; the tint is what says it is locked.
- */
-export const textField =
-  "w-full rounded-md border border-edge bg-paper px-4 py-3 transition-colors focus:border-edge read-only:bg-soft read-only:text-ink";
 
 /** The small uppercase label above a prompt, a section or a card. */
 export const eyebrow = "text-xs uppercase tracking-wide text-quiet";
@@ -186,10 +183,15 @@ export function Page({
 /**
  * The shell for a run: no menu, only what is being asked. Its one line on top
  * is the way out and how far along you are; the rest is a Stage and a Dock.
+ * `wide` is for a run with something to read beside the question.
  */
-export function Sitting({ children }: { children: ReactNode }) {
+export function Sitting({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[38rem] flex-col px-6">{children}</main>
+    <main
+      className={`mx-auto flex min-h-dvh w-full flex-col px-6 ${wide ? "max-w-[38rem] lg:max-w-[68rem]" : "max-w-[38rem]"}`}
+    >
+      {children}
+    </main>
   );
 }
 
@@ -209,7 +211,7 @@ export function Stage({
   children: ReactNode;
 }) {
   return (
-    <div className={`arrive flex grow flex-col items-center text-center sm:grow-0 ${high ? "pt-4" : "pt-[18dvh]"}`}>
+    <div className={`arrive flex grow flex-col items-center text-center sm:grow-0 ${high ? "pt-2 sm:pt-4" : "pt-[min(18dvh,28dvh_-_5.5rem)]"}`}>
       {cue !== undefined && <div className="mb-3 text-[1.625rem] font-medium leading-tight">{cue}</div>}
       {children}
     </div>
@@ -222,7 +224,11 @@ export function Stage({
  */
 export function Dock({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 mt-auto flex flex-col items-center gap-2 bg-paper pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:static sm:mb-16 sm:mt-8">
+    <div
+      data-dock
+      // --covered is how much of the screen a phone's own keyboard is over.
+      className="sticky bottom-[var(--covered,0px)] mt-auto flex flex-col items-center gap-2 bg-paper pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:static sm:mb-16 sm:mt-8"
+    >
       {children}
     </div>
   );

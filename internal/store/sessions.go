@@ -28,6 +28,7 @@ const (
 const (
 	StageFlip  = "flip"
 	StageMC    = "mc"
+	StageTiles = "tiles"
 	StageTyped = "typed"
 )
 
@@ -43,7 +44,7 @@ func ValidItemType(t string) bool {
 }
 
 func ValidStage(s string) bool {
-	return s == StageFlip || s == StageMC || s == StageTyped
+	return s == StageFlip || s == StageMC || s == StageTiles || s == StageTyped
 }
 
 // Study modes: one per module of the chapter flow, plus the cross-chapter
@@ -132,7 +133,9 @@ type Attempt struct {
 	ItemType  string `json:"itemType"`
 	ItemID    int64  `json:"itemId"`
 	Stage     string `json:"stage"`
-	Correct   bool   `json:"correct"`
+	// Correct is the first go at the question. A slip put right on the spot is
+	// recorded once, as the miss it began as; see TypedAnswer.tsx.
+	Correct bool `json:"correct"`
 	// OriginalCorrect is the grader's verdict before any manual override.
 	// Scores use Correct; keeping both is what makes overrides auditable.
 	OriginalCorrect bool `json:"originalCorrect"`

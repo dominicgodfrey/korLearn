@@ -126,6 +126,39 @@ html {
   );
   line-height: 1.25;
 }
+/* An answer being written, and the same answer looked back at. The field, the
+   tiles and the verdict all take their size from here, so that none of them
+   moves the others. `written` sets how tall a line is; --n, set where the text
+   is known, is how many syllables have to fit across it. A short phone with a
+   keyboard up has the least room, hence the share of the height. */
+.written {
+  --row: min(clamp(3.5rem, 18vw, 6.5rem), 8dvh);
+  width: 100%;
+}
+.written-row {
+  height: calc(var(--row) * 1.25);
+}
+.written-text {
+  font-size: clamp(1.375rem, calc((min(100vw, 38rem) - 11rem) / var(--n, 2)), var(--row));
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.written-long {
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+@media (min-width: 40rem) {
+  .written {
+    --row: min(6.5rem, 13dvh);
+    /* What takes over from the line: the keys before, the answer after. */
+    min-height: calc(var(--row) * 1.25 + max(11.5rem, var(--row) * 1.25 + 3rem));
+  }
+  .written-long {
+    font-size: 1.75rem;
+  }
+}
 
 /* A question sliding in, fast enough to be felt rather than watched. */
 @media (prefers-reduced-motion: no-preference) {

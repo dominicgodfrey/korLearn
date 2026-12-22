@@ -359,6 +359,7 @@ func TestSolidNeedsTypedAnswers(t *testing.T) {
 	}{
 		{"flips alone", repeat("flip", true, 500), StatusShaky},
 		{"multiple choice alone", repeat("mc", true, 500), StatusShaky},
+		{"tiles alone", repeat("tiles", true, 500), StatusShaky},
 		{"both", append(repeat("flip", true, 500), repeat("mc", true, 500)...), StatusShaky},
 		{"with one typed", append(repeat("mc", true, 500), repeat("typed", true, 1)...), StatusShaky},
 		{"with three typed", append(repeat("mc", true, 500), repeat("typed", true, 3)...), StatusSolid},
@@ -391,10 +392,12 @@ func TestRecognitionAloneIsNotASuspect(t *testing.T) {
 	}
 }
 
-// Picking a word and typing it are both evidence, at half and full weight.
-func TestBothStepsOfAWordAreEvidence(t *testing.T) {
-	e := Mastery(append(repeat("mc", true, 1), repeat("typed", false, 1)...), testTags, now)["eo-a"]
-	if e.Attempts != 2 || e.Evidence != 1.5 || e.Mastery != 1.5/3.5 || e.Status != StatusWeak {
-		t.Errorf("got %+v, want 0.5 right out of 1.5", e)
+// Picking a word, building it and typing it are all evidence. Only typing has
+// full weight.
+func TestEveryStepOfAWordIsEvidence(t *testing.T) {
+	as := append(repeat("mc", true, 1), repeat("tiles", true, 1)...)
+	e := Mastery(append(as, repeat("typed", false, 1)...), testTags, now)["eo-a"]
+	if e.Attempts != 3 || e.Evidence != 2 || e.Mastery != 0.5 || e.Status != StatusWeak {
+		t.Errorf("got %+v, want 1 right out of 2", e)
 	}
 }

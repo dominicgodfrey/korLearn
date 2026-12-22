@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
-import { acceptedForms, spokenText } from "../answers";
+import { acceptedForms } from "../answers";
 import {
   api,
   isNotFound,
@@ -10,7 +10,7 @@ import {
   type PracticeItem,
   type PracticeStep,
 } from "../api";
-import { ModuleHeader, SpeakButton, useSpeech } from "../components/Module";
+import { ModuleHeader, useSpeech } from "../components/Module";
 import {
   Dock,
   ErrorBox,
@@ -26,7 +26,7 @@ import {
   StepButton,
 } from "../components/Page";
 import { canAsk, PromptExtras } from "../components/PromptExtras";
-import { missLead, TypedAnswer } from "../components/TypedAnswer";
+import { TypedAnswer } from "../components/TypedAnswer";
 import { isSecondClick, useStep } from "../step";
 import {
   practiceCards,
@@ -308,7 +308,6 @@ function Typed({
   onDone: (correct: boolean, typed: string, graderSaid: boolean) => void;
 }) {
   const recall = item.kind === "recall";
-  const spoken = item.answer[0] ? spokenText(item.answer[0]) : "";
   return (
     <TypedAnswer
       label={
@@ -318,29 +317,7 @@ function Typed({
       // A word is answered as Learn accepts it, in any form its entry stands for.
       accepted={recall ? item.answer.flatMap(acceptedForms) : item.answer}
       extras={<PromptExtras payload={item.payload} chapterId={item.chapterId} />}
-      placeholder={recall ? "한국어로" : "___"}
-      promptClass="mt-2 text-2xl leading-snug"
-      inputClass="text-xl"
       onDone={onDone}
-      verdict={(outcome) => (
-        <>
-          {outcome === "right" ? (
-            "Correct."
-          ) : (
-            <>
-              {missLead(outcome)}
-              <span lang="ko" className="text-ink">
-                {item.answer.join(" / ")}
-              </span>
-            </>
-          )}
-          {spoken && (
-            <span className="ml-2 inline-block align-middle">
-              <SpeakButton text={spoken} />
-            </span>
-          )}
-        </>
-      )}
     />
   );
 }

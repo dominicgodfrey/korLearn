@@ -16,15 +16,17 @@ const NAMES: Record<string, string> = {
 };
 
 /**
- * The Korean keyboard on screen. Under the field on a computer, where it shows
- * the layout and lights the key being pressed, so typing teaches it; along the
- * bottom edge on a phone, at thumb size, with the figures and marks a computer
- * has keys for.
+ * The Korean keyboard on screen. On a computer it shows the layout and lights
+ * the key being pressed, so typing teaches it. On a phone it is what is typed
+ * on: tall keys, since ten across make them narrow, and the space and marks a
+ * computer has keys for.
  *
- * To Tab it is one stop, with the arrow keys moving between its keys, so it
- * never stands between the field and the next button.
+ * On a phone it is one stop to Tab, with the arrow keys moving between its
+ * keys. On a computer Tab passes it by, on its way from the field to Check.
  */
 export function KoreanKeyboard({
+  touch,
+  digits,
   shift,
   lit,
   onJamo,
@@ -32,6 +34,9 @@ export function KoreanKeyboard({
   onErase,
   onShift,
 }: {
+  touch: boolean;
+  /** Whether the answer has a figure in it, which gets them a row on a phone. */
+  digits: boolean;
   shift: boolean;
   /** KeyboardEvent.code of the key held down on the real keyboard. */
   lit: string | null;
@@ -44,8 +49,9 @@ export function KoreanKeyboard({
   const [stop, setStop] = useState("KeyQ");
   const shared = (code: string) => ({
     code,
+    touch,
     lit: lit === code,
-    stop: stop === code,
+    stop: touch && stop === code,
     onStop: () => setStop(code),
   });
   const mark = (char: string, code: string, name: string) => (
@@ -59,13 +65,15 @@ export function KoreanKeyboard({
       role="toolbar"
       aria-label="Korean keyboard"
       onKeyDown={moveBetweenKeys}
-      className="mx-auto flex max-w-xl touch-none select-none flex-col gap-1.5 pointer-coarse:gap-1"
+      className={`mx-auto flex w-full touch-none select-none flex-col ${touch ? "max-w-xl gap-1" : "max-w-[32rem] gap-[5px]"}`}
     >
-      <div data-keys className={`${row} pointer-fine:hidden`}>
-        {[..."1234567890"].map((n) => mark(n, `Digit${n}`, n))}
-      </div>
+      {touch && digits && (
+        <div data-keys className="flex gap-1">
+          {[..."1234567890"].map((n) => mark(n, `Digit${n}`, n))}
+        </div>
+      )}
       {KEY_ROWS.map((keys, i) => (
-        <div key={i} data-keys className={`${row} ${i === 1 ? "px-[5%]" : ""}`}>
+        <div key={i} data-keys className={`flex ${touch ? "gap-1" : "gap-[5px]"} ${i === 1 ? "px-[5%]" : ""}`}>
           {i === 2 && (
             <KeyButton {...shared("Shift")} name="Shift" pressed={shift} wide onPress={onShift}>
               <Icon d="M12 4 4 12h4v7h8v-7h4z" />
@@ -92,19 +100,19 @@ export function KoreanKeyboard({
           )}
         </div>
       ))}
-      <div data-keys className={row}>
-        {mark(",", "Comma", "comma")}
-        <KeyButton {...shared("Space")} name="Space" widest onPress={(p) => onText(" ", p)}>
-          <span className="font-sans text-xs text-quiet">space</span>
-        </KeyButton>
-        {mark(".", "Period", "full stop")}
-        {mark("?", "Slash", "question mark")}
-      </div>
+      {touch && (
+        <div data-keys className="flex gap-1">
+          {mark(",", "Comma", "comma")}
+          <KeyButton {...shared("Space")} name="Space" widest onPress={(p) => onText(" ", p)}>
+            <span className="font-sans text-sm text-quiet">space</span>
+          </KeyButton>
+          {mark(".", "Period", "full stop")}
+          {mark("?", "Slash", "question mark")}
+        </div>
+      )}
     </div>
   );
 }
-
-const row = "flex gap-1.5 pointer-coarse:gap-1";
 
 /** How long Backspace is held before it repeats, and how fast it then goes. */
 const HOLD_MS = 400;
@@ -114,6 +122,7 @@ function KeyButton({
   code,
   name,
   corner,
+  touch,
   lit,
   pressed,
   stop,
@@ -128,6 +137,7 @@ function KeyButton({
   name: string;
   /** The Latin letter printed on the same key, to find it by. */
   corner?: string;
+  touch: boolean;
   lit: boolean;
   /** For Shift, which stays down. */
   pressed?: boolean;
@@ -144,8 +154,13 @@ function KeyButton({
   const typed = useRef(false);
   const press = useRef(onPress);
   press.current = onPress;
-  const release = () => window.clearTimeout(timer.current);
-  useEffect(() => release, []);
+  // Not left to :active, which a phone shows late or not at all.
+  const [down, setDown] = useState(false);
+  const release = () => {
+    window.clearTimeout(timer.current);
+    setDown(false);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   return (
     <button
@@ -161,6 +176,7 @@ function KeyButton({
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         typed.current = true;
+        setDown(true);
         onPress(true);
         if (!repeats) return;
         const again = () => {
@@ -181,16 +197,15 @@ function KeyButton({
         typed.current = false;
       }}
       className={[
-        "relative flex h-10 min-w-0 basis-0 items-center justify-center rounded-md border text-lg pointer-coarse:h-11",
+        "relative flex min-w-0 basis-0 items-center justify-center rounded-md",
+        touch ? "h-[clamp(2.75rem,6dvh,3.25rem)] text-xl" : "h-[2.625rem] text-lg hover:bg-bar",
         widest ? "grow-[5]" : wide ? "grow-[1.5]" : "grow",
-        lit || pressed
-          ? "border-ink bg-ink text-on-ink"
-          : "border-line bg-paper text-ink active:bg-line",
+        lit || pressed || down ? "bg-ink text-on-ink" : "bg-soft text-ink",
       ].join(" ")}
     >
       <span lang="ko">{children}</span>
-      {corner && (
-        <span className="absolute left-1.5 top-0.5 text-[0.625rem] opacity-60 pointer-coarse:hidden">
+      {corner && !touch && (
+        <span className="absolute bottom-0.5 right-1.5 text-[0.6875rem] leading-tight opacity-65">
           {corner}
         </span>
       )}

@@ -111,16 +111,26 @@ export function restoreLine<T>(
   return items.length > 0 ? { items, marks } : null;
 }
 
-/** Which rung of the ladder a word is on. */
-export type Rung = "mc" | "typed";
+/** Which rung of the ladder a word is on: picked, built from tiles, or typed. */
+export type Rung = "mc" | "tiles" | "typed";
+
+/** What decides the rungs of one word. */
+export interface Steps {
+  /** Whether it can be built from tiles at all: one syllable can't. */
+  buildable: boolean;
+  /** Typed right in an earlier run, so it goes up without the tiles. */
+  typedBefore: boolean;
+}
 
 /** One answer, kept so a checkpoint can show it back. */
 export interface Answer {
   word: number;
   stage: Rung;
   correct: boolean;
-  /** What was chosen or typed. Empty only if the answer was left blank. */
+  /** What was chosen, built or typed. Empty for "I don't know". */
   given: string;
+  /** A slip, put right at the second go. Still not correct: see TypedAnswer. */
+  fixed?: boolean;
 }
 
 /**
@@ -153,23 +163,36 @@ export function startLadder(words: number[]): Ladder {
   };
 }
 
+/**
+ * One rung up when it went right, null off the top, and one rung down when it
+ * did not: asking again for what was just out of reach only makes a second
+ * miss. Tiles are left out going up for a word typed before, which keeps a
+ * second run of a lesson short, but not coming down, since then it needs them.
+ */
+function rungAfter(stage: Rung, passed: boolean, { buildable, typedBefore }: Steps): Rung | null {
+  if (passed) {
+    if (stage === "typed") return null;
+    return stage === "mc" && buildable && !typedBefore ? "tiles" : "typed";
+  }
+  return stage === "typed" && buildable ? "tiles" : "mc";
+}
+
 /** The ladder after the word at the head of the queue is answered. */
-export function climb(ladder: Ladder, correct: boolean, given: string): Ladder {
+export function climb(
+  ladder: Ladder,
+  { correct, given, fixed }: Pick<Answer, "correct" | "given" | "fixed">,
+  steps: Steps,
+): Ladder {
   const [card, ...rest] = ladder.queue;
   if (!card) return ladder;
   const { word, stage } = card;
   const answered = ladder.answered + 1;
-  const typed = correct && stage === "typed";
+  const next = rungAfter(stage, correct || fixed === true, steps);
   return {
-    queue: typed
-      ? rest
-      : // A failed typed answer drops back to multiple choice. Retrying the
-        // production step on a word you cannot yet recognize just produces a
-        // second failure.
-        [...rest, { word, stage: correct ? "typed" : "mc" }],
-    mastered: typed ? [...ladder.mastered, word] : ladder.mastered,
+    queue: next ? [...rest, { word, stage: next }] : rest,
+    mastered: next ? ladder.mastered : [...ladder.mastered, word],
     answered,
-    recent: [...ladder.recent, { word, stage, correct, given }],
+    recent: [...ladder.recent, { word, stage, correct, given, ...(fixed && { fixed }) }],
     checkpoint: ladder.checkpoint || answered % CHECKPOINT_EVERY === 0,
   };
 }
@@ -182,11 +205,27 @@ export function ladderProgress(ladder: Ladder): Progress {
   return { done: ladder.mastered.length, total: ladder.mastered.length + ladder.queue.length };
 }
 
-/** As restoreLine: words that are gone leave, words that are new join the end. */
-export function restoreLadder(saved: Ladder, live: number[]): Ladder | null {
+/** What the bar draws: a word part way up counts for the rungs behind it. */
+export function ladderFraction({ queue, mastered }: Ladder): number {
+  const part = { mc: 0, tiles: 1 / 3, typed: 2 / 3 };
+  const climbed = queue.reduce((sum, c) => sum + part[c.stage], mastered.length);
+  return climbed / (queue.length + mastered.length || 1);
+}
+
+/**
+ * As restoreLine: words that are gone leave, words that are new join the end.
+ * A word waiting to be built that was since shortened to one syllable is typed.
+ */
+export function restoreLadder(
+  saved: Ladder,
+  live: number[],
+  buildable: (word: number) => boolean,
+): Ladder | null {
   if (![saved.queue, saved.mastered, saved.recent].every(Array.isArray)) return null;
   const has = new Set(live);
-  const queue = saved.queue.filter((c) => has.has(c.word));
+  const queue = saved.queue
+    .filter((c) => has.has(c.word))
+    .map((c) => (c.stage === "tiles" && !buildable(c.word) ? { ...c, stage: "typed" as const } : c));
   const mastered = saved.mastered.filter((w) => has.has(w));
   const recent = saved.recent.filter((r) => has.has(r.word));
   const known = new Set([...mastered, ...queue.map((c) => c.word)]);

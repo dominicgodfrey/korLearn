@@ -229,7 +229,7 @@ func (db *DB) ItemSkillTags(ctx context.Context) (map[skills.ItemRef][]string, e
 
 // FirstTries returns the first try at each step — the same basis every other
 // accuracy figure uses — for items that carry at least one skill tag. A word
-// picked and then typed is two tries, each weighed by its stage in the model.
+// picked, built and typed is three tries, each weighed by its stage in the model.
 func (db *DB) FirstTries(ctx context.Context) ([]skills.Attempt, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT a.item_type, a.item_id, a.stage, a.correct, a.created_at

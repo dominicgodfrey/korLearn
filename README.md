@@ -111,7 +111,7 @@ The golden-set test skips itself when no model is reachable, so the ordinary sui
 
 ## Project status
 
-- Four of the five study modules are built and usable end to end: intro, vocabulary (word list, flashcards, a multiple choice to typed mastery ladder), grammar (example, matching, fill in the blank) and reading comprehension with model grading. The progress dashboard is built.
+- Four of the five study modules are built and usable end to end: intro, vocabulary (word list, flashcards, a mastery ladder from multiple choice through syllable tiles to typing), grammar (example, matching, fill in the blank) and reading comprehension with model grading. The progress dashboard is built.
 - **Conversation and speaking practice are not built yet.** The plan is text-first turns constrained to the unlocked lexicon, then push-to-talk speech input with faster-whisper; none of that exists in the code today. Speech today is output only: MeloTTS reads words, examples and passages aloud.
 - Model-generated extra drills are designed in `PLAN.md` but not implemented.
 - Only *Integrated Korean Beginning 1*, Lesson 1 is authored so far. The remaining lessons are content work against a schema and lint that already exist.

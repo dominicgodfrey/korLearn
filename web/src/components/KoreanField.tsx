@@ -19,78 +19,101 @@ import {
 } from "../koreanKeys";
 import { isSecondClick } from "../step";
 import { hasHangul } from "../study";
+import { Icon } from "./Icon";
 import { KoreanKeyboard } from "./KoreanKeyboard";
-import { quietButton, textField } from "./Page";
+import { quietButton } from "./Page";
 
 export type Field = HTMLInputElement | HTMLTextAreaElement;
+
+/** The parts of a written answer, for the screen to set out. */
+export interface WrittenAnswer {
+  field: ReactNode;
+  /** Our keyboard, or nothing while it is off or put away. */
+  keys: ReactNode;
+  /** The button between our keys and the device's own. */
+  keysSwitch: ReactNode;
+  /** Whether the keys belong at the thumbs, or under the field to look at. */
+  touch: boolean;
+}
 
 /**
  * The field every written answer goes in, with everything about getting Hangul
  * into it: the switch for our own Korean keys, the keyboard on screen, and
  * getting out of the way of a Korean keyboard the device already has.
  *
- * `children` are what goes with the answer, Check above all. They sit between
- * the field and the keyboard, and on a phone they are kept in view above
- * whichever keyboard is up.
+ * It goes in a form with a Dock, and Enter in the field submits that form. On a
+ * phone the field is kept in view above the Dock.
  */
-export function KoreanField({
+export function useKoreanField({
   ref,
   value,
   onChange,
   korean,
-  readOnly,
-  lines = 1,
+  readOnly = false,
+  long = false,
+  digits = false,
   reading = false,
   labelledBy,
   describedBy,
-  placeholder,
   className,
-  onKeyDown,
-  children,
 }: {
   ref: RefObject<Field | null>;
   value: string;
   onChange: (value: string) => void;
   /** Whether the answer is in Korean. When it isn't, our keys start off. */
   korean: boolean;
-  readOnly: boolean;
-  /** More than one makes it a box to write sentences in. */
-  lines?: number;
+  readOnly?: boolean;
+  /** A box for a sentence rather than a line for a word. */
+  long?: boolean;
+  /** Whether the answer has a figure in it. */
+  digits?: boolean;
   /**
-   * Whether there is something above to read first. The field may have focus,
-   * but on a phone the keyboard waits until the field is touched.
+   * Whether there is something above to read. The field may have focus, but on
+   * a phone the keyboard waits until the field is touched, and goes away when
+   * what is above it is.
    */
   reading?: boolean;
   labelledBy: string;
   describedBy?: string;
-  placeholder: string;
   className: string;
-  onKeyDown?: (e: KeyboardEvent<Field>) => void;
-  children: ReactNode;
-}) {
+}): WrittenAnswer {
+  const [touch] = useState(isTouchFirst);
   const [on, setOn] = useState(() => korean && koreanKeysOn());
   const [shift, setShift] = useState(false);
   const [lit, setLit] = useState<string | null>(null);
-  // Only a phone's keyboard comes and goes; under the field it just stays.
-  const [open, setOpen] = useState(!reading);
-  const root = useRef<HTMLDivElement>(null);
-  const below = useRef<HTMLDivElement>(null);
-  const keyboard = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(!reading || !touch);
   // True while a change is one of ours, not the device typing by itself.
   const ours = useRef(false);
 
   const typing = on && !readOnly;
-  useKeepInView({ field: ref, below, keyboard, active: !readOnly, up: typing && open });
+  useKeepInView(ref, touch && !readOnly, open);
 
-  // Touching anything but the answer puts the keyboard away, as a phone's own.
+  // On the click rather than the touch before it: putting the keyboard away
+  // moves the page, and the click would land on something else.
   useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (isTouchFirst() && !root.current?.contains(e.target as Node)) setOpen(false);
+    if (!open || !reading || !touch) return;
+    const away = (e: MouseEvent) => {
+      const dock = ref.current?.form?.querySelector("[data-dock]");
+      const at = e.target as Node;
+      if (at !== ref.current && !dock?.contains(at)) setOpen(false);
     };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [open]);
+    document.addEventListener("click", away);
+    return () => document.removeEventListener("click", away);
+  }, [open, reading, touch, ref]);
+
+  // Enter, from any keyboard: some phones' never say which key was pressed,
+  // only that a line was to be broken. An answer is never two lines.
+  useEffect(() => {
+    const field = ref.current;
+    if (!field || !long) return;
+    const enter = (e: InputEvent) => {
+      if (e.inputType !== "insertLineBreak" && e.inputType !== "insertParagraph") return;
+      e.preventDefault();
+      field.form?.requestSubmit();
+    };
+    field.addEventListener("beforeinput", enter as EventListener);
+    return () => field.removeEventListener("beforeinput", enter as EventListener);
+  }, [long, ref]);
 
   /**
    * Typed through the browser's own editing, so undo, scrolling to the caret
@@ -124,7 +147,6 @@ export function KoreanField({
   }
 
   function keyDown(e: KeyboardEvent<Field>) {
-    onKeyDown?.(e);
     if (!typing || e.defaultPrevented) return;
     if (isSystemInput(e)) {
       standAside();
@@ -192,110 +214,79 @@ export function KoreanField({
     lang: korean ? "ko" : "en",
     // "none" keeps the phone's own keyboard down while ours is up.
     inputMode: on ? ("none" as const) : ("text" as const),
+    enterKeyHint: "go" as const,
     autoComplete: "off",
     autoCapitalize: "off",
     spellCheck: false,
-    placeholder,
+    className: `${writtenLine} ${className}`,
   };
 
-  return (
-    <div ref={root}>
-      <div className={`flex justify-end ${readOnly ? "invisible" : ""}`}>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => {
-            const next = !on;
-            // Drawn before the field is focused again, because a phone looks
-            // at inputMode only as focus arrives.
-            flushSync(() => {
-              setOn(next);
-              setOpen(true);
-            });
-            // On a question answered in English it is a passing need.
-            if (korean) chooseKoreanKeys(next);
-            if (e.detail > 0 && isTouchFirst()) ref.current?.blur();
-            backToField(e.detail > 0);
-          }}
-          className="-mr-1 flex items-center gap-2 rounded px-1 py-1.5 text-xs pointer-coarse:py-2.5 text-quiet hover:text-ink"
-        >
-          Korean keys
-          <span
-            aria-hidden="true"
-            className={`flex h-4 w-7 items-center rounded-full border border-edge px-0.5 ${
-              on ? "justify-end bg-ink" : ""
-            }`}
-          >
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                on ? "bg-paper" : "bg-edge"
-              }`}
-            />
-          </span>
-        </button>
-      </div>
-
-      {lines > 1 ? (
-        <textarea
-          ref={ref as RefObject<HTMLTextAreaElement | null>}
-          rows={lines}
-          {...shared}
-          className={`${textField} resize-y ${className}`}
-        />
-      ) : (
-        <input
-          ref={ref as RefObject<HTMLInputElement | null>}
-          enterKeyHint="go"
-          {...shared}
-          className={`${textField} ${className}`}
-        />
-      )}
-
-      <div ref={below}>{children}</div>
-
-      {typing && (
-        // On a phone the keyboard leaves the page's flow for the bottom edge,
-        // and this holds its room so what is under it can be scrolled up. The
-        // room stays when the keyboard is put away: closing it up would move
-        // the page under the finger, and the tap would land on something else.
-        <div className="mt-5 pointer-coarse:mt-0 pointer-coarse:h-64">
-          <div
-            ref={keyboard}
-            className={`${open ? "" : "pointer-coarse:hidden"} pointer-coarse:fixed pointer-coarse:inset-x-0 pointer-coarse:bottom-0 pointer-coarse:z-10 pointer-coarse:border-t pointer-coarse:border-line pointer-coarse:bg-soft pointer-coarse:px-1 pointer-coarse:pb-2 pointer-coarse:pt-1.5`}
-          >
-            <KoreanKeyboard
-              shift={shift}
-              lit={lit}
-              onJamo={(jamo, pointer) => {
-                backToField(pointer);
-                typeLetter(jamo);
-                setShift(false);
-              }}
-              onText={(text, pointer) => {
-                backToField(pointer);
-                const [start, end] = selection();
-                apply({ start, end, insert: text });
-              }}
-              onErase={(pointer) => {
-                backToField(pointer);
-                const [start, end] = selection();
-                const text = ref.current?.value ?? value;
-                const edit =
-                  start === end
-                    ? (eraseJamo(text, start) ?? { start: Math.max(0, start - 1), end, insert: "" })
-                    : { start, end, insert: "" };
-                if (edit.start < edit.end) apply(edit);
-              }}
-              onShift={() => setShift((s) => !s)}
-            />
-          </div>
-        </div>
-      )}
-    </div>
+  const field = long ? (
+    <textarea ref={ref as RefObject<HTMLTextAreaElement | null>} rows={2} {...shared} />
+  ) : (
+    <input ref={ref as RefObject<HTMLInputElement | null>} {...shared} />
   );
+
+  const keysSwitch = (
+    <button
+      type="button"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        const next = !on;
+        // Drawn before the field is focused again, because a phone looks
+        // at inputMode only as focus arrives.
+        flushSync(() => {
+          setOn(next);
+          setOpen(true);
+        });
+        // On a question answered in English it is a passing need.
+        if (korean) chooseKoreanKeys(next);
+        if (e.detail > 0 && touch) ref.current?.blur();
+        backToField(e.detail > 0);
+      }}
+      className={quietButton}
+    >
+      <Icon d="M3 7h18v11H3zM7 10.5h.01M10.3 10.5h.01M13.7 10.5h.01M17 10.5h.01M8 14.5h8" />
+      {on ? "Use my keyboard" : "Korean keys"}
+    </button>
+  );
+
+  const keys = typing && open && (
+    <KoreanKeyboard
+      touch={touch}
+      digits={digits}
+      shift={shift}
+      lit={lit}
+      onJamo={(jamo, pointer) => {
+        backToField(pointer);
+        typeLetter(jamo);
+        setShift(false);
+      }}
+      onText={(text, pointer) => {
+        backToField(pointer);
+        const [start, end] = selection();
+        apply({ start, end, insert: text });
+      }}
+      onErase={(pointer) => {
+        backToField(pointer);
+        const [start, end] = selection();
+        const text = ref.current?.value ?? value;
+        const edit =
+          start === end
+            ? (eraseJamo(text, start) ?? { start: Math.max(0, start - 1), end, insert: "" })
+            : { start, end, insert: "" };
+        if (edit.start < edit.end) apply(edit);
+      }}
+      onShift={() => setShift((s) => !s)}
+    />
+  );
+
+  return { field, keys, keysSwitch, touch };
 }
+
+/** A line to write on: no box, and a heavier line while it has focus. */
+const writtenLine =
+  "w-full rounded-none border-0 border-b border-edge bg-transparent focus:border-ink focus:shadow-[0_1px_0_0_var(--ink)] focus:outline-none";
 
 /**
  * The quiet way out of a question, beside Check. Its second click is guarded
@@ -327,59 +318,57 @@ function isSystemInput(e: KeyboardEvent): boolean {
 }
 
 /**
- * On a phone, keeps the buttons under the field clear of the keyboard, ours or
- * the phone's, for as long as there is room for the field above them.
+ * On a phone, keeps the field in view: the Dock clear of the phone's own
+ * keyboard, and the field clear of the Dock, whichever keyboard is up.
  */
-function useKeepInView({
-  field,
-  below,
-  keyboard,
-  active,
-  up,
-}: {
-  field: RefObject<HTMLElement | null>;
-  below: RefObject<HTMLElement | null>;
-  keyboard: RefObject<HTMLElement | null>;
-  active: boolean;
-  /** Whether our own keyboard is showing. */
-  up: boolean;
-}) {
+function useKeepInView(field: RefObject<Field | null>, active: boolean, open: boolean) {
   useEffect(() => {
-    if (!active || !isTouchFirst()) return;
     const viewport = window.visualViewport;
-    const buttons = below.current;
+    if (!active || !viewport) return;
+    const page = document.documentElement;
 
-    function keep() {
-      if (!field.current || !buttons) return;
+    // Some phones lay their keyboard over the page rather than shrink it.
+    function uncover() {
       // Pinched in, the person is looking where they want to look.
-      if (viewport && viewport.scale > 1.01) return;
-      // A keyboard that covers the page rather than shrinking it leaves
-      // nothing below to scroll up, so its height is added there.
-      const covered = window.innerHeight - (viewport?.height ?? window.innerHeight);
-      buttons.style.marginBottom = covered > MARGIN_PX ? `${covered}px` : "";
-      if (document.activeElement !== field.current) return;
-      const top = viewport?.offsetTop ?? 0;
-      const bottom = Math.min(
-        top + (viewport?.height ?? window.innerHeight),
-        (up && keyboard.current?.getBoundingClientRect().top) || Infinity,
+      if (viewport!.scale > 1.01) return;
+      const covered = window.innerHeight - viewport!.height - viewport!.offsetTop;
+      page.style.setProperty("--covered", `${Math.max(0, Math.round(covered))}px`);
+    }
+    function keep() {
+      uncover();
+      const el = field.current;
+      const dock = el?.form?.querySelector<HTMLElement>("[data-dock]");
+      if (!el || !dock || document.activeElement !== el || viewport!.scale > 1.01) return;
+      const box = el.getBoundingClientRect();
+      // Where the Dock ends up, which may be higher than it is now: it never
+      // rises above the form it is in, however tall the keys make it.
+      const dockTop = Math.min(
+        dock.getBoundingClientRect().top,
+        viewport!.offsetTop + viewport!.height - dock.offsetHeight,
       );
-      const hidden = buttons.getBoundingClientRect().bottom + MARGIN_PX - bottom;
-      const room = field.current.getBoundingClientRect().top - MARGIN_PX - top;
+      const hidden = box.bottom + HINT_PX - dockTop;
+      const room = box.top - MARGIN_PX - viewport!.offsetTop;
       const by = Math.min(hidden, room);
       if (by > 0) window.scrollBy({ top: by });
     }
 
-    viewport?.addEventListener("resize", keep);
-    // With ours up, anything that changes the page's height, such as a figure
-    // arriving, may push the buttons under it. Observing also runs it once.
-    const watch = up ? new ResizeObserver(keep) : null;
+    viewport.addEventListener("resize", keep);
+    viewport.addEventListener("scroll", uncover);
+    // Something above may arrive late, such as a figure, and push the field
+    // under the Dock. Observing also runs it once.
+    const watch = open ? new ResizeObserver(keep) : null;
     watch?.observe(document.body);
+    const dock = field.current?.form?.querySelector("[data-dock]");
+    if (dock) watch?.observe(dock);
     return () => {
-      viewport?.removeEventListener("resize", keep);
+      viewport.removeEventListener("resize", keep);
+      viewport.removeEventListener("scroll", uncover);
       watch?.disconnect();
-      if (buttons) buttons.style.marginBottom = "";
+      page.style.removeProperty("--covered");
     };
-  }, [field, below, keyboard, active, up]);
+  }, [field, active, open]);
 }
 
 const MARGIN_PX = 12;
+/** Room for the line of help right under the field. */
+const HINT_PX = 36;

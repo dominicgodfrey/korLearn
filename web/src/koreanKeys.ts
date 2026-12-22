@@ -1,8 +1,8 @@
 /**
- * Whether korLearn turns the keys of a plain keyboard into Hangul, for people
- * with no Korean keyboard installed. On by default where there is a real
- * keyboard, off on a phone, whose own keyboard is better; either way the
- * learner's choice is kept for this browser.
+ * Whether korLearn's own Korean keys are in use: a plain keyboard typing Hangul,
+ * or the keyboard we draw on a phone. On until switched off, since a page can't
+ * ask a device whether it has a Korean keyboard, and a beginner's mostly does
+ * not. The learner's choice is kept for this browser.
  */
 
 const STORED_AS = "korlearn.koreanKeys";
@@ -22,7 +22,7 @@ export function koreanKeysOn(): boolean {
   } catch {
     // Storage can be blocked. The default still works, it just isn't kept.
   }
-  return window.matchMedia("(pointer: fine) and (hover: hover)").matches;
+  return true;
 }
 
 /** Keeps a choice made with the switch. */

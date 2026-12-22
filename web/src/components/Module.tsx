@@ -215,12 +215,15 @@ export function ModuleFrame({
   loading,
   error,
   empty,
+  wide,
   children,
 }: {
   chapterId: number;
   loading: boolean;
   error: unknown;
   empty?: string;
+  /** See Sitting. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   if (!isChapterId(chapterId) || isNotFound(error)) {
@@ -254,7 +257,7 @@ export function ModuleFrame({
       </Page>
     );
   }
-  return <Sitting>{children}</Sitting>;
+  return <Sitting wide={wide}>{children}</Sitting>;
 }
 
 /**
@@ -279,7 +282,16 @@ export function useSpeech() {
  * with dead buttons. If one play still fails, the button says so and can be
  * tried again.
  */
-export function SpeakButton({ text, label }: { text: string; label?: string }) {
+export function SpeakButton({
+  text,
+  label,
+  named = false,
+}: {
+  text: string;
+  label?: string;
+  /** Whether the label is there to be seen, beside the icon. */
+  named?: boolean;
+}) {
   const speech = useSpeech();
   const [failed, setFailed] = useState(false);
   if (!speech.known || !speech.available) return null;
@@ -296,12 +308,12 @@ export function SpeakButton({ text, label }: { text: string; label?: string }) {
         setFailed(false);
         void speak(text, { sidecar: speech.sidecar }).then((ok) => !ok && setFailed(true));
       }}
-      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full align-middle transition-colors hover:bg-soft active:bg-bar ${failed ? "text-edge" : ""}`}
+      className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full align-middle transition-colors hover:bg-soft active:bg-bar ${named ? "-mx-3 px-3" : "w-11"} ${failed ? "text-edge" : ""}`}
     >
       <Icon d={PLAY} />
       {/* lang="en": the button often sits inside Korean text, and the label
           should not be read in a Korean voice. */}
-      <span className="sr-only" lang="en">
+      <span className={named ? "" : "sr-only"} lang="en">
         {label ?? (
           <>
             Play pronunciation: <span lang="ko">{text}</span>
