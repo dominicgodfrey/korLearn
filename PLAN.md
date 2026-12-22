@@ -25,7 +25,7 @@ honest long-term progress behind it.
 | Learning flow | Five modules in a fixed recommended order: intro → vocab → grammar → comprehension → conversation. The order is a suggestion the UI chains for you, not a lock |
 | Navigation | Every module is directly launchable from the chapter page at any time. Nothing is gated behind finishing the one before it |
 | Lexicon scope | Every module, in every chapter, draws only on vocab and grammar at `position <= current`. Enforced by a validator, not by trusting the prompt |
-| Korean input | Flashcards: flip only (direction chosen by the user). Vocab learn: riplet's two-stage MC→typed. Matching: click. Fill-in-blank + passages + conversation: typed Hangul (OS IME) |
+| Korean input | Flashcards: flip only (direction chosen by the user). Vocab learn: riplet's two-stage MC→typed. Matching: click. Fill-in-blank + passages + conversation: typed Hangul (the OS IME, or the app's own keys) |
 | Exercises | Authored core in seed files; LLM generates *extra* drills on demand |
 | Session state | Client reducer (riplet's design, rewritten in TS). Server is an append-only event log |
 | Review | User always picks what to study. Weakness scoring feeds a dashboard + an on-demand "trouble spots" playlist — never silently reorders a session |

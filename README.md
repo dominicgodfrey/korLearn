@@ -103,7 +103,7 @@ For frontend work, run the binary and `npm --prefix web run dev` side by side; V
 ```bash
 go test ./...                              # parser, lint, lexicon, store, stats, API, LLM parsing
 go run ./cmd/korlearn lint content         # content checks
-npm --prefix web test                      # typed-answer matching
+npm --prefix web test                      # typed-answer matching, Hangul composing
 go test ./internal/llm -run Golden -v      # grading golden set; needs Ollama and the model
 ```
 

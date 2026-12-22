@@ -36,6 +36,10 @@ so the UI can be developed before real content exists. Point `-content` at
 src/
   api.ts            fetch helpers + types mirroring the Go structs
   modules.ts        the five study modules, in flow order
+  answers.ts        whether a typed answer is right
+  mistakes.ts       what is different when it is nearly right
+  hangul.ts         syllables from keys, and back
+  koreanKeys.ts     whether our Korean keys are on in this browser
   components/       shared shell
   pages/            one file per route
 ```
@@ -64,6 +68,19 @@ Both background services are optional and degrade rather than block. The app
 asks `/api/health` once up front. With no Ollama running, comprehension falls
 back to marking your own answer against the model answer and says so once. With
 no TTS sidecar and no cached audio, play buttons are not shown at all.
+
+## Typing Korean
+
+Every written answer goes in `components/KoreanField.tsx`. With "Korean keys"
+on, the default where there is a mouse and a real keyboard, a key types the
+Hangul at its place on the standard Korean layout, whatever the computer is set
+to, and the keyboard under the field shows which. It turns itself off the
+moment the computer's own input method composes anything, so nothing is typed
+twice. On a phone it is off, because the phone's keyboard is better; switched
+on, it takes the bottom of the screen instead of that keyboard.
+
+"I don't know" records a miss with an empty answer. Check never takes a blank,
+so at the typed stage an empty `user_answer` means exactly that.
 
 ## Sessions
 
