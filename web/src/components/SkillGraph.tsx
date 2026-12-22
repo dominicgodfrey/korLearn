@@ -138,6 +138,8 @@ export function SkillGraph({
   context?: Set<string>;
 }) {
   const [hover, setHover] = useState<string | null>(null);
+  // A node that is redrawn away under the pointer never says it was left.
+  useEffect(() => setHover(null), [skills]);
   const [box, avail] = useWidth<HTMLDivElement>();
   const base = useMemo(() => layout(skills), [skills]);
   const { nodeW, gap, width } = fit(base.columns, avail || 2000);

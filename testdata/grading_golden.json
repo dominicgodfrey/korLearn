@@ -55,7 +55,7 @@
     "real phrase once 이 'tooth' is taught."
   ],
   "_particles": "Excluded from contentWords, mirroring how the API filters by part of speech.",
-  "particles": ["은/는", "이/가", "도", "과"],
+  "particles": ["은/는", "이/가", "도", "과", "이다", "아니다", "네", "아니요", "아"],
   "lexicon": [
     "안녕하다", "반갑다", "네", "아니요", "아", "그렇다", "저", "이름", "뭐", "씨",
     "사람", "학생", "대학생", "선생님", "클래스", "학년", "1학년", "2학년", "3학년", "4학년",

@@ -4,7 +4,7 @@
   "lesson": 1,
   "position": 1,
   "title": "모음 — Vowels",
-  "intro": "Hangul is an alphabet: each block is one syllable, built from letters. This lesson covers the vowels. Six basic vowels, four that add a y-sound, and the compound vowels made by joining two. Every syllable starts with a consonant, so a vowel on its own is written after the silent ㅇ: ㅏ is written 아. Click any letter in the chart to hear it. Written for korLearn, not from the textbook.",
+  "intro": "Hangul is an alphabet: each block is one syllable, built from letters. This lesson covers the vowels. Six basic vowels, four that add a y-sound, and the compound vowels made by joining two. Every block starts with a consonant letter, so a vowel on its own is written after the silent ㅇ: ㅏ is written 아. Click any letter in the chart to hear it. Written for korLearn, not from the textbook.",
   "allowExtra": [
     "어",
     "으",
@@ -63,6 +63,9 @@
       "korean": "예",
       "english": [
         "yes (formal)"
+      ],
+      "accept": [
+        "네"
       ],
       "pos": "interjection"
     },
@@ -454,7 +457,8 @@
       "grammarPoint": "hg-compound-vowels",
       "prompt": "ㅗ + ㅏ = ___",
       "answer": [
-        "ㅘ"
+        "ㅘ",
+        "와"
       ],
       "payload": {
         "source": "Written for korLearn"
@@ -465,7 +469,8 @@
       "grammarPoint": "hg-compound-vowels",
       "prompt": "ㅜ + ㅓ = ___",
       "answer": [
-        "ㅝ"
+        "ㅝ",
+        "워"
       ],
       "payload": {
         "source": "Written for korLearn"
@@ -476,7 +481,8 @@
       "grammarPoint": "hg-compound-vowels",
       "prompt": "ㅜ + ㅣ = ___",
       "answer": [
-        "ㅟ"
+        "ㅟ",
+        "위"
       ],
       "payload": {
         "source": "Written for korLearn"
@@ -487,7 +493,8 @@
       "grammarPoint": "hg-compound-vowels",
       "prompt": "ㅡ + ㅣ = ___",
       "answer": [
-        "ㅢ"
+        "ㅢ",
+        "의"
       ],
       "payload": {
         "source": "Written for korLearn"

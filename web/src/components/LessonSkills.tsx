@@ -38,7 +38,11 @@ export function LessonSkills({ chapterId }: { chapterId: number }) {
     .filter((s): s is Skill => s !== undefined);
   const rank = { weak: 0, shaky: 1, untested: 2, solid: 3 } as const;
   upstream.sort((a, b) => rank[a.mastery.status] - rank[b.mastery.status]);
-  const shaky = upstream.filter((s) => s.mastery.status === "weak" || s.mastery.status === "shaky");
+  const shaky = upstream.filter(
+    // Shaky with nothing missed is only new, or long ago: the diagnosis does not
+    // call it a problem either.
+    ({ mastery: m }) => m.status === "weak" || (m.status === "shaky" && m.missed),
+  );
 
   return (
     <section className="mt-8">

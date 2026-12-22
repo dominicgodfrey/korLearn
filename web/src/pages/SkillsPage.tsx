@@ -196,6 +196,9 @@ export function SkillsPage() {
                   onClose={() => {
                     returnFocus.current = selected;
                     set("focus", null);
+                    // The view it opened goes with it; otherwise the next skill
+                    // picked in the graph would shrink the graph to its line.
+                    if (view === "lineage") set("view", null);
                   }}
                   takeFocus={focusPanel}
                 />
@@ -331,7 +334,12 @@ function StartHere({
                     {f.explains.length === 1 ? "is" : "are"} slipping.
                   </>
                 ) : (
-                  <>Weak on its own. What it builds on looks fine, so practice it directly.</>
+                  // Not said while something it builds on is up for checking.
+                  <>
+                    Weak on its own.
+                    {!top.some((o) => o.kind === "probe" && o.explains.includes(f.skill.skill)) &&
+                      " What it builds on looks fine, so practice it directly."}
+                  </>
                 )}
               </p>
               <Link

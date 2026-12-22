@@ -7,6 +7,7 @@ import { api, type LexiconWord, type VocabItem } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import { eyebrow, isChapterId, StepButton } from "../components/Page";
 import { TypedAnswer } from "../components/TypedAnswer";
+import { isSecondClick } from "../step";
 import { shuffle, useSession, useStopwatch } from "../study";
 
 /** A word and the rung of the ladder it is currently on. */
@@ -316,7 +317,11 @@ function MultipleChoice({
               // aria-disabled rather than disabled: a disabled button drops
               // focus to the page, and the keyboard loses its place.
               aria-disabled={chosen !== null || undefined}
-              onClick={() => choose(option)}
+              // The question opens where the last one's button was, and a right
+              // answer moves on by itself: a second click was not meant for it.
+              onClick={(e) => {
+                if (!isSecondClick(e)) choose(option);
+              }}
               className={[
                 "flex w-full items-baseline gap-2 rounded-md border px-4 py-3 text-left transition-colors",
                 chosen === null
@@ -375,7 +380,7 @@ function Typed({
     <TypedAnswer
       label="Type this in Korean"
       prompt={word.english.join(", ")}
-      accepted={acceptedForms(word.korean)}
+      accepted={[...acceptedForms(word.korean), ...word.accept]}
       placeholder="한국어"
       promptClass="mt-1 mb-5 text-3xl"
       inputClass="text-2xl"

@@ -8,6 +8,7 @@ import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton, useSpeech } from ".
 import { eyebrow, isChapterId, Mixed, StepButton } from "../components/Page";
 import { canAsk, PromptExtras } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
+import { isSecondClick } from "../step";
 import { hasHangul, shuffle, useSession, useStopwatch } from "../study";
 
 /**
@@ -306,8 +307,8 @@ export function Matching({
                 // aria-disabled, not disabled: a matched item keeps focus
                 // instead of dropping it to the page.
                 aria-disabled={done || undefined}
-                onClick={() => {
-                  if (!done) choose("left", left);
+                onClick={(e) => {
+                  if (!done && !isSecondClick(e)) choose("left", left);
                 }}
                 className={item(
                   done
@@ -336,8 +337,8 @@ export function Matching({
                 type="button"
                 aria-pressed={isPicked("right", right)}
                 aria-disabled={done || undefined}
-                onClick={() => {
-                  if (!done) choose("right", right);
+                onClick={(e) => {
+                  if (!done && !isSecondClick(e)) choose("right", right);
                 }}
                 className={item(
                   done

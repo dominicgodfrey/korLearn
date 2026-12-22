@@ -36,7 +36,7 @@ export function MasteryChart({ points }: { points: MasteryPoint[] }) {
         width="100%"
         viewBox={`0 0 ${w} ${h}`}
         role="img"
-        aria-label={`Mastery over ${points.length} practice ${points.length === 1 ? "day" : "days"}, now ${pctText(points[points.length - 1]!.mastery)}`}
+        aria-label={`Mastery over ${points.length} practice ${points.length === 1 ? "day" : "days"}, ${pctText(points[points.length - 1]!.mastery)} on ${points[points.length - 1]!.day}`}
         onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();

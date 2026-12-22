@@ -17,7 +17,7 @@ export function DashboardPage() {
   const [grades, calendar, weak, grammar] = useQueries({
     queries: [
       { queryKey: ["grades"], queryFn: api.chapterGrades },
-      { queryKey: ["calendar", from], queryFn: () => api.calendar(from) },
+      { queryKey: ["calendar"], queryFn: () => api.calendar() },
       { queryKey: ["weak"], queryFn: () => api.weakItems(10) },
       { queryKey: ["weakGrammar"], queryFn: () => api.weakGrammar(10) },
     ],
@@ -114,7 +114,7 @@ export function DashboardPage() {
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
             Last {WEEKS} weeks
           </h2>
-          <Heatmap days={calendar.data} weeks={WEEKS} />
+          <Heatmap days={calendar.data.filter((d) => d.day >= from)} weeks={WEEKS} />
           <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
             Each square is a day. Darker squares mean more answers that day.
           </p>

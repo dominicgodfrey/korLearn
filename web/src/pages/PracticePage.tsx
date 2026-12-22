@@ -66,6 +66,8 @@ export function PracticePage() {
   // mid-run cannot shift the items under the one on screen.
   const [run, setRun] = useState<{ key: string; steps: PracticeStep[] } | null>(null);
   const started = run?.key === planKey;
+  // Coming back to an address later starts from its intro, not mid-run.
+  useEffect(() => () => setRun(null), [planKey]);
 
   if (isNotFound(plan.error)) {
     return (
@@ -335,7 +337,7 @@ function Typed({
       }
       prompt={item.prompt}
       // A word is answered as Learn accepts it, in any form its entry stands for.
-      accepted={recall ? item.answer.flatMap(acceptedForms) : item.answer}
+      accepted={recall ? [...item.answer.flatMap(acceptedForms), ...item.accept] : item.answer}
       extras={<PromptExtras payload={item.payload} chapterId={item.chapterId} />}
       placeholder={recall ? "한국어로" : "___"}
       promptClass="mt-2 text-2xl leading-snug"
@@ -427,7 +429,8 @@ function Done({
           const ok = mine.filter(({ i }) => results[i]).length;
           const now = after?.get(s.skill);
           const before = s.mastery.status !== "untested";
-          const delta = now ? Math.round((now.mastery - s.mastery.mastery) * 100) : 0;
+          // The difference between the two figures as they are shown.
+          const delta = now ? Math.round(now.mastery * 100) - Math.round(s.mastery.mastery * 100) : 0;
           return (
             <li key={s.skill} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5">
               <div className="min-w-0">

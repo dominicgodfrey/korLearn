@@ -13,6 +13,7 @@ import {
   StepButton,
   textField,
 } from "../components/Page";
+import { stopAudio } from "../audio";
 import { useHealth } from "../health";
 import { langOf, useSession, useStopwatch } from "../study";
 
@@ -67,6 +68,9 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
 
   const step = steps[index];
   const passageId = useId();
+  // A passage still being read must not go on over the next one.
+  const passage = step?.passage.id;
+  useEffect(() => stopAudio, [passage]);
 
   function answered(
     question: PassageQuestion,
@@ -124,7 +128,7 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
       <div className="rounded-lg border border-stone-300 bg-white px-5 py-4 dark:border-stone-700 dark:bg-stone-900">
         <div className="flex items-center justify-between gap-2">
           <p className={eyebrow}>Passage</p>
-          <SpeakButton text={spokenPassage(step.passage.korean)} label="Play passage" />
+          <SpeakButton key={step.passage.id} text={spokenPassage(step.passage.korean)} label="Play passage" />
         </div>
         {/* pre-line: passages are written with line breaks, and they matter. */}
         <p id={passageId} lang="ko" className="mt-2 whitespace-pre-line text-xl leading-relaxed">
@@ -181,6 +185,8 @@ function Question({
   const selfGrade = useRef<HTMLDivElement>(null);
   const labelId = useId();
   const questionId = useId();
+  // Asked in English, a question may want an explanation rather than Korean.
+  const english = /[a-z]/i.test(question.q);
 
   // A new passage is there to be read first, so the screen shows its start and
   // a screen reader reads it with the question.
@@ -225,7 +231,7 @@ function Question({
   return (
     <div className="mt-6">
       <p id={labelId} className={eyebrow}>
-        {/[a-z]/i.test(question.q) ? "Answer the question" : "Answer in a full Korean sentence"}
+        {english ? "Answer the question" : "Answer in a full Korean sentence"}
       </p>
       <p id={questionId} lang={langOf(question.q)} className="mt-2 text-xl">
         {question.q}
@@ -250,7 +256,7 @@ function Question({
         rows={2}
         spellCheck={false}
         className={`${textField} mt-4 resize-y text-lg`}
-        placeholder="한국어로 쓰세요"
+        placeholder={english ? undefined : "한국어로 쓰세요"}
       />
 
       {!submitted && (

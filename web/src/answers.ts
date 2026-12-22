@@ -71,7 +71,8 @@ export function acceptedForms(korean: string): string[] {
     f.replace(/\([^()]*\)/g, "").replace(/\s+/g, " ").trim(),
   ]);
   forms = forms.flatMap((f) => [f, f.replace(/^~/, "")]);
-  return [...new Set([korean, ...forms].filter(Boolean))];
+  // Copied as it is shown, with or without its ~, is right too.
+  return [...new Set([korean, entry, entry.replace(/^~/, ""), ...forms].filter(Boolean))];
 }
 
 const EU_WITH_FINAL: Record<string, string> = { ㄴ: "은", ㄹ: "을", ㅁ: "음", ㅂ: "읍" };

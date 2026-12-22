@@ -18,9 +18,11 @@ export const healthQuery = {
  * feature then degrades on its own first failure instead.
  */
 export function useHealth() {
-  const { data, isPending } = useQuery(healthQuery);
+  // isFetched, not isPending: after a failed check every new caller starts
+  // another and would be pending again, taking the screen back to "Loading…".
+  const { data, isFetched } = useQuery(healthQuery);
   return {
-    known: !isPending,
+    known: isFetched,
     grader: data?.grader !== false,
     tts: data?.tts !== false,
   };

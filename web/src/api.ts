@@ -92,6 +92,8 @@ export interface VocabItem {
   id: number;
   korean: string;
   english: string[];
+  /** Other typed answers that are just as right. */
+  accept: string[];
   pos: string;
   speechLevel: string;
   irregular: string | null;
@@ -219,6 +221,8 @@ export interface SkillMastery {
   evidence: number;
   attempts: number;
   status: SkillStatus;
+  /** False when every answer so far was right. */
+  missed: boolean;
   lastAt: string | null;
 }
 
@@ -280,6 +284,8 @@ export interface PracticeItem {
   kind: ExerciseKind | "recall";
   prompt: string;
   answer: string[];
+  /** For a word: what else is right beside its headword. */
+  accept: string[];
   payload: ExercisePayload | null;
   primary: boolean;
   record: ItemRecord;
@@ -374,7 +380,7 @@ export const api = {
     return get<Practice>(`/api/practice?${q}`);
   },
   skillItems: (slug: string) => get<SkillItem[]>(`/api/skills/${encodeURIComponent(slug)}/items`),
-  calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
+  calendar: () => get<CalendarDay[]>("/api/stats/calendar"),
 
   /**
    * Grades one typed answer. Rejects (503) when no local model is running,
