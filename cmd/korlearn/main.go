@@ -341,6 +341,10 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 		for _, p := range points {
 			if spoken := spokenText(p.ExampleKorean); spoken != "" {
 				texts = append(texts, spoken)
+				// Listen and repeat takes them one sentence at a time.
+				for _, sentence := range koreanSentence.FindAllString(spoken, -1) {
+					texts = append(texts, strings.TrimSpace(sentence))
+				}
 			}
 		}
 
@@ -394,15 +398,28 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 // hangulText matches text worth sending to the voice.
 var hangulText = regexp.MustCompile(`[가-힣]`)
 
+// koreanSentence matches one sentence of an example. It has to agree with
+// sentencesOf in web/src/sayable.ts.
+var koreanSentence = regexp.MustCompile(`[^.?!]+[.?!]+`)
+
 // exerciseTexts is what an exercise can play: the sound a listening drill asks
-// about, and the answer, which practice reads out once it is checked.
+// about, the choices of a pick, which can each be heard after a wrong one, and
+// the answer, which practice reads out once it is checked.
 func exerciseTexts(e store.ExerciseItem) []string {
 	var out []string
 	var payload struct {
-		Speak string `json:"speak"`
+		Speak   string   `json:"speak"`
+		Choices []string `json:"choices"`
 	}
-	if len(e.Payload) > 0 && json.Unmarshal(e.Payload, &payload) == nil && payload.Speak != "" {
-		out = append(out, payload.Speak)
+	if len(e.Payload) > 0 && json.Unmarshal(e.Payload, &payload) == nil {
+		if payload.Speak != "" {
+			out = append(out, payload.Speak)
+		}
+		for _, c := range payload.Choices {
+			if spoken := spokenText(c); spoken != "" {
+				out = append(out, spoken)
+			}
+		}
 	}
 	if e.Kind == seed.KindFillBlank && len(e.Answer) > 0 && hangulText.MatchString(e.Answer[0]) {
 		out = append(out, e.Answer[0])

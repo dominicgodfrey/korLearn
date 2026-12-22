@@ -20,10 +20,13 @@ import (
 
 const publicLesson = `{"schemaVersion":3,"book":"Public","lesson":1,"position":1,"title":"One","intro":"Intro.",
  "vocab":[{"korean":"하나","english":["one"],"pos":"number"}],
- "grammarPoints":[{"id":"g","title":"G","explanation":"","example":{"korean":"예문 [예문]","english":"Example"}}],
+ "grammarPoints":[{"id":"g","title":"G","explanation":"","example":{"korean":"예문 [예문]","english":"Example"}},
+  {"id":"h","title":"H","explanation":"","example":{"korean":"누구예요? 저예요.","english":"Who is it? It's me."}}],
  "exercises":[
   {"kind":"fill_blank","grammarPoint":"g","prompt":"Listen","answer":["어"],"payload":{"speak":"어"}},
-  {"kind":"fill_blank","grammarPoint":"g","prompt":"Sound","answer":["k"]}],
+  {"kind":"fill_blank","grammarPoint":"g","prompt":"Sound","answer":["k"]},
+  {"kind":"pick","prompt":"By ear","answer":["방"],"payload":{"speak":"방","choices":["반","방"]}},
+  {"kind":"pick","prompt":"Letter","answer":["k"],"payload":{"choices":["k","t"]}}],
  "figures":[
   {"id":"l","kind":"letters","title":"L","data":{"rows":[{"label":"x","cells":[{"glyph":"ㅏ","say":"아"}]}]}},
   {"id":"t","kind":"table","title":"T","data":{"columns":["a","b"],"rows":[["비(가) 오다","[으막]"],["plain","학생 (student)"]]}},
@@ -113,7 +116,7 @@ func TestPrewarmCoversEveryPlayButtonAndLeavesTheDatabaseAlone(t *testing.T) {
 	}
 
 	slices.Sort(spoken)
-	want := []string{"비 오다", "아", "어", "엄마", "예문", "으막", "하나", "학생"}
+	want := []string{"누구예요?", "누구예요? 저예요.", "반", "방", "비 오다", "아", "어", "엄마", "예문", "으막", "저예요.", "하나", "학생"}
 	if !slices.Equal(spoken, want) {
 		t.Errorf("prewarmed %q\n     want %q", spoken, want)
 	}

@@ -21,6 +21,8 @@ const (
 	ItemVocab           = "vocab"
 	ItemExercise        = "exercise"
 	ItemPassageQuestion = "passage_question"
+	// ItemGrammarPoint is a pattern's example sentence, said out loud.
+	ItemGrammarPoint = "grammar_point"
 )
 
 // Rungs of the mastery ladder, recorded so first-try accuracy can be read back
@@ -29,12 +31,15 @@ const (
 	StageFlip  = "flip"
 	StageMC    = "mc"
 	StageTyped = "typed"
+	// StageSpoken is said out loud and marked by the person who said it.
+	StageSpoken = "spoken"
 )
 
 var itemTables = map[string]string{
 	ItemVocab:           "vocab",
 	ItemExercise:        "exercises",
 	ItemPassageQuestion: "passage_questions",
+	ItemGrammarPoint:    "grammar_points",
 }
 
 func ValidItemType(t string) bool {
@@ -43,7 +48,7 @@ func ValidItemType(t string) bool {
 }
 
 func ValidStage(s string) bool {
-	return s == StageFlip || s == StageMC || s == StageTyped
+	return s == StageFlip || s == StageMC || s == StageTyped || s == StageSpoken
 }
 
 // Study modes: one per module of the chapter flow, plus the cross-chapter
@@ -54,9 +59,13 @@ func ValidStage(s string) bool {
 // session that runs, scores, and then never counts as anything — the quietest
 // possible bug.
 const (
-	ModeVocabFlip     = "vocab_flip"
-	ModeVocabLearn    = "vocab_learn"
-	ModeGrammar       = "grammar"
+	// ModeListen is letters told apart by ear, in the lessons that have any.
+	ModeListen     = "listen"
+	ModeVocabFlip  = "vocab_flip"
+	ModeVocabLearn = "vocab_learn"
+	ModeGrammar    = "grammar"
+	// ModeSpeak is listen and repeat: saying the lesson's sentences and words.
+	ModeSpeak         = "speak"
 	ModeComprehension = "comprehension"
 	ModeConversation  = "conversation"
 	// ModeReview is the comprehensive cross-chapter quiz, the one mode that
@@ -67,7 +76,7 @@ const (
 // StudyModes lists the chapter modules in the order the guided flow chains
 // them. ModeReview is absent: it is not part of a chapter.
 var StudyModes = []string{
-	ModeVocabFlip, ModeVocabLearn, ModeGrammar, ModeComprehension, ModeConversation,
+	ModeListen, ModeVocabFlip, ModeVocabLearn, ModeGrammar, ModeSpeak, ModeComprehension, ModeConversation,
 }
 
 func ValidMode(m string) bool {
@@ -385,7 +394,13 @@ func (db *DB) OpenRuns(ctx context.Context, chapterID *int64, skill string) ([]O
 // views in migration 008 that every figure in the app reads. AVG returns NULL
 // for a session with no attempts, which is stored as NULL rather than zero —
 // nothing attempted is not the same as nothing right.
-const sessionScoreSQL = `SELECT AVG(result) FROM item_results WHERE session_id = ?`
+//
+// A speak session has no score either. Its marks are the learner's own opinion
+// of a recording, and a percentage of those would sit in the lesson's average
+// and best score as if something had been measured.
+const sessionScoreSQL = `
+	SELECT AVG(r.result) FROM item_results r JOIN sessions s ON s.id = r.session_id
+	WHERE r.session_id = ? AND s.mode <> '` + ModeSpeak + `'`
 
 type SessionResult struct {
 	ID      int64    `json:"id"`

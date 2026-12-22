@@ -75,8 +75,9 @@ const (
 
 // recognized reports whether a stage only shows the answer was recognized. A
 // flip card is self-graded and multiple choice can be guessed; neither says as
-// much as producing the answer.
-func recognized(stage string) bool { return stage == "flip" || stage == "mc" }
+// much as producing the answer. Saying it out loud does produce it, but nobody
+// checked how it came out except the person who said it.
+func recognized(stage string) bool { return stage == "flip" || stage == "mc" || stage == "spoken" }
 
 // stageWeight discounts recognition-level evidence.
 func stageWeight(stage string) float64 {

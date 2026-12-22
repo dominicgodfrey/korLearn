@@ -28,6 +28,7 @@ func (db *DB) LoadSkills(ctx context.Context, g *skills.Graph) error {
 		WHERE CASE item_type
 			WHEN 'vocab' THEN item_id IN (SELECT id FROM vocab WHERE retired_at IS NULL)
 			WHEN 'exercise' THEN item_id IN (SELECT id FROM exercises WHERE retired_at IS NULL)
+			WHEN 'grammar_point' THEN item_id IN (SELECT id FROM grammar_points WHERE retired_at IS NULL)
 			ELSE item_id IN (
 				SELECT pq.id FROM passage_questions pq JOIN passages p ON p.id = pq.passage_id
 				WHERE p.retired_at IS NULL)
@@ -106,6 +107,9 @@ func tagItemID(ctx context.Context, tx *sql.Tx, t skills.Tag) (int64, error) {
 	case skills.ItemExercise:
 		q = `SELECT id FROM exercises WHERE chapter_id = ` + chapter + ` AND kind = ? AND prompt = ?`
 		args = []any{t.Book, t.Lesson, t.Kind, t.Prompt}
+	case skills.ItemGrammarPoint:
+		q = `SELECT id FROM grammar_points WHERE chapter_id = ` + chapter + ` AND slug = ?`
+		args = []any{t.Book, t.Lesson, t.Point}
 	case skills.ItemPassageQuestion:
 		q = `SELECT pq.id FROM passage_questions pq JOIN passages p ON p.id = pq.passage_id
 		     WHERE p.chapter_id = ` + chapter + ` AND p.korean_text = ? AND pq.idx = ?`
@@ -132,7 +136,9 @@ type SkillRow struct {
 	Book      string   `json:"book"`
 	LessonNo  int      `json:"lessonNo"`
 	Requires  []string `json:"requires"`
-	// Items is how many live study items are tagged with the skill.
+	// Items is how many live study items are tagged with the skill. Its grammar
+	// point is not one of them: that is said out loud with its lesson, and
+	// cannot be asked in practice.
 	Items int `json:"items"`
 }
 

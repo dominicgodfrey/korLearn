@@ -34,9 +34,11 @@ func TestEverySkillInTheContentCanBecomeSolid(t *testing.T) {
 		stages := []string{"typed"}
 		switch {
 		case tag.ItemType == ItemVocab:
-			stages = []string{"flip", "mc", "typed"}
-		case tag.Kind == seed.KindMatching:
+			stages = []string{"flip", "mc", "typed", "spoken"}
+		case tag.Kind == seed.KindMatching, tag.Kind == seed.KindPick:
 			stages = []string{"mc"}
+		case tag.ItemType == ItemGrammarPoint:
+			stages = []string{"spoken"}
 		}
 		for _, stage := range stages {
 			run = append(run, Attempt{ItemType: ref.Type, ItemID: ref.ID, Stage: stage, Correct: true, At: now})

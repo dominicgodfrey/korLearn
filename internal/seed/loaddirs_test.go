@@ -51,6 +51,46 @@ func TestLoadDirsRejectsRepeatedLesson(t *testing.T) {
 	}
 }
 
+func TestParsePick(t *testing.T) {
+	lesson := func(answer, payload string) []byte {
+		return []byte(`{"schemaVersion":3,"book":"B","lesson":1,"position":1,"title":"T","intro":"I","vocab":[],
+			"exercises":[{"kind":"pick","prompt":"P","answer":` + answer + `,"payload":` + payload + `}]}`)
+	}
+	for _, ok := range []struct {
+		answer, payload string
+		byEar           bool
+	}{
+		{`["b"]`, `{"choices":["a","b"]}`, false},
+		{`["어"]`, `{"choices":["아","어","오","우"],"speak":"어"}`, true},
+		// Accepted for typing, but not offered: nothing on screen is marked wrong.
+		{`["k","ㄱ"]`, `{"choices":["k","t"]}`, false},
+	} {
+		l, err := Parse("ok", lesson(ok.answer, ok.payload))
+		if err != nil {
+			t.Errorf("%s %s: %v", ok.answer, ok.payload, err)
+			continue
+		}
+		if got := l.Exercises[0].ByEar(); got != ok.byEar {
+			t.Errorf("%s: ByEar = %v, want %v", ok.payload, got, ok.byEar)
+		}
+	}
+	for _, bad := range []struct{ why, answer, payload string }{
+		{"no payload", `["a"]`, `null`},
+		{"one choice", `["a"]`, `{"choices":["a"]}`},
+		{"five choices", `["a"]`, `{"choices":["a","b","c","d","e"]}`},
+		{"a choice twice", `["a"]`, `{"choices":["a","b","b"]}`},
+		{"a choice twice but for a space", `["a"]`, `{"choices":["a","b","b "]}`},
+		{"an empty choice", `["a"]`, `{"choices":["a"," "]}`},
+		{"the answer is not offered", `["a"]`, `{"choices":["b","c"]}`},
+		{"two right choices", `["a","b"]`, `{"choices":["a","b"]}`},
+		{"an empty sound", `["a"]`, `{"choices":["a","b"],"speak":""}`},
+	} {
+		if _, err := Parse("bad", lesson(bad.answer, bad.payload)); err == nil {
+			t.Errorf("%s was accepted", bad.why)
+		}
+	}
+}
+
 func TestParseMatchingAndBOM(t *testing.T) {
 	lesson := func(payload string) []byte {
 		return []byte("\xef\xbb\xbf" + `{"schemaVersion":3,"book":"B","lesson":1,"position":1,"title":"T","intro":"I","vocab":[],

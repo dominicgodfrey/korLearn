@@ -148,6 +148,7 @@ const (
 	ItemVocab           = "vocab"
 	ItemExercise        = "exercise"
 	ItemPassageQuestion = "passage_question"
+	ItemGrammarPoint    = "grammar_point"
 )
 
 // Tag says which skills one study item exercises, primary first.
@@ -160,12 +161,13 @@ type Tag struct {
 	Lesson   int
 	ItemType string
 	// Korean keys a vocab item; Kind and Prompt key an exercise; Passage and
-	// Index key a passage question.
+	// Index key a passage question; Point keys a grammar point.
 	Korean  string
 	Kind    string
 	Prompt  string
 	Passage string
 	Index   int
+	Point   string
 	Skills  []string
 }
 
@@ -314,6 +316,12 @@ func Resolve(lessons []seed.Lesson, list []Skill) (*Graph, error) {
 			ids := merge(v.Skills, wordSkills[k][v.Korean])
 			if len(ids) > 0 {
 				g.Tags = append(g.Tags, Tag{Book: l.Book, Lesson: l.LessonNo, ItemType: ItemVocab, Korean: v.Korean, Skills: ids})
+			}
+		}
+		// A point is an item too: its example is said out loud.
+		for _, p := range l.GrammarPoints {
+			if _, ok := g.byID[p.ID]; ok {
+				g.Tags = append(g.Tags, Tag{Book: l.Book, Lesson: l.LessonNo, ItemType: ItemGrammarPoint, Point: p.ID, Skills: []string{p.ID}})
 			}
 		}
 		for _, e := range l.Exercises {

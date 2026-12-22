@@ -574,6 +574,248 @@
         ],
         "source": "Written for korLearn"
       }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "아 or 이?",
+      "answer": [
+        "아"
+      ],
+      "payload": {
+        "choices": [
+          "아",
+          "이"
+        ],
+        "speak": "아",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "이 or 우?",
+      "answer": [
+        "우"
+      ],
+      "payload": {
+        "choices": [
+          "이",
+          "우"
+        ],
+        "speak": "우",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "아 or 어?",
+      "answer": [
+        "어"
+      ],
+      "payload": {
+        "choices": [
+          "아",
+          "어"
+        ],
+        "speak": "어",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "우 or 으?",
+      "answer": [
+        "우"
+      ],
+      "payload": {
+        "choices": [
+          "우",
+          "으"
+        ],
+        "speak": "우",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "으 or 이?",
+      "answer": [
+        "으"
+      ],
+      "payload": {
+        "choices": [
+          "으",
+          "이"
+        ],
+        "speak": "으",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "우 or 오?",
+      "answer": [
+        "오"
+      ],
+      "payload": {
+        "choices": [
+          "우",
+          "오"
+        ],
+        "speak": "오",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "어 or 오?",
+      "answer": [
+        "어"
+      ],
+      "payload": {
+        "choices": [
+          "어",
+          "오"
+        ],
+        "speak": "어",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "어, 우 or 오?",
+      "answer": [
+        "오"
+      ],
+      "payload": {
+        "choices": [
+          "어",
+          "우",
+          "오"
+        ],
+        "speak": "오",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "아 or 야?",
+      "answer": [
+        "야"
+      ],
+      "payload": {
+        "choices": [
+          "아",
+          "야"
+        ],
+        "speak": "야",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "여 or 어?",
+      "answer": [
+        "여"
+      ],
+      "payload": {
+        "choices": [
+          "여",
+          "어"
+        ],
+        "speak": "여",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "여 or 요?",
+      "answer": [
+        "요"
+      ],
+      "payload": {
+        "choices": [
+          "여",
+          "요"
+        ],
+        "speak": "요",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "요 or 유?",
+      "answer": [
+        "유"
+      ],
+      "payload": {
+        "choices": [
+          "요",
+          "유"
+        ],
+        "speak": "유",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "와 or 워?",
+      "answer": [
+        "와"
+      ],
+      "payload": {
+        "choices": [
+          "와",
+          "워"
+        ],
+        "speak": "와",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-compound-vowels",
+      "prompt": "의 or 위?",
+      "answer": [
+        "위"
+      ],
+      "payload": {
+        "choices": [
+          "의",
+          "위"
+        ],
+        "speak": "위",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-y-vowels",
+      "prompt": "이유, 우유 or 여유?",
+      "answer": [
+        "여유"
+      ],
+      "payload": {
+        "choices": [
+          "이유",
+          "우유",
+          "여유"
+        ],
+        "speak": "여유",
+        "source": "Written for korLearn"
+      }
     }
   ],
   "passages": [
