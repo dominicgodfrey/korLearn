@@ -57,11 +57,11 @@ func (s *Server) createAttempt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !store.ValidItemType(a.ItemType) {
-		writeError(w, http.StatusBadRequest, "itemType must be vocab, exercise, or passage_question", nil)
+		writeError(w, http.StatusBadRequest, "itemType must be vocab, exercise, passage_question, or grammar_point", nil)
 		return
 	}
 	if !store.ValidStage(a.Stage) {
-		writeError(w, http.StatusBadRequest, "stage must be flip, mc, tiles, or typed", nil)
+		writeError(w, http.StatusBadRequest, "stage must be flip, mc, tiles, typed, or spoken", nil)
 		return
 	}
 	// The rubric is stored verbatim and parsed by the dashboard later, so a

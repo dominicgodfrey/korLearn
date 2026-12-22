@@ -25,6 +25,7 @@ import {
   Stage,
   StepButton,
 } from "../components/Page";
+import { Pick } from "../components/Pick";
 import { canAsk, PromptExtras } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
 import { isSecondClick, useStep } from "../step";
@@ -260,7 +261,7 @@ function Run({
     run.answer({
       itemType: item.itemType,
       itemId: item.itemId,
-      stage: item.kind === "matching" ? "mc" : "typed",
+      stage: item.kind === "matching" || item.kind === "pick" ? "mc" : "typed",
       correct,
       originalCorrect: graderSaid,
       userAnswer: typed,
@@ -281,6 +282,8 @@ function Run({
       />
       {item.kind === "matching" ? (
         <Matching key={i} exercise={asExercise(item)} onDone={(ok) => answer(ok, "", ok)} />
+      ) : item.kind === "pick" ? (
+        <Pick key={i} question={item} onDone={(ok, picked) => answer(ok, picked, ok)} />
       ) : (
         <Typed key={i} item={item} onDone={answer} />
       )}

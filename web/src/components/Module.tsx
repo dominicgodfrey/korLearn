@@ -2,10 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import { api, isNotFound, type StudyMode } from "../api";
+import { api, isNotFound, type ChapterCounts, type StudyMode } from "../api";
 import { speak, useKoreanVoice } from "../audio";
 import { useHealth } from "../health";
-import { MODULES } from "../modules";
+import { MODULES, type ModuleSpec } from "../modules";
 import { isSecondClick, useStep } from "../step";
 import { refreshProgress, type PickedUp } from "../study";
 import {
@@ -124,9 +124,6 @@ export function ModuleDone({
   error?: unknown;
 }) {
   const [result, setResult] = useState<{ score: number | null } | null | undefined>(undefined);
-  // Land on the next step, so finishing one module and starting the next is
-  // Enter, Enter from the keyboard.
-  const step = useStep<HTMLAnchorElement>({ top: true });
   const qc = useQueryClient();
 
   useEffect(() => {
@@ -139,20 +136,6 @@ export function ModuleDone({
       live = false;
     };
   }, [finish, qc]);
-
-  // The next module that has a screen. Conversation has none yet, so the
-  // last real module ends with the way back rather than a dead link.
-  const index = MODULES.findIndex((m) => m.mode === mode);
-  // Read from the cache the chapter page already filled, so this costs no
-  // request; until it is known, any module with a screen is assumed to apply.
-  const counts = useQuery({
-    queryKey: ["chapter", chapterId],
-    queryFn: () => api.chapter(chapterId),
-  }).data?.counts;
-  const next = MODULES.slice(index + 1).find(
-    (m) => MODULE_ROUTES[m.mode] !== undefined && (!counts || m.requires(counts)),
-  );
-  const nextRoute = next ? MODULE_ROUTES[next.mode] : undefined;
 
   return (
     <>
@@ -178,30 +161,75 @@ export function ModuleDone({
         {summary && <div className="mt-3 text-quiet">{summary}</div>}
         <SaveError error={error} className="mt-3" />
       </Stage>
-      <Dock>
-        <Link
-          {...step}
-          onClick={(e) => isSecondClick(e) && e.preventDefault()}
-          to={`/chapters/${chapterId}${nextRoute ? `/${nextRoute}` : ""}`}
-          className={mainButton}
-        >
-          {next && nextRoute ? `Next: ${next.name}` : "Back to lesson"}
-        </Link>
-        {nextRoute && (
-          <Link to={`/chapters/${chapterId}`} className={quietButton}>
-            Back to lesson
-          </Link>
-        )}
-      </Dock>
+      <NextStep chapterId={chapterId} mode={mode} />
     </>
   );
 }
 
+/**
+ * The way on from a module: the next one that can be run here, or the lesson.
+ * It takes focus, so finishing one module and starting the next is Enter,
+ * Enter from the keyboard.
+ */
+export function NextStep({ chapterId, mode }: { chapterId: number; mode: StudyMode }) {
+  const step = useStep<HTMLAnchorElement>({ top: true });
+  const speech = useSpeech();
+  // Read from the cache the chapter page already filled, so this costs no
+  // request; until it is known, any module with a screen is assumed to apply.
+  const counts = useQuery({
+    queryKey: ["chapter", chapterId],
+    queryFn: () => api.chapter(chapterId),
+  }).data?.counts;
+  // Conversation has no screen yet, so the last real module ends with the way
+  // back rather than a dead link.
+  const index = MODULES.findIndex((m) => m.mode === mode);
+  const next = MODULES.slice(index + 1).find((m) => canOffer(m, counts, speech));
+  return (
+    <Dock>
+      <Link
+        {...step}
+        onClick={(e) => isSecondClick(e) && e.preventDefault()}
+        to={`/chapters/${chapterId}${next ? `/${MODULE_ROUTES[next.mode]}` : ""}`}
+        className={mainButton}
+      >
+        {next ? `Next: ${next.name}` : "Back to lesson"}
+      </Link>
+      {next && (
+        <Link to={`/chapters/${chapterId}`} className={quietButton}>
+          Back to lesson
+        </Link>
+      )}
+    </Dock>
+  );
+}
+
+/**
+ * Whether a module can be offered as what to do next: it has a screen, the
+ * chapter has something for it, and if it is all sound, it can be heard.
+ */
+export function canOffer(
+  m: ModuleSpec,
+  counts: ChapterCounts | undefined,
+  speech: { known: boolean; available: boolean },
+): boolean {
+  return (
+    MODULE_ROUTES[m.mode] !== undefined &&
+    (!counts || m.requires(counts)) &&
+    !(m.needsVoice && speech.known && !speech.available)
+  );
+}
+
+/** What a module that is all sound says where nothing can speak Korean. */
+export const NO_VOICE =
+  "This step needs a Korean voice, and there isn\u2019t one here right now. The rest of the lesson works without it.";
+
 /** Route segment for each module. Conversation has no screen yet. */
 export const MODULE_ROUTES: Partial<Record<StudyMode, string>> = {
+  listen: "listen",
   vocab_flip: "flashcards",
   vocab_learn: "learn",
   grammar: "grammar",
+  speak: "speak",
   comprehension: "comprehension",
 };
 

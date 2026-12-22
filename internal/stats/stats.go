@@ -155,6 +155,9 @@ func (s *Stats) WeakItems(ctx context.Context, limit int) ([]WeakItem, error) {
 	// belongs to: "you keep missing this question" is actionable and "you keep
 	// missing this passage" is not. The chapter still comes from the passage,
 	// which is the row that has one.
+	//
+	// A pattern said out loud is not listed. There is no drill to send you to,
+	// and its skill already carries what was marked.
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT f.item_type, f.item_id,
 		       COALESCE(v.korean, e.prompt, q.q, '') AS label,

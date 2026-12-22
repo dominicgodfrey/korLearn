@@ -261,9 +261,10 @@ export function useLine<T, X extends object>(
     marks: place.marks,
     right: place.marks.filter((m) => m === true).length,
     asked: place.marks.filter((m) => m !== null).length,
-    answer: (answer: AnswerInput) => run.answer(answer, marked(answer.correct)),
-    /** Moves past an item that asks nothing. */
-    pass: () => run.move(marked(null)),
+    /** `mark` is for when what is recorded is not only about this step. */
+    answer: (answer: AnswerInput, mark: Mark = answer.correct) => run.answer(answer, marked(mark)),
+    /** Moves past an item with nothing to record, keeping a mark if it has one. */
+    pass: (mark: Mark = null) => run.move(marked(mark)),
     finish: run.finish,
     error: run.error,
     pickedUp: run.pickedUp,

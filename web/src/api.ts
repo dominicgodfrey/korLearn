@@ -4,9 +4,11 @@
 
 /** One study module. Order matters — this is the order the flow chains them. */
 export const STUDY_MODES = [
+  "listen",
   "vocab_flip",
   "vocab_learn",
   "grammar",
+  "speak",
   "comprehension",
   "conversation",
 ] as const;
@@ -36,7 +38,9 @@ export interface ModuleProgress {
 export interface ChapterCounts {
   vocab: number;
   grammar: number;
+  /** What the grammar step asks; what is told apart by ear is counted apart. */
   exercises: number;
+  byEar: number;
   passages: number;
 }
 
@@ -58,6 +62,8 @@ export interface ExercisePayload {
   figure?: string;
   /** Korean to play; the prompt is answered from what is heard. */
   speak?: string;
+  /** What a pick offers, in the order it is shown. */
+  choices?: string[];
 }
 
 export interface ChapterDetail extends Chapter {
@@ -109,7 +115,7 @@ export interface GrammarPoint {
   exampleEnglish: string;
 }
 
-export type ExerciseKind = "fill_blank" | "matching";
+export type ExerciseKind = "fill_blank" | "matching" | "pick";
 
 export interface Exercise {
   id: number;
@@ -186,8 +192,11 @@ export interface CalendarDay {
   accuracy: number;
 }
 
-/** Which rung of the mastery ladder an attempt was made on. */
-export type Stage = "flip" | "mc" | "tiles" | "typed";
+/**
+ * Which rung of the mastery ladder an attempt was made on. "spoken" is said out
+ * loud and marked by the learner, so it is never worth what typing is.
+ */
+export type Stage = "flip" | "mc" | "tiles" | "typed" | "spoken";
 
 /**
  * What is recorded as typed when the learner said "I don't know". Nothing
@@ -198,7 +207,7 @@ export const DONT_KNOW = "";
 
 export interface AttemptInput {
   sessionId: number;
-  itemType: "vocab" | "exercise" | "passage_question";
+  itemType: "vocab" | "exercise" | "passage_question" | "grammar_point";
   itemId: number;
   stage: Stage;
   correct: boolean;

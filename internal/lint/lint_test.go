@@ -131,3 +131,22 @@ func TestIgnoresNonKorean(t *testing.T) {
 		t.Errorf("got %v, want none", findings)
 	}
 }
+
+// Choices are read like a prompt, so a word never taught is flagged there too.
+// Told apart by ear, they are sounds and not words, and nothing is.
+func TestChoicesOfAPick(t *testing.T) {
+	pick := func(payload string) []Finding {
+		l := lesson(1, []string{"학생"}, "")
+		l.Exercises = []seed.Exercise{{
+			Kind: seed.KindPick, Prompt: "Which one is a person?", Answer: []string{"학생"},
+			Payload: []byte(payload),
+		}}
+		return Run([]seed.Lesson{l})
+	}
+	if got := pick(`{"choices":["학생","나무"]}`); len(got) != 1 || got[0].Token != "나무" {
+		t.Errorf("got %v, want 나무 flagged", got)
+	}
+	if got := pick(`{"choices":["학생","나무"],"speak":"학생"}`); len(got) != 0 {
+		t.Errorf("by ear: got %v, want none", got)
+	}
+}

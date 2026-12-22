@@ -194,50 +194,66 @@
   ],
   "exercises": [
     {
-      "kind": "fill_blank",
+      "kind": "pick",
       "grammarPoint": "hg-batchim",
       "prompt": "부엌 ends in which sound? (k, t or p)",
       "answer": [
-        "k",
-        "ㄱ"
+        "k"
       ],
       "payload": {
+        "choices": [
+          "k",
+          "t",
+          "p"
+        ],
         "source": "Written for korLearn"
       }
     },
     {
-      "kind": "fill_blank",
+      "kind": "pick",
       "grammarPoint": "hg-batchim",
       "prompt": "낮 ends in which sound? (k, t or p)",
       "answer": [
-        "t",
-        "ㄷ"
+        "t"
       ],
       "payload": {
+        "choices": [
+          "k",
+          "t",
+          "p"
+        ],
         "source": "Written for korLearn"
       }
     },
     {
-      "kind": "fill_blank",
+      "kind": "pick",
       "grammarPoint": "hg-batchim",
       "prompt": "숲 ends in which sound? (k, t or p)",
       "answer": [
-        "p",
-        "ㅂ"
+        "p"
       ],
       "payload": {
+        "choices": [
+          "k",
+          "t",
+          "p"
+        ],
         "source": "Written for korLearn"
       }
     },
     {
-      "kind": "fill_blank",
+      "kind": "pick",
       "grammarPoint": "hg-batchim",
       "prompt": "빛 ends in which sound? (k, t or p)",
       "answer": [
-        "t",
-        "ㄷ"
+        "t"
       ],
       "payload": {
+        "choices": [
+          "k",
+          "t",
+          "p"
+        ],
         "source": "Written for korLearn"
       }
     },
@@ -598,6 +614,269 @@
       ],
       "payload": {
         "speak": "감사합니다",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-batchim",
+      "prompt": "발 or 밥?",
+      "answer": [
+        "발"
+      ],
+      "payload": {
+        "choices": [
+          "발",
+          "밥"
+        ],
+        "speak": "발",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-batchim",
+      "prompt": "물 or 문?",
+      "answer": [
+        "문"
+      ],
+      "payload": {
+        "choices": [
+          "물",
+          "문"
+        ],
+        "speak": "문",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-batchim",
+      "prompt": "밤 or 밥?",
+      "answer": [
+        "밥"
+      ],
+      "payload": {
+        "choices": [
+          "밤",
+          "밥"
+        ],
+        "speak": "밥",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-batchim",
+      "prompt": "곰 or 공?",
+      "answer": [
+        "곰"
+      ],
+      "payload": {
+        "choices": [
+          "곰",
+          "공"
+        ],
+        "speak": "곰",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-batchim",
+      "prompt": "반 or 방?",
+      "answer": [
+        "방"
+      ],
+      "payload": {
+        "choices": [
+          "반",
+          "방"
+        ],
+        "speak": "방",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-batchim",
+      "prompt": "밤, 방 or 반?",
+      "answer": [
+        "반"
+      ],
+      "payload": {
+        "choices": [
+          "밤",
+          "방",
+          "반"
+        ],
+        "speak": "반",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-batchim",
+      "prompt": "못 or 목?",
+      "answer": [
+        "목"
+      ],
+      "payload": {
+        "choices": [
+          "못",
+          "목"
+        ],
+        "speak": "목",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-batchim",
+      "prompt": "밭 or 밥?",
+      "answer": [
+        "밭"
+      ],
+      "payload": {
+        "choices": [
+          "밭",
+          "밥"
+        ],
+        "speak": "밭",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-batchim",
+      "prompt": "밥 or 밖?",
+      "answer": [
+        "밖"
+      ],
+      "payload": {
+        "choices": [
+          "밥",
+          "밖"
+        ],
+        "speak": "밖",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-batchim",
+      "prompt": "밖, 밭 or 밥?",
+      "answer": [
+        "밥"
+      ],
+      "payload": {
+        "choices": [
+          "밖",
+          "밭",
+          "밥"
+        ],
+        "speak": "밥",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-liaison",
+      "skills": [
+        "hg-liaison",
+        "hg-batchim"
+      ],
+      "prompt": "문이 or 물이?",
+      "answer": [
+        "물이"
+      ],
+      "payload": {
+        "choices": [
+          "문이",
+          "물이"
+        ],
+        "speak": "물이",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-liaison",
+      "skills": [
+        "hg-liaison",
+        "hg-batchim"
+      ],
+      "prompt": "밤이 or 방이?",
+      "answer": [
+        "밤이"
+      ],
+      "payload": {
+        "choices": [
+          "밤이",
+          "방이"
+        ],
+        "speak": "밤이",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-liaison",
+      "skills": [
+        "hg-liaison",
+        "hg-batchim"
+      ],
+      "prompt": "짐에 or 집에?",
+      "answer": [
+        "집에"
+      ],
+      "payload": {
+        "choices": [
+          "짐에",
+          "집에"
+        ],
+        "speak": "집에",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-liaison",
+      "skills": [
+        "hg-liaison",
+        "hg-batchim"
+      ],
+      "prompt": "산이 or 상이?",
+      "answer": [
+        "산이"
+      ],
+      "payload": {
+        "choices": [
+          "산이",
+          "상이"
+        ],
+        "speak": "산이",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-liaison",
+      "skills": [
+        "hg-liaison",
+        "hg-batchim"
+      ],
+      "prompt": "밥에, 밖에 or 밭에?",
+      "answer": [
+        "밖에"
+      ],
+      "payload": {
+        "choices": [
+          "밥에",
+          "밖에",
+          "밭에"
+        ],
+        "speak": "밖에",
         "source": "Written for korLearn"
       }
     }

@@ -382,3 +382,29 @@ func TestPracticeSessionsAreKeptBySkill(t *testing.T) {
 		t.Errorf("unknown skill = %d, want 404", code)
 	}
 }
+
+// Saying a pattern's sentence is evidence about the pattern, though only as
+// much as turning a flashcard is, and it does not become a drill for it.
+func TestSpokenPatternFeedsItsSkill(t *testing.T) {
+	srv := newSkillServer(t)
+	var points []store.GrammarPointItem
+	get(t, srv, "/api/chapters/1/grammar", &points)
+	for range 20 {
+		var session struct{ ID int64 }
+		post(t, srv, "/api/sessions", `{"chapterId":1,"mode":"speak"}`, &session)
+		body := fmt.Sprintf(`{"sessionId":%d,"itemType":"grammar_point","itemId":%d,"stage":"spoken","correct":true,"originalCorrect":true,"userAnswer":"","rubric":null,"elapsedMs":1}`,
+			session.ID, points[0].ID)
+		if code := post(t, srv, "/api/attempts", body, nil); code != http.StatusCreated {
+			t.Fatalf("status = %d", code)
+		}
+	}
+	var m SkillMap
+	get(t, srv, "/api/skills", &m)
+	eodo := m.Skills[2]
+	if eodo.Mastery.Attempts != 20 || eodo.Mastery.Status != skills.StatusShaky {
+		t.Errorf("eodo after saying it well 20 times: %+v, want 20 attempts and shaky", eodo.Mastery)
+	}
+	if eodo.Items != 1 {
+		t.Errorf("eodo has %d items to practice, want its one exercise", eodo.Items)
+	}
+}

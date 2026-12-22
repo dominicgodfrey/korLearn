@@ -21,6 +21,8 @@ import { VocabListPage } from "./pages/VocabListPage";
 import { FlashcardsPage } from "./pages/FlashcardsPage";
 import { LearnPage } from "./pages/LearnPage";
 import { GrammarPage } from "./pages/GrammarPage";
+import { ListenPage } from "./pages/ListenPage";
+import { SpeakPage } from "./pages/SpeakPage";
 import { ComprehensionPage } from "./pages/ComprehensionPage";
 import { SkillsPage } from "./pages/SkillsPage";
 import { PracticePage } from "./pages/PracticePage";
@@ -102,9 +104,11 @@ const router = createBrowserRouter([
       { path: "/practice", element: <PracticePage /> },
       { path: "/chapters/:id", element: <ChapterPage /> },
       { path: "/chapters/:id/words", element: <VocabListPage /> },
+      { path: "/chapters/:id/listen", element: <ListenPage /> },
       { path: "/chapters/:id/flashcards", element: <FlashcardsPage /> },
       { path: "/chapters/:id/learn", element: <LearnPage /> },
       { path: "/chapters/:id/grammar", element: <GrammarPage /> },
+      { path: "/chapters/:id/speak", element: <SpeakPage /> },
       { path: "/chapters/:id/comprehension", element: <ComprehensionPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],

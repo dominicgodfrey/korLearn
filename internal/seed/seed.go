@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -119,6 +120,7 @@ type Example struct {
 const (
 	KindFillBlank = "fill_blank"
 	KindMatching  = "matching"
+	KindPick      = "pick"
 )
 
 // Exercise is one authored drill. Payload carries kind-specific extras (the
@@ -136,6 +138,16 @@ type Exercise struct {
 	Prompt  string          `json:"prompt"`
 	Answer  []string        `json:"answer"`
 	Payload json.RawMessage `json:"payload,omitempty"`
+}
+
+// ByEar reports whether the exercise plays a sound and asks which one it was.
+// Those belong to the listen step and no other; the grammar step asks the rest.
+// The store's count of them has to draw the same line.
+func (e Exercise) ByEar() bool {
+	var p struct {
+		Speak string `json:"speak"`
+	}
+	return e.Kind == KindPick && len(e.Payload) > 0 && json.Unmarshal(e.Payload, &p) == nil && p.Speak != ""
 }
 
 // Passage is a reading comprehension text with free-response questions. Answers
@@ -291,7 +303,7 @@ func (l Lesson) validate() error {
 	// than appear twice, so it is rejected here where the file is visible.
 	seenExercise := make(map[string]int, len(l.Exercises))
 	for i, e := range l.Exercises {
-		if e.Kind != KindFillBlank && e.Kind != KindMatching {
+		if e.Kind != KindFillBlank && e.Kind != KindMatching && e.Kind != KindPick {
 			bad("exercises[%d]: unknown kind %q", i, e.Kind)
 		}
 		key := e.Kind + "\x00" + e.Prompt
@@ -308,6 +320,11 @@ func (l Lesson) validate() error {
 		}
 		if e.Kind == KindMatching {
 			if err := checkPairs(e.Payload); err != nil {
+				bad("exercises[%d]: %w", i, err)
+			}
+		}
+		if e.Kind == KindPick && len(e.Answer) > 0 {
+			if err := checkChoices(e.Answer, e.Payload); err != nil {
 				bad("exercises[%d]: %w", i, err)
 			}
 		}
@@ -374,6 +391,51 @@ func checkPairs(payload json.RawMessage) error {
 			}
 			seen[side][text] = true
 		}
+	}
+	return nil
+}
+
+// Bounds on what a pick offers. More than four is a list to search, and on a
+// phone it no longer fits above the thumb.
+const (
+	minChoices = 2
+	maxChoices = 4
+)
+
+// checkChoices rejects a pick that marks a right answer wrong: the first
+// accepted answer has to be on offer, and nothing else on offer may be right.
+func checkChoices(answer []string, payload json.RawMessage) error {
+	var p struct {
+		Choices []string `json:"choices"`
+		Speak   *string  `json:"speak"`
+	}
+	if len(payload) > 0 {
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return fmt.Errorf("pick payload: %w", err)
+		}
+	}
+	if n := len(p.Choices); n < minChoices || n > maxChoices {
+		return fmt.Errorf("pick needs %d to %d payload.choices, got %d", minChoices, maxChoices, n)
+	}
+	if p.Speak != nil && strings.TrimSpace(*p.Speak) == "" {
+		// It would be asked as if there were a sound, or not at all.
+		return errors.New("pick has an empty payload.speak")
+	}
+	seen := map[string]bool{}
+	for i, c := range p.Choices {
+		if strings.TrimSpace(c) == "" {
+			return fmt.Errorf("choices[%d] is empty", i)
+		}
+		if seen[strings.TrimSpace(c)] {
+			return fmt.Errorf("choices[%d]: %q is offered twice", i, c)
+		}
+		seen[strings.TrimSpace(c)] = true
+		if c != answer[0] && slices.Contains(answer, c) {
+			return fmt.Errorf("choices[%d]: %q is also accepted, so two choices are right", i, c)
+		}
+	}
+	if !slices.Contains(p.Choices, answer[0]) {
+		return fmt.Errorf("the answer %q is not one of the choices", answer[0])
 	}
 	return nil
 }

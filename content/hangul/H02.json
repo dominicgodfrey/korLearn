@@ -587,6 +587,273 @@
       "payload": {
         "source": "Written for korLearn"
       }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "사 or 바?",
+      "answer": [
+        "바"
+      ],
+      "payload": {
+        "choices": [
+          "사",
+          "바"
+        ],
+        "speak": "바",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "나 or 가?",
+      "answer": [
+        "나"
+      ],
+      "payload": {
+        "choices": [
+          "나",
+          "가"
+        ],
+        "speak": "나",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "바 or 마?",
+      "answer": [
+        "마"
+      ],
+      "payload": {
+        "choices": [
+          "바",
+          "마"
+        ],
+        "speak": "마",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-tense",
+      "skills": [
+        "hg-tense",
+        "hg-aspirated"
+      ],
+      "prompt": "까 or 카?",
+      "answer": [
+        "카"
+      ],
+      "payload": {
+        "choices": [
+          "까",
+          "카"
+        ],
+        "speak": "카",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-tense",
+      "skills": [
+        "hg-tense",
+        "hg-aspirated"
+      ],
+      "prompt": "따 or 타?",
+      "answer": [
+        "따"
+      ],
+      "payload": {
+        "choices": [
+          "따",
+          "타"
+        ],
+        "speak": "따",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-tense",
+      "skills": [
+        "hg-tense",
+        "hg-aspirated"
+      ],
+      "prompt": "파 or 빠?",
+      "answer": [
+        "빠"
+      ],
+      "payload": {
+        "choices": [
+          "파",
+          "빠"
+        ],
+        "speak": "빠",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-tense",
+      "prompt": "짜 or 자?",
+      "answer": [
+        "짜"
+      ],
+      "payload": {
+        "choices": [
+          "짜",
+          "자"
+        ],
+        "speak": "짜",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-tense",
+      "prompt": "다 or 따?",
+      "answer": [
+        "다"
+      ],
+      "payload": {
+        "choices": [
+          "다",
+          "따"
+        ],
+        "speak": "다",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-aspirated",
+      "prompt": "고 or 코?",
+      "answer": [
+        "코"
+      ],
+      "payload": {
+        "choices": [
+          "고",
+          "코"
+        ],
+        "speak": "코",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-aspirated",
+      "prompt": "부 or 푸?",
+      "answer": [
+        "부"
+      ],
+      "payload": {
+        "choices": [
+          "부",
+          "푸"
+        ],
+        "speak": "부",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-aspirated",
+      "prompt": "자 or 차?",
+      "answer": [
+        "차"
+      ],
+      "payload": {
+        "choices": [
+          "자",
+          "차"
+        ],
+        "speak": "차",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-tense",
+      "prompt": "싸 or 사?",
+      "answer": [
+        "싸"
+      ],
+      "payload": {
+        "choices": [
+          "싸",
+          "사"
+        ],
+        "speak": "싸",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-tense",
+      "skills": [
+        "hg-tense",
+        "hg-aspirated"
+      ],
+      "prompt": "가, 카 or 까?",
+      "answer": [
+        "까"
+      ],
+      "payload": {
+        "choices": [
+          "가",
+          "카",
+          "까"
+        ],
+        "speak": "까",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-tense",
+      "skills": [
+        "hg-tense",
+        "hg-aspirated"
+      ],
+      "prompt": "토, 도 or 또?",
+      "answer": [
+        "도"
+      ],
+      "payload": {
+        "choices": [
+          "토",
+          "도",
+          "또"
+        ],
+        "speak": "도",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-aspirated",
+      "skills": [
+        "hg-aspirated",
+        "hg-tense"
+      ],
+      "prompt": "빠, 바 or 파?",
+      "answer": [
+        "파"
+      ],
+      "payload": {
+        "choices": [
+          "빠",
+          "바",
+          "파"
+        ],
+        "speak": "파",
+        "source": "Written for korLearn"
+      }
     }
   ],
   "passages": [

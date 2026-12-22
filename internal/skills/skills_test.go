@@ -361,6 +361,7 @@ func TestSolidNeedsTypedAnswers(t *testing.T) {
 		{"multiple choice alone", repeat("mc", true, 500), StatusShaky},
 		{"tiles alone", repeat("tiles", true, 500), StatusShaky},
 		{"both", append(repeat("flip", true, 500), repeat("mc", true, 500)...), StatusShaky},
+		{"said out loud", repeat("spoken", true, 500), StatusShaky},
 		{"with one typed", append(repeat("mc", true, 500), repeat("typed", true, 1)...), StatusShaky},
 		{"with three typed", append(repeat("mc", true, 500), repeat("typed", true, 3)...), StatusSolid},
 		{"a third misspelled", append(append(repeat("flip", true, 500), repeat("typed", true, 8)...), repeat("typed", false, 4)...), StatusShaky},

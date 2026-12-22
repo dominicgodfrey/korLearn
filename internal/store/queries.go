@@ -130,8 +130,8 @@ type ExerciseItem struct {
 	GrammarPointSlug string   `json:"grammarPointSlug"`
 	Prompt           string   `json:"prompt"`
 	Answer           []string `json:"answer"`
-	// Payload is kind-specific and passed through verbatim: matching pairs, so
-	// far. Raw so the server does not need to know each kind's shape.
+	// Payload is kind-specific and passed through verbatim: matching pairs, or
+	// the choices of a pick. Raw so the server does not need to know each kind's shape.
 	Payload json.RawMessage `json:"payload"`
 }
 
@@ -325,11 +325,18 @@ type ChapterDetail struct {
 // ChapterCounts is what each module has to work with. A zero here is why a
 // tile renders as unavailable rather than opening onto an empty screen.
 type ChapterCounts struct {
-	Vocab     int `json:"vocab"`
-	Grammar   int `json:"grammar"`
+	Vocab   int `json:"vocab"`
+	Grammar int `json:"grammar"`
+	// Exercises is what the grammar step asks and ByEar what the listen step
+	// does; no exercise is in both.
 	Exercises int `json:"exercises"`
+	ByEar     int `json:"byEar"`
 	Passages  int `json:"passages"`
 }
+
+// byEarSQL is seed's Exercise.ByEar for a row of exercises. CASE keeps the
+// payload from being read where it may be empty, which is not JSON.
+const byEarSQL = `CASE WHEN kind = 'pick' AND payload_json <> '' THEN COALESCE(json_extract(payload_json, '$.speak'), '') <> '' ELSE 0 END`
 
 // ChapterByID returns the detail for one chapter, or ErrNotFound.
 func (db *DB) ChapterByID(ctx context.Context, chapterID int64) (ChapterDetail, error) {
@@ -339,12 +346,13 @@ func (db *DB) ChapterByID(ctx context.Context, chapterID int64) (ChapterDetail, 
 		SELECT c.id, c.book, c.lesson_no, c.position, c.title, c.intro, c.figures, c.deadline_at,
 		       (SELECT count(*) FROM vocab          x WHERE x.chapter_id = c.id AND x.retired_at IS NULL),
 		       (SELECT count(*) FROM grammar_points x WHERE x.chapter_id = c.id AND x.retired_at IS NULL),
-		       (SELECT count(*) FROM exercises      x WHERE x.chapter_id = c.id AND x.retired_at IS NULL),
+		       (SELECT count(*) FROM exercises      x WHERE x.chapter_id = c.id AND x.retired_at IS NULL AND NOT `+byEarSQL+`),
+		       (SELECT count(*) FROM exercises      x WHERE x.chapter_id = c.id AND x.retired_at IS NULL AND `+byEarSQL+`),
 		       (SELECT count(*) FROM passages       x WHERE x.chapter_id = c.id AND x.retired_at IS NULL)
 		FROM chapters c
 		WHERE c.id = ? AND c.retired_at IS NULL`, chapterID,
 	).Scan(&d.ID, &d.Book, &d.LessonNo, &d.Position, &d.Title, &d.Intro, &figures, &d.DeadlineAt,
-		&d.Counts.Vocab, &d.Counts.Grammar, &d.Counts.Exercises, &d.Counts.Passages)
+		&d.Counts.Vocab, &d.Counts.Grammar, &d.Counts.Exercises, &d.Counts.ByEar, &d.Counts.Passages)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ChapterDetail{}, fmt.Errorf("chapter %d: %w", chapterID, ErrNotFound)
 	}

@@ -13,6 +13,7 @@
 package lint
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 
@@ -70,9 +71,19 @@ func Run(lessons []seed.Lesson) []Finding {
 			check(fmt.Sprintf("grammarPoints[%d].example.korean", i), g.Example.Korean)
 		}
 		for i, e := range l.Exercises {
+			// Told apart by ear, these are sounds, not words to know: 방 beside
+			// 반 is there for how it ends.
+			if e.ByEar() {
+				continue
+			}
 			check(fmt.Sprintf("exercises[%d].prompt", i), e.Prompt)
 			for j, a := range e.Answer {
 				check(fmt.Sprintf("exercises[%d].answer[%d]", i, j), a)
+			}
+			if e.Kind == seed.KindPick {
+				for j, c := range choices(e) {
+					check(fmt.Sprintf("exercises[%d].payload.choices[%d]", i, j), c)
+				}
 			}
 		}
 		for i, p := range l.Passages {
@@ -84,6 +95,15 @@ func Run(lessons []seed.Lesson) []Finding {
 	}
 
 	return dedupe(findings)
+}
+
+// choices is what a pick offers. Its shape was checked when it was parsed.
+func choices(e seed.Exercise) []string {
+	var p struct {
+		Choices []string `json:"choices"`
+	}
+	_ = json.Unmarshal(e.Payload, &p)
+	return p.Choices
 }
 
 // dedupe collapses repeats of the same token within one lesson. A word used

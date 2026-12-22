@@ -48,7 +48,7 @@ content/
   ],
   "exercises": [
     {
-      "kind": "fill_blank",            // fill_blank | matching
+      "kind": "fill_blank",            // fill_blank | matching | pick
       "grammarPoint": "g1-copula",     // must match a grammarPoints id in this file
       "prompt": "저는 학생___.",
       "answer": ["이에요"],             // every accepted answer
@@ -93,6 +93,8 @@ field means content that never appears in study:
 - Vocab is unique per lesson by `korean`; exercises by `(kind, prompt)`;
   passages by `korean`. Duplicates would overwrite each other on load.
 - `grammarPoint` on an exercise must name a `grammarPoints` id in the same file.
+- A `pick` needs 2 to 4 different `payload.choices`. The first `answer` must be
+  one of them, and no other choice may be an accepted answer too.
 - `intro` is required and non-empty: it is what the chapter page opens with.
 - Every grammar point needs exactly one `example`, with both `korean` and
   `english`. The field is an object, not a list — the grammar module shows one
@@ -197,6 +199,28 @@ container's label at its top), `tree` (people by generation, with couples and
 children), and `timeline`. An exercise answered from a figure sets
 `payload.figure` to its id; a listening item sets `payload.speak` to the Korean
 to play. Every Korean string in a figure is clickable to hear it.
+
+## Pick exercises and letters by ear
+
+A `pick` is answered by choosing, and counts as recognition like multiple choice:
+
+```jsonc
+{ "kind": "pick", "grammarPoint": "hg-basic-vowels", "prompt": "어 or 오?", "answer": ["어"],
+  "payload": { "choices": ["어", "오"], "speak": "어" } }
+```
+
+With `payload.speak` it is asked by ear, in the "Letters by ear" step and nowhere
+else in the lesson; without, it is asked in the grammar step. A lesson has that
+step as soon as it has one such exercise. The step opens on the lesson's first
+figure, so that should be the chart of its sounds. Exercises are asked in file
+order: put the easy pairs first, and move the right answer around.
+
+When the sound is one of the choices the screen asks "Which one do you hear?"
+and the prompt only names the exercise, in lists of what was missed. Never offer
+two choices that sound the same. At the end of a syllable there are only seven
+sounds (낫, 낮 and 낱 are one), and today's Seoul speech does not keep ㅐ/ㅔ or
+ㅚ/ㅙ/ㅞ apart. `internal/seed/ear_test.go` checks this for the public lessons.
+The vocabulary lint skips them: they are sounds to compare, not words to know.
 
 ## Hangul
 
