@@ -34,8 +34,9 @@ async function planReview(short: boolean): Promise<Plan> {
 
 /**
  * The words due back, typed from their English. A word missed is asked once
- * more at the end, unless it was only a slip, which changes neither the score nor when it is next due:
- * both go by the first try.
+ * more at the end, unless it was only a slip. Asking again changes neither the
+ * score nor when the word is next due: both go by the first try, and by that a
+ * slip is a miss too.
  */
 export function ReviewPage() {
   const [params] = useSearchParams();
@@ -96,7 +97,7 @@ function Run({
   const card = items[index];
 
   if (!card) {
-    const missed = items.filter((c) => c.again).length;
+    const missed = items.filter((c, i) => !c.again && run.marks[i] === false).length;
     return (
       <>
         <ModuleHeader title="Review" to="/" done={items.length} total={items.length} />
