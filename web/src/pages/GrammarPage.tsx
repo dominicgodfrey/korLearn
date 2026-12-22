@@ -1,15 +1,16 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useParams } from "react-router";
 
 import { spokenText } from "../answers";
 import { api, type Exercise, type GrammarPoint } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton, useSpeech } from "../components/Module";
-import { eyebrow, isChapterId, Mixed, StepButton } from "../components/Page";
+import { Dock, isChapterId, Mixed, PatternTitle, Stage, StepButton } from "../components/Page";
 import { canAsk, PromptExtras } from "../components/PromptExtras";
 import { missLead, TypedAnswer } from "../components/TypedAnswer";
+import { sentences } from "../explain";
 import type { Key, Line } from "../place";
-import { hasHangul, shuffle, useLine, usePickup, useStopwatch, type Pickup } from "../study";
+import { langOf, shuffle, useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
 /**
  * One step of the module: either a point's explanation and worked example, or
@@ -180,44 +181,71 @@ function Run({
   );
 }
 
+/**
+ * A pattern, to be read: the Korean it is about, the sentence that says what it
+ * is, and an example to say aloud, all in sight at once. The rest of the
+ * explanation follows whole, but sentence by sentence, since a paragraph of it
+ * is a wall on a phone.
+ */
 function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
   const spoken = spokenText(point.exampleKorean);
+  const [first = "", ...rest] = sentences(point.explanation);
   const id = useId();
   return (
-    <div>
-      <div id={id}>
-        <p className={eyebrow}>Pattern</p>
-        <h2 lang={hasHangul(point.title) ? "ko" : undefined} className="mt-1 text-2xl font-semibold">
-          {point.title}
-        </h2>
-        <p className="mt-3 leading-relaxed text-ink">
-          <Mixed>{point.explanation}</Mixed>
-        </p>
-      </div>
+    <>
+      <Stage high>
+        <div className="w-full text-left">
+          <div id={id}>
+            <h2>
+              <PatternTitle title={point.title} />
+            </h2>
+            <p className="mt-4 text-xl leading-snug">
+              <Mixed>{first}</Mixed>
+            </p>
+          </div>
 
-      <div className="mt-5 rounded-lg border border-line bg-paper px-5 py-4">
-        <p className={eyebrow}>Example</p>
-        <div className="mt-2 flex items-center gap-2">
-          <p lang="ko" className="text-xl">
-            {point.exampleKorean}
-          </p>
-          {spoken && <SpeakButton text={spoken} />}
+          <div className="mt-5 flex items-center gap-4 border-y border-line py-4">
+            <div className="grow">
+              <p lang="ko" className="text-2xl font-medium leading-snug sm:text-[1.75rem]">
+                {point.exampleKorean}
+              </p>
+              <p className="mt-1 text-[1.0625rem] text-quiet">{point.exampleEnglish}</p>
+            </div>
+            {spoken && <SpeakButton text={spoken} />}
+          </div>
+
+          <div id={`${id}-more`} className="mt-5 space-y-3 text-[1.0625rem] leading-relaxed">
+            {rest.map((sentence) => (
+              <p key={sentence}>
+                <Mixed>{sentence}</Mixed>
+              </p>
+            ))}
+          </div>
         </div>
-        <p className="mt-1 text-quiet">{point.exampleEnglish}</p>
-      </div>
-
-      <StepButton top onStep={onNext} describedBy={id}>
-        Practice this
-      </StepButton>
-    </div>
+      </Stage>
+      <Dock>
+        <StepButton top onStep={onNext} describedBy={`${id} ${id}-more`}>
+          Practice this
+        </StepButton>
+      </Dock>
+    </>
   );
 }
 
+type Side = "left" | "right";
+
+/** Where an item of a matching exercise is: its column, and its row in it. */
+interface Spot {
+  side: Side;
+  row: number;
+}
+
 /**
- * Click an item, then its match on the other side, starting from either. A
- * pair that is wrong flashes and releases rather than sticking, and the exercise is scored correct only if it
- * was completed without a single wrong pair — otherwise "matching" would score
- * 100% for anyone willing to click every combination.
+ * Tap an item, then its match on the other side, starting from either. A right
+ * pair is joined by a line and stays; a wrong one lets go and says so. It is
+ * scored correct only if it was completed without a single wrong pair —
+ * otherwise "matching" would score 100% for anyone willing to tap every
+ * combination.
  */
 export function Matching({
   exercise,
@@ -226,20 +254,27 @@ export function Matching({
   exercise: Exercise;
   onDone: (correct: boolean) => void;
 }) {
-  const pairs = exercise.payload?.pairs ?? [];
+  const pairs = useMemo(() => exercise.payload?.pairs ?? [], [exercise]);
+  const lefts = pairs.map(([l]) => l);
   const rights = useMemo(() => shuffle(pairs.map(([, r]) => r)), [pairs]);
+  const texts = { left: lefts, right: rights };
+  /** The row of an item's match, on the other side. */
+  const matchOf = ({ side, row }: Spot) =>
+    side === "left"
+      ? rights.indexOf(pairs[row]![1])
+      : pairs.findIndex(([, r]) => r === rights[row]);
 
-  const [picked, setPicked] = useState<{ side: "left" | "right"; text: string } | null>(null);
-  const [matched, setMatched] = useState<Set<string>>(new Set());
-  // The pair that did not match flashes briefly; the message about it stays
+  const [picked, setPicked] = useState<Spot | null>(null);
+  // Matched pairs, by their row on the left.
+  const [matched, setMatched] = useState<number[]>([]);
+  // The pair that did not match is marked briefly; the message about it stays
   // until the next pick, long enough to read.
-  const [wrong, setWrong] = useState<{ left: string; right: string } | null>(null);
+  const [wrong, setWrong] = useState<{ left: number; right: number } | null>(null);
   const [missed, setMissed] = useState(false);
   const [mistakes, setMistakes] = useState(0);
   const flash = useRef<number | undefined>(undefined);
-  // The latest right pair, said aloud; on screen the ticks show it.
-  const [last, setLast] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
+  const items = useRef<Record<Side, (HTMLButtonElement | null)[]>>({ left: [], right: [] });
 
   // Focus starts on the question, as it does for every other kind.
   useEffect(() => {
@@ -247,163 +282,150 @@ export function Matching({
     return () => window.clearTimeout(flash.current);
   }, []);
 
-  const complete = matched.size === pairs.length && pairs.length > 0;
+  const complete = matched.length === pairs.length && pairs.length > 0;
+  const isDone = (spot: Spot) => matched.includes(spot.side === "left" ? spot.row : matchOf(spot));
+  const isPicked = (spot: Spot) => picked?.side === spot.side && picked.row === spot.row;
 
-  function choose(side: "left" | "right", text: string) {
+  function choose(spot: Spot) {
+    if (isDone(spot)) return;
     setMissed(false);
-    if (!picked || picked.side === side) {
-      setPicked({ side, text });
+    if (!picked || picked.side === spot.side) {
+      setPicked(isPicked(spot) ? null : spot);
       return;
     }
-    const left = side === "left" ? text : picked.text;
-    const right = side === "right" ? text : picked.text;
-    if (pairs.some(([l, r]) => l === left && r === right)) {
-      setMatched((m) => new Set(m).add(left));
-      setLast(`${left}, ${right}`);
-      setPicked(null);
+    setPicked(null);
+    const pair = { [spot.side]: spot.row, [picked.side]: picked.row } as Record<Side, number>;
+    if (matchOf(spot) === picked.row) {
+      setMatched((m) => [...m, pair.left]);
       setWrong(null);
       return;
     }
     setMistakes((n) => n + 1);
     setMissed(true);
-    setWrong({ left, right });
+    setWrong(pair);
     window.clearTimeout(flash.current);
-    flash.current = window.setTimeout(() => setWrong(null), 500);
-    setPicked(null);
+    flash.current = window.setTimeout(() => setWrong(null), 600);
   }
 
-  const isPicked = (side: "left" | "right", text: string) =>
-    picked?.side === side && picked.text === text;
+  // The arrows move between items the way they look on screen. Tab still goes
+  // through them all.
+  function onArrow(e: KeyboardEvent, { side, row }: Spot) {
+    const to =
+      e.key === "ArrowDown"
+        ? items.current[side][row + 1]
+        : e.key === "ArrowUp"
+          ? items.current[side][row - 1]
+          : e.key === "ArrowRight" || e.key === "ArrowLeft"
+            ? items.current[e.key === "ArrowRight" ? "right" : "left"][row]
+            : undefined;
+    if (!to) return;
+    e.preventDefault();
+    to.focus();
+  }
 
-  // Both columns share one look; only the language mark differs, so Korean
-  // gets the Hangul font whichever side it is on.
-  const item = (state: "matched" | "picked" | "wrong" | "idle") =>
-    [
-      "flex w-full items-baseline gap-2 rounded-md border px-3 py-2 text-left text-lg transition-colors",
-      state === "matched"
-        ? "border-good bg-good-soft text-quiet"
-        : state === "picked"
-          ? "border-ink bg-soft"
-          : state === "wrong"
-            ? "border-bad bg-bad-soft"
-            : "border-line hover:border-edge",
-    ].join(" ");
-
-  // Its room is kept while the pair is open, so a match never re-wraps a tile
-  // and shifts the ones below it.
-  const tick = (done: boolean) => (
-    <span
-      aria-hidden="true"
-      className={`ml-auto shrink-0 ${done ? "" : "invisible"} text-sm text-good`}
-    >
-      ✓
-    </span>
+  const last = matched.at(-1);
+  const column = (side: Side) => (
+    // Rows of one height on both sides, whatever wraps, so a line between two
+    // of them is drawn from their positions alone.
+    <div className="grid auto-rows-fr">
+      {texts[side].map((text, row) => {
+        const spot = { side, row };
+        const done = isDone(spot);
+        const look = done
+          ? "border-good"
+          : isPicked(spot)
+            ? "border-ink bg-ink text-on-ink"
+            : wrong?.[side] === row
+              ? "border-bad bg-bad-soft text-bad"
+              : "border-edge hover:border-ink active:bg-soft";
+        return (
+          <div key={text} className="flex py-1">
+            <button
+              ref={(el) => {
+                items.current[side][row] = el;
+              }}
+              type="button"
+              aria-pressed={isPicked(spot)}
+              // aria-disabled, not disabled: a matched item keeps focus instead
+              // of dropping it to the page.
+              aria-disabled={done || undefined}
+              onClick={() => choose(spot)}
+              onKeyDown={(e) => onArrow(e, spot)}
+              className={`flex min-h-12 w-full min-w-0 items-center justify-center rounded-[10px] border px-2 py-1.5 text-center leading-snug transition-colors ${look}`}
+            >
+              <span lang={langOf(text)} className={`min-w-0 break-words ${langOf(text) ? "text-2xl" : "text-[1.0625rem]"}`}>
+                {text}
+              </span>
+            </button>
+          </div>
+        );
+      })}
+    </div>
   );
 
   return (
-    <div>
-      <p className={eyebrow}>Match</p>
-      <h2
-        ref={heading}
-        tabIndex={-1}
-        lang={hasHangul(exercise.prompt) ? "ko" : undefined}
-        className="mt-1 text-lg font-medium focus:outline-none"
+    <>
+      <Stage
+        high
+        cue={
+          <h2 ref={heading} tabIndex={-1} className="focus:outline-none">
+            <Mixed>{exercise.prompt}</Mixed>
+          </h2>
+        }
       >
-        {exercise.prompt}
-      </h2>
-      <p className="mt-1 text-sm text-quiet">
-        Pick two items that match.
-      </p>
-
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <div className="space-y-2">
-          {pairs.map(([left]) => {
-            const done = matched.has(left);
-            return (
-              <button
-                key={left}
-                type="button"
-                aria-pressed={isPicked("left", left)}
-                // aria-disabled, not disabled: a matched item keeps focus
-                // instead of dropping it to the page.
-                aria-disabled={done || undefined}
-                onClick={() => {
-                  if (!done) choose("left", left);
-                }}
-                className={item(
-                  done
-                    ? "matched"
-                    : isPicked("left", left)
-                      ? "picked"
-                      : wrong?.left === left
-                        ? "wrong"
-                        : "idle",
-                )}
-              >
-                <span lang={hasHangul(left) ? "ko" : undefined} className="min-w-0 break-words">
-                  {left}
-                </span>
-                {tick(done)}
-              </button>
-            );
-          })}
+        <p className="text-quiet">Choose one from each side.</p>
+        <div className="mt-6 grid w-full grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1fr)]">
+          {column("left")}
+          <div className="relative">
+            <svg
+              aria-hidden="true"
+              viewBox={`0 0 1 ${pairs.length}`}
+              preserveAspectRatio="none"
+              className="absolute inset-0 h-full w-full"
+            >
+              {matched.map((row) => (
+                <line
+                  key={row}
+                  x1={0}
+                  y1={row + 0.5}
+                  x2={1}
+                  y2={matchOf({ side: "left", row }) + 0.5}
+                  vectorEffect="non-scaling-stroke"
+                  strokeWidth={2}
+                  className="stroke-good"
+                />
+              ))}
+            </svg>
+          </div>
+          {column("right")}
         </div>
-        <div className="space-y-2">
-          {rights.map((right) => {
-            const done = pairs.some(([l, r]) => r === right && matched.has(l));
-            return (
-              <button
-                key={right}
-                type="button"
-                aria-pressed={isPicked("right", right)}
-                aria-disabled={done || undefined}
-                onClick={() => {
-                  if (!done) choose("right", right);
-                }}
-                className={item(
-                  done
-                    ? "matched"
-                    : isPicked("right", right)
-                      ? "picked"
-                      : wrong?.right === right
-                        ? "wrong"
-                        : "idle",
-                )}
-              >
-                <span lang={hasHangul(right) ? "ko" : undefined} className="min-w-0 break-words">
-                  {right}
-                </span>
-                {tick(done)}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      </Stage>
 
-      <div role="status">
-        {complete ? (
-          <p className="text-sm text-quiet">
-            {mistakes === 0
-              ? "All matched, no mistakes."
-              : `All matched, after ${mistakes} wrong ${mistakes === 1 ? "pick" : "picks"}.`}
-          </p>
-        ) : missed ? (
-          <p className="text-sm text-bad">Not a match. Try again.</p>
-        ) : (
-          last && (
-            <p className="sr-only">
-              Matched: <Mixed>{last}</Mixed>
+      <Dock>
+        {/* Its room is kept, so nothing moves when there is something to say. */}
+        <div role="status" className="flex min-h-11 items-center">
+          {complete ? (
+            <p>
+              {mistakes === 0
+                ? "All matched, no mistakes."
+                : `All matched, after ${mistakes} wrong ${mistakes === 1 ? "pick" : "picks"}.`}
             </p>
-          )
-        )}
-      </div>
-
-      {complete && (
-        <StepButton onStep={() => onDone(mistakes === 0)}>
-          Continue
-        </StepButton>
-      )}
-    </div>
+          ) : missed ? (
+            <p className="text-bad">Not a match. Try again.</p>
+          ) : (
+            last !== undefined && (
+              // On screen the line between them says it.
+              <p className="sr-only">
+                Matched: <Mixed>{pairs[last]!.join(", ")}</Mixed>
+              </p>
+            )
+          )}
+        </div>
+        <div className="flex min-h-14 w-full justify-center">
+          {complete && <StepButton onStep={() => onDone(mistakes === 0)}>Continue</StepButton>}
+        </div>
+      </Dock>
+    </>
   );
 }
 

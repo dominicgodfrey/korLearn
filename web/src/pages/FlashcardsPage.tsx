@@ -1,23 +1,44 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 
 import { api, type VocabItem } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import {
-  BackLink,
-  DocTitle,
+  BigKorean,
+  Dock,
   isChapterId,
-  primaryButtonTall,
   secondaryButtonTall,
+  Stage,
+  StepButton,
 } from "../components/Page";
 import type { Line } from "../place";
-import { isSecondClick } from "../step";
+import { isSecondClick, useStep } from "../step";
 import { shuffle, useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
 type Direction = "ko-en" | "en-ko";
 
 type Place = Line & { direction: Direction };
+
+/** The side chosen last time, offered first the next. This device only. */
+const REMEMBER = "korlearn.flashcards.side";
+
+function lastPicked(): Direction | null {
+  try {
+    const side = localStorage.getItem(REMEMBER);
+    return side === "ko-en" || side === "en-ko" ? side : null;
+  } catch {
+    return null; // Storage can be blocked, and nothing depends on it.
+  }
+}
+
+function rememberPick(side: Direction) {
+  try {
+    localStorage.setItem(REMEMBER, side);
+  } catch {
+    // Asked again next time.
+  }
+}
 
 export function FlashcardsPage() {
   const chapterId = Number(useParams().id);
@@ -42,9 +63,11 @@ export function FlashcardsPage() {
       {!direction && (
         <DirectionPicker
           chapterId={chapterId}
-          onPick={setPicked}
+          onPick={(side) => {
+            rememberPick(side);
+            setPicked(side);
+          }}
           count={data?.length ?? 0}
-          startedOver={pickup.round > 0}
         />
       )}
       {direction && data && (
@@ -64,51 +87,42 @@ function DirectionPicker({
   chapterId,
   onPick,
   count,
-  startedOver,
 }: {
   chapterId: number;
   onPick: (d: Direction) => void;
   count: number;
-  /** Shown in place of a deck, whose button had focus. */
-  startedOver: boolean;
 }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (startedOver) heading.current?.focus();
-  }, [startedOver]);
-  const choice =
-    "rounded-md border border-line px-4 py-3 text-left text-sm transition-colors hover:border-edge";
+  const [last] = useState(lastPicked);
+  // Focus opens on last time's side, so the same again is one Enter.
+  const step = useStep<HTMLButtonElement>({ top: true });
+  const choice = (side: Direction, name: ReactNode, what: string) => (
+    <button
+      type="button"
+      {...(side === (last ?? "ko-en") ? step : {})}
+      onClick={(e) => !isSecondClick(e) && onPick(side)}
+      className="flex min-h-[4.5rem] w-full flex-col justify-center rounded-[10px] border border-edge px-5 py-3 text-left transition-colors hover:border-ink active:bg-soft"
+    >
+      <span className="text-lg font-semibold">{name}</span>
+      <span className="text-quiet">{what}</span>
+    </button>
+  );
   return (
-    <div>
-      <DocTitle page="Flashcards" />
-      <div className="flex items-baseline justify-between gap-4">
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="text-xl font-semibold tracking-tight focus:outline-none"
-        >
-          Flashcards
-        </h1>
-        <BackLink to={`/chapters/${chapterId}`}>Lesson</BackLink>
-      </div>
-      <p className="mt-2 text-sm text-quiet">
-        {count} {count === 1 ? "card" : "cards"}. Which side would you like to see first?
-      </p>
-      <div className="mt-5 flex flex-wrap gap-2">
-        <button type="button" onClick={() => onPick("ko-en")} className={choice}>
-          <span className="block text-lg">
+    <>
+      <ModuleHeader chapterId={chapterId} title="Flashcards" done={0} total={count} />
+      <Stage cue="Which side would you like to see first?">
+        {last && <p className="text-quiet">Last time you chose {last === "ko-en" ? "Korean" : "English"}.</p>}
+      </Stage>
+      <Dock>
+        {choice(
+          "ko-en",
+          <>
             <span lang="ko">한국어</span> first
-          </span>
-          <span className="text-quiet">Recall the meaning</span>
-        </button>
-        <button type="button" onClick={() => onPick("en-ko")} className={choice}>
-          <span className="block text-lg">English first</span>
-          <span className="text-quiet">
-            Recall the Korean, the harder direction
-          </span>
-        </button>
-      </div>
-    </div>
+          </>,
+          "Recall the meaning",
+        )}
+        {choice("en-ko", "English first", "Recall the Korean, the harder direction")}
+      </Dock>
+    </>
   );
 }
 
@@ -141,14 +155,16 @@ function Deck({
   });
   const { items: deck, index, error } = run;
   const [flipped, setFlipped] = useState(false);
-  const cardRef = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLDivElement>(null);
   const watch = useStopwatch();
 
   const card = deck[index];
 
-  // The card has focus from the start, so Space works before anything has
-  // been clicked.
-  useEffect(() => cardRef.current?.focus(), []);
+  // The button that turns the card goes once it is turned. Focus moves to what
+  // it showed, so that is read out and Tab goes on to the two choices.
+  useEffect(() => {
+    if (flipped) back.current?.focus({ preventScroll: true });
+  }, [flipped]);
 
   function answer(correct: boolean) {
     if (!card) return;
@@ -163,19 +179,15 @@ function Deck({
     });
     setFlipped(false);
     watch.reset();
-    // The grade buttons disappear with the flip; put focus back on the
-    // card rather than letting it fall to the page.
-    cardRef.current?.focus();
   }
 
   // Space flips, 1 and 2 grade. Hands stay off the mouse for a 38-card deck.
-  // Space is only taken when focus is on nothing in particular: on the card or
-  // any other button or link, it does what Space does there.
+  // Space is only taken when focus is on nothing in particular: on a button or
+  // link, it does what Space does there.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!card || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === "Space") {
-        // On the card itself the button's own Space handling flips it.
         if (e.shiftKey || ownsKeys(e.target)) return;
         e.preventDefault();
         setFlipped((f) => !f);
@@ -204,15 +216,17 @@ function Deck({
     );
   }
 
-  const englishText = card.english.join(", ");
+  const koreanFirst = direction === "ko-en";
+  // The other side is laid out from the start, unseen, so that turning the card
+  // moves nothing.
+  const other = `flex w-full flex-col items-center focus:outline-none ${flipped ? "" : "invisible"}`;
   const korean = (
-    <span lang="ko" className="text-4xl">
-      {card.korean}
-    </span>
+    <>
+      <BigKorean>{card.korean}</BigKorean>
+      <SpeakButton text={card.korean} />
+    </>
   );
-  const english = <span className="text-3xl">{englishText}</span>;
-  const front = direction === "ko-en" ? korean : english;
-  const back = direction === "ko-en" ? english : korean;
+  const english = card.english.join(", ");
 
   return (
     <>
@@ -225,64 +239,46 @@ function Deck({
         pickedUp={run.pickedUp}
       />
 
-      <button
-        ref={cardRef}
-        type="button"
-        onClick={(e) => {
-          // The deck opens under the button that chose it, so a double-click
-          // there would turn the first card before it was read.
-          if (isSecondClick(e) && index === 0 && watch.elapsed() < 500) return;
-          setFlipped((f) => !f);
-        }}
-        aria-expanded={flipped}
-        className="flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-lg border border-line bg-paper px-6 py-10 text-center"
+      {/* Tapping the card turns it too. The button below is the same thing for
+          the keyboard and a screen reader, so this needs no role. */}
+      <div
+        className="flex grow cursor-pointer flex-col sm:grow-0"
+        onClick={(e) => !isSecondClick(e) && setFlipped((f) => !f)}
       >
-        {front}
-        {flipped && (
-          <>
-            <span aria-hidden="true" className="h-px w-16 bg-bar" />
-            {back}
-          </>
-        )}
-        {!flipped && (
-          <span className="text-xs text-quiet">
-            Click or press Space to flip
-          </span>
-        )}
-      </button>
+        <Stage key={card.id}>
+          {koreanFirst ? korean : <p className="text-phrase font-medium">{english}</p>}
+          <div ref={back} tabIndex={-1} className={`${other} ${koreanFirst ? "mt-1" : "mt-4"}`}>
+            {koreanFirst ? <p className="text-phrase">{english}</p> : korean}
+          </div>
+        </Stage>
+      </div>
 
-      {/* The revealed side, read out once when the card turns. */}
-      <p aria-live="polite" className="sr-only">
-        {flipped &&
-          (direction === "ko-en" ? (
-            englishText
-          ) : (
-            <span lang="ko">{card.korean}</span>
-          ))}
-      </p>
-
-      {flipped ? (
-        <div className="mt-4 flex items-center gap-2">
-          <SpeakButton text={card.korean} />
-          <button
-            type="button"
-            onClick={() => answer(false)}
-            className={`${secondaryButtonTall} flex-1`}
-          >
-            Didn&rsquo;t know{" "}
-            <kbd className="font-sans text-quiet">1</kbd>
-          </button>
-          <button type="button" onClick={() => answer(true)} className={`${primaryButtonTall} flex-1`}>
-            Knew it <kbd className="font-sans opacity-60">2</kbd>
-          </button>
-        </div>
-      ) : (
-        <p className="mt-4 flex items-center justify-center gap-1 text-sm text-quiet">
-          {/* English first asks for the Korean, so hearing it waits for the flip. */}
-          {direction === "ko-en" && <SpeakButton text={card.korean} />}
-          Grade yourself after flipping.
-        </p>
-      )}
+      <Dock>
+        {flipped ? (
+          <div className="flex w-full gap-3 sm:w-[26rem]">
+            <Grade name="Didn’t know" keyName="1" onClick={() => answer(false)} />
+            <Grade name="Knew it" keyName="2" onClick={() => answer(true)} />
+          </div>
+        ) : (
+          <StepButton onStep={() => setFlipped(true)}>Show the other side</StepButton>
+        )}
+      </Dock>
     </>
+  );
+}
+
+/** One of two equal choices. The key that does the same shows only beside a mouse. */
+function Grade({ name, keyName, onClick }: { name: string; keyName: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => !isSecondClick(e) && onClick()}
+      className={`${secondaryButtonTall} flex-1 text-lg font-semibold`}
+    >
+      {name}
+      <kbd aria-hidden="true" className="hidden font-sans text-sm font-normal text-quiet pointer-fine:inline">
+        {keyName}
+      </kbd>
+    </button>
   );
 }
