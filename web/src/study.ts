@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { api, ApiError, isNotFound, type RunScope } from "./api";
+import { upNext, type Here } from "./lesson";
 import {
   pack,
   pickRun,
@@ -90,6 +91,35 @@ export function useLessonPlaces(chapterId: number, enabled: boolean) {
     // Never shown from memory: the run it describes may have just moved on.
     gcTime: 0,
   }).data;
+}
+
+/**
+ * What to do next, and what it is worked out from. After a run, `here` is the
+ * step just finished; without it, the lesson most recently studied is where
+ * you are, and the words due are read too.
+ */
+export function useUpNext(here?: Here) {
+  const lessons = useQuery({ queryKey: ["chapters"], queryFn: api.chapters });
+  const today = useQuery({
+    queryKey: ["today"],
+    queryFn: async () => {
+      await saved();
+      const [today, runs] = await Promise.all([api.today(), api.openRuns({})]);
+      return { ...today, reviewed: progressByMode(runs).get("review") };
+    },
+    enabled: !here,
+    // As above: an answer given a moment ago changes it.
+    gcTime: 0,
+  });
+  const from = here ?? (today.data?.lessonId ? { lessonId: today.data.lessonId } : null);
+  const ready = lessons.data && (here || today.data);
+  return {
+    lessons: lessons.data,
+    today: today.data,
+    /** Undefined until it is known, null when nothing is left. */
+    next: ready ? upNext(lessons.data, from) : undefined,
+    error: (!lessons.data && lessons.error) || (!today.data && today.error) || null,
+  };
 }
 
 /**
@@ -216,8 +246,8 @@ export function useRun<S>(
 }
 
 /**
- * A run down a list, each item once: every module but Learn vocabulary, and
- * practice. `extra` is whatever else the screen needs to open the run again.
+ * A run down a list, each item once: every module but Learn vocabulary, plus
+ * practice and review. `extra` is whatever else the screen needs to open the run again.
  *
  * The list is settled when the run opens. Audio coming or going, or a lesson
  * reloaded, must not shift it under the question on screen.
@@ -242,8 +272,8 @@ export function useLine<T, X extends object>(
     if (kept) return { ...kept, sessionId: saved.sessionId };
     return { items: arrange(live), marks: [] as Mark[], sessionId: null };
   });
-  const { items } = start;
-  const keys = useMemo(() => items.map(keyOf), [items, keyOf]);
+  const [items, setItems] = useState(start.items);
+  const [keys] = useState(() => items.map(keyOf));
   const run = useRun<Line & X>(
     scope,
     () => ({
@@ -261,7 +291,15 @@ export function useLine<T, X extends object>(
     marks: place.marks,
     right: place.marks.filter((m) => m === true).length,
     asked: place.marks.filter((m) => m !== null).length,
-    answer: (answer: AnswerInput) => run.answer(answer, marked(answer.correct)),
+    /** Records an answer and moves on. `again` joins the end, to be asked later. */
+    answer: (answer: AnswerInput, again?: T) => {
+      const next = marked(answer.correct);
+      if (again !== undefined) {
+        setItems([...items, again]);
+        next.items = [...next.items, keyOf(again)];
+      }
+      run.answer(answer, next);
+    },
     /** Moves past an item that asks nothing. */
     pass: () => run.move(marked(null)),
     finish: run.finish,

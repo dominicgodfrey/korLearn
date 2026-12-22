@@ -1,50 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import type { CalendarDay, TrendPoint } from "../api";
-
-/**
- * A score trend as a bare polyline — no axes, no grid, no legend.
- *
- * The question this answers is "is it going up", and at a dozen sessions an
- * axis costs more room than it repays. The numbers either side of it carry the
- * precision.
- */
-export function Sparkline({ points }: { points: TrendPoint[] }) {
-  if (points.length < 2) return null;
-
-  const w = 120;
-  const h = 28;
-  const step = w / (points.length - 1);
-  const y = (score: number) => h - 2 - score * (h - 4);
-  const path = points.map((p, i) => `${i * step},${y(p.score)}`).join(" ");
-  const last = points[points.length - 1]!;
-
-  return (
-    <svg
-      width={w}
-      height={h}
-      viewBox={`0 0 ${w} ${h}`}
-      role="img"
-      aria-label={`${points.length} sessions, most recently ${Math.round(last.score * 100)}%`}
-      className="overflow-visible"
-    >
-      <polyline
-        points={path}
-        fill="none"
-        strokeWidth="1.5"
-        className="stroke-quiet"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      <circle
-        cx={(points.length - 1) * step}
-        cy={y(last.score)}
-        r="2.5"
-        className="fill-ink"
-      />
-    </svg>
-  );
-}
+import type { CalendarDay } from "../api";
 
 /** YYYY-MM-DD in local time, which is how the day cells are keyed. */
 export function isoDay(date: Date): string {

@@ -6,7 +6,7 @@
  * the lesson as it is now. That keeps it to a few kilobytes, and means a typo
  * fixed since is fixed in the question you come back to.
  */
-import type { OpenRun, PracticeItem, PracticeStep, SessionMode } from "./api";
+import type { OpenRun, PracticeItem, PracticeStep, SessionMode, VocabItem } from "./api";
 
 /**
  * Raise this when the shape of any state below changes. A place saved by
@@ -242,4 +242,38 @@ export function restorePractice(
     .map((s, step) => ({ ...s, items: line.items.filter((c) => c.step === step).map((c) => c.item) }))
     .filter((s) => s.items.length > 0);
   return { steps, marks: line.marks };
+}
+
+/** One question of a review: a word, or a word missed earlier in it. */
+export interface ReviewCard {
+  word: VocabItem;
+  again: boolean;
+}
+
+const AGAIN = ":again";
+
+export const reviewKey = ({ word, again }: ReviewCard): Key =>
+  again ? `${word.id}${AGAIN}` : word.id;
+
+/**
+ * The place in a review. A word missed the first time joins the end of the
+ * line, so the line grows; it is asked once more and no further, however that
+ * goes, since tomorrow is when it is tested again.
+ */
+export interface ReviewPlace extends Line {
+  /** Begun as "Just 5 minutes", so finishing it is the end of the sitting. */
+  short: boolean;
+}
+
+/** The words a saved review asks about. */
+export function reviewWords(saved: ReviewPlace): number[] {
+  if (!Array.isArray(saved.items)) return [];
+  return saved.items.filter((key): key is number => typeof key === "number");
+}
+
+/** A saved review with its words as they are now, for restoreLine to place. */
+export function reviewCards(saved: ReviewPlace, words: VocabItem[]): ReviewCard[] {
+  const again = new Set(saved.items);
+  const cards = words.map((word) => ({ word, again: false }));
+  return [...cards, ...words.map((word) => ({ word, again: true })).filter((c) => again.has(reviewKey(c)))];
 }

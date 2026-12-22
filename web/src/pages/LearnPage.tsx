@@ -351,8 +351,8 @@ function MultipleChoice({
   );
 }
 
-/** Production: the meaning, and you type the Korean. */
-function Typed({
+/** Production: the meaning, and you type the Korean. Review asks this way too. */
+export function Typed({
   word,
   onAnswer,
 }: {

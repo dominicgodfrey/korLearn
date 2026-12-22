@@ -1,63 +1,51 @@
 import type { ChapterCounts, StudyMode } from "./api";
 
 /**
- * The five modules of a chapter, in the order the guided flow chains them.
+ * The steps of a lesson, in the order it walks you down them. The one list of
+ * them: the lesson page, Today and the finish screen all read it.
  *
- * The order is a recommendation the chapter page walks you down, not a lock:
- * every module is launchable directly at any time, and finishing one is never
- * a prerequisite for another.
+ * The order is a recommendation, not a lock: every step can be opened at any
+ * time, and finishing one is never a prerequisite for another. A step is listed
+ * once it has a screen, which is why conversation is not here.
  */
 export interface ModuleSpec {
   mode: StudyMode;
-  /** Position in the flow, shown on the tile. */
-  step: number;
+  /** The last part of its address, under /chapters/:id. */
+  route: string;
   name: string;
+  /** One short sentence, read right after the name. */
   summary: string;
-  /** What has to exist in the chapter for this module to have anything to do. */
+  /** Whether the lesson has anything for this step. One it has nothing for is not shown. */
   requires: (counts: ChapterCounts) => boolean;
-  /** Why it is unavailable, when requires() fails. */
-  missing: string;
 }
 
 export const MODULES: ModuleSpec[] = [
   {
     mode: "vocab_flip",
-    step: 1,
+    route: "flashcards",
     name: "Flashcards",
-    summary: "Flip through the chapter's words. You choose which side shows first.",
+    summary: "Flip through this lesson's words.",
     requires: (c) => c.vocab > 0,
-    missing: "No vocabulary yet",
   },
   {
     mode: "vocab_learn",
-    step: 2,
-    name: "Learn vocabulary",
-    summary: "Multiple choice until a word is answerable, then typed until it sticks.",
+    route: "learn",
+    name: "Learn the words",
+    summary: "Pick what each one means, then type it.",
     requires: (c) => c.vocab > 0,
-    missing: "No vocabulary yet",
   },
   {
     mode: "grammar",
-    step: 3,
-    name: "Grammar",
-    summary: "One worked example per pattern, then matching, then fill-in-the-blank.",
+    route: "grammar",
+    name: "Patterns",
+    summary: "One example of each, then your turn.",
     requires: (c) => c.grammar > 0 && c.exercises > 0,
-    missing: "No grammar or exercises yet",
   },
   {
     mode: "comprehension",
-    step: 4,
-    name: "Comprehension",
-    summary: "Read a passage and answer in full Korean sentences. Graded on grammar and spelling.",
+    route: "comprehension",
+    name: "Reading",
+    summary: "Read a passage and answer in full sentences.",
     requires: (c) => c.passages > 0,
-    missing: "No passages yet",
-  },
-  {
-    mode: "conversation",
-    step: 5,
-    name: "Conversation",
-    summary: "Practice back and forth, limited to what you have been taught.",
-    requires: (c) => c.vocab > 0,
-    missing: "No vocabulary yet",
   },
 ];

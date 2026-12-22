@@ -1,45 +1,38 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
 import { api, isNotFound, type ChapterDetail, type ModuleProgress } from "../api";
-import { Sparkline } from "../components/Charts";
 import { Figure } from "../components/Figure";
-import { LessonSkills } from "../components/LessonSkills";
-import { MODULE_ROUTES, useSpeech } from "../components/Module";
-import { DocTitle, ErrorBox, isChapterId, Loading, Mixed, NotFound, Page } from "../components/Page";
-import { MODULES, type ModuleSpec } from "../modules";
+import { GoOverFirst } from "../components/GoOverFirst";
+import { CHECK, DOWN, Icon, RIGHT } from "../components/Icon";
+import { useSpeech } from "../components/Module";
+import {
+  Dock,
+  ErrorBox,
+  isChapterId,
+  Loading,
+  mainButton,
+  Mixed,
+  NotFound,
+  Page,
+} from "../components/Page";
+import { introParts, stepLeft, stepPath, stepsOf, titleParts } from "../lesson";
+import type { ModuleSpec } from "../modules";
 import type { Progress } from "../place";
-import { useLessonPlaces } from "../study";
+import { useLessonPlaces, useUpNext } from "../study";
 
 export function ChapterPage() {
-  const { id } = useParams();
-  const chapterID = Number(id);
-  const valid = isChapterId(chapterID);
-
+  const id = Number(useParams().id);
+  const valid = isChapterId(id);
   const chapter = useQuery({
-    queryKey: ["chapter", chapterID],
-    queryFn: () => api.chapter(chapterID),
+    queryKey: ["chapter", id],
+    queryFn: () => api.chapter(id),
     enabled: valid,
   });
-
-  const lexicon = useQuery({
-    queryKey: ["lexicon", chapterID],
-    queryFn: () => api.lexicon(chapterID),
-    enabled: valid,
-  });
-
-  const speech = useSpeech();
-
-  const trend = useQuery({
-    queryKey: ["trend", chapterID],
-    queryFn: () => api.chapterTrend(chapterID),
-    enabled: valid,
-  });
-
-  const places = useLessonPlaces(chapterID, valid);
 
   // An id that is not a number never reaches the server, so it has to be
-  // caught here or it would sit on "Loading chapter…" forever.
+  // caught here or it would sit on "Loading lesson…" forever.
   if (!valid || isNotFound(chapter.error)) {
     return (
       <Page>
@@ -61,223 +54,168 @@ export function ChapterPage() {
       </Page>
     );
   }
+  return <Lesson lesson={chapter.data} />;
+}
 
-  const c = chapter.data;
-  const byMode = new Map(c.progress.map((p) => [p.mode, p]));
-  // The first module not yet done that can actually be opened. One with no
-  // screen yet (conversation) is never suggested.
-  const next = MODULES.find(
-    (m) =>
-      MODULE_ROUTES[m.mode] !== undefined &&
-      m.requires(c.counts) &&
-      (byMode.get(m.mode)?.sessions ?? 0) === 0,
-  );
-
-  // Words carried forward from earlier chapters. Shown because it is the one
-  // rule the whole app is built around, and a number on screen is how you
-  // notice when it is wrong. Nothing to say in the first chapter.
-  const carried = lexicon.data
-    ? lexicon.data.words.filter((w) => w.chapterPosition < c.position).length
-    : 0;
+function Lesson({ lesson }: { lesson: ChapterDetail }) {
+  const places = useLessonPlaces(lesson.id, true);
+  const speech = useSpeech();
+  const { korean, english } = titleParts(lesson.title);
+  const { first, rest } = introParts(lesson.intro);
+  const left = stepLeft(lesson);
+  // With every step done, on to the lesson after.
+  const { next } = useUpNext({ lessonId: lesson.id });
+  const begun = left && places?.get(left.spec.mode);
 
   return (
-    <Page>
-      <DocTitle page={c.title} />
-      <p className="text-sm text-quiet">
-        {c.book} · Lesson {c.lessonNo}
+    <Page title={english}>
+      <p className="text-quiet">
+        {lesson.book}, Lesson {lesson.lessonNo}
       </p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-        <Mixed>{c.title}</Mixed>
-      </h1>
-
-      {c.intro && (
-        <p className="mt-4 leading-relaxed text-ink">
-          <Mixed>{c.intro}</Mixed>
-        </p>
-      )}
-
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-quiet">
-        <span>{count(c.counts.vocab, "word")}</span>
-        <span>{count(c.counts.grammar, "grammar point")}</span>
-        <span>{count(c.counts.exercises, "exercise")}</span>
-        <span>{count(c.counts.passages, "passage")}</span>
-        {carried > 0 && <span>{count(carried, "word")} carried forward</span>}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-4">
-        {c.counts.vocab > 0 && (
-          <Link
-            to={`/chapters/${c.id}/words`}
-            className="text-sm text-quiet underline decoration-bar underline-offset-4 hover:decoration-ink"
-          >
-            Word list <span aria-hidden="true">→</span>
-          </Link>
-        )}
-        {trend.data && trend.data.length > 1 && (
-          <span className="ml-auto flex items-center gap-2 text-sm text-quiet">
-            <Sparkline points={trend.data} />
-            {trend.data.length} sessions
+      <h1 className="mt-1 font-semibold leading-tight tracking-tight">
+        {korean && (
+          <span lang="ko" className="block text-4xl leading-tight">
+            {korean}
           </span>
         )}
-      </div>
-
-      {c.figures.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-quiet">
-            Reference
-          </h2>
-          <div className="space-y-4">
-            {c.figures.map((f) => (
-              <Figure key={f.id} figure={f} />
-            ))}
-          </div>
-          {speech.known && speech.available && (
-            <p className="mt-2 text-xs text-quiet">
-              Click a Korean word or syllable to hear it.
-            </p>
-          )}
-        </section>
+        <span className={`block ${korean ? "mt-0.5 text-2xl" : "text-4xl"}`}>{english}</span>
+      </h1>
+      {first && (
+        <p className="mt-3">
+          <Mixed>{first}</Mixed>
+        </p>
       )}
+      {left && <GoOverFirst chapterId={lesson.id} />}
 
-      <LessonSkills chapterId={c.id} />
-
-      <div className="mt-8 mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-quiet">
-          Modules
-        </h2>
-        {next && (
-          <p className="text-sm text-quiet">
-            Suggested next: <span className="text-ink">{next.name}</span>
-          </p>
-        )}
-      </div>
-
-      <ul className="space-y-2">
-        {MODULES.map((m) => (
-          <ModuleTile
+      <ol className="mt-6 border-t border-line">
+        {stepsOf(lesson).map((m, i) => (
+          <StepRow
             key={m.mode}
+            number={i + 1}
             spec={m}
-            chapter={c}
-            progress={byMode.get(m.mode)}
+            to={stepPath({ lesson, spec: m })}
+            progress={lesson.progress.find((p) => p.mode === m.mode)}
             left={places?.get(m.mode)}
-            suggested={m.mode === next?.mode}
+            next={m.mode === left?.spec.mode}
           />
         ))}
-      </ul>
+      </ol>
 
-      <p className="mt-6 text-sm text-quiet">
-        The order above is the recommended path, not a lock. Any module can be started at any
-        time.
-      </p>
+      {/* Kept waiting for the place, so it never says Start and then Continue. */}
+      <Dock onPage>
+        <div className="flex min-h-14 w-full sm:justify-start">
+          {left
+            ? places && (
+                <Link to={stepPath(left)} className={mainButton}>
+                  {begun ? "Continue" : "Start"}
+                </Link>
+              )
+            : next && (
+                <Link to={`/chapters/${next.lesson.id}`} className={mainButton}>
+                  Next lesson: {titleParts(next.lesson.title).english}
+                </Link>
+              )}
+        </div>
+      </Dock>
+
+      <div className="sm:mt-6">
+        {rest && (
+          <Fold title="About this lesson">
+            <p className="leading-relaxed">
+              <Mixed>{rest}</Mixed>
+            </p>
+          </Fold>
+        )}
+        {lesson.figures.map((f) => (
+          <Fold key={f.id} title={<Mixed>{f.title}</Mixed>}>
+            <Figure figure={f} />
+            {speech.known && speech.available && (
+              <p className="mt-3 text-sm text-quiet">Press any Korean to hear it.</p>
+            )}
+          </Fold>
+        ))}
+        {lesson.counts.vocab > 0 && (
+          <Link to={`/chapters/${lesson.id}/words`} className={foldRow}>
+            Word list
+            <span className="ml-auto text-sm text-quiet">
+              {lesson.counts.vocab} {lesson.counts.vocab === 1 ? "word" : "words"}
+            </span>
+            <Icon d={RIGHT} className="text-quiet" />
+          </Link>
+        )}
+      </div>
     </Page>
   );
 }
 
-/** "1 passage" / "2 passages". Every noun on this page pluralises with -s. */
-function count(n: number, noun: string) {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+const foldRow =
+  "flex min-h-[3.25rem] cursor-pointer items-center gap-3 border-b border-line underline-offset-4 hover:underline";
+
+/** Something to look up, out of the way until it is wanted. */
+function Fold({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary className={`${foldRow} list-none [&::-webkit-details-marker]:hidden`}>
+        <span className="grow">{title}</span>
+        <Icon d={DOWN} className="text-quiet transition-transform duration-100 group-open:rotate-180" />
+      </summary>
+      <div className="border-b border-line py-4">{children}</div>
+    </details>
+  );
 }
 
-function ModuleTile({
+function StepRow({
+  number,
   spec,
-  chapter,
+  to,
   progress,
   left,
-  suggested,
+  next,
 }: {
+  number: number;
   spec: ModuleSpec;
-  chapter: ChapterDetail;
+  to: string;
   progress: ModuleProgress | undefined;
-  /** How far a run was left, when opening the module picks it up. */
+  /** How far a run was left, when opening the step picks it up. */
   left: Progress | undefined;
-  suggested: boolean;
+  next: boolean;
 }) {
-  const route = MODULE_ROUTES[spec.mode];
-  const available = spec.requires(chapter.counts);
   const done = (progress?.sessions ?? 0) > 0;
-  const playable = available && route !== undefined;
-
-  // A clean run: some completed session of this module got every item right
-  // first try. Compared with a tolerance rather than to 1 exactly, because the
-  // score is an average of floats and equality on those is a trap waiting for
-  // the first chapter whose item count does not divide cleanly.
-  const perfect = (progress?.bestScore ?? 0) >= 0.9995;
-
-  const body = (
-    <>
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        {perfect ? (
-          <span className="text-sm text-good">
-            <span aria-hidden="true">✓</span>
-            <span className="sr-only">Step {spec.step}, completed perfectly:</span>
-          </span>
-        ) : (
-          <span className="text-xs tabular-nums text-quiet">
-            {spec.step}
-          </span>
-        )}
-        <span
-          className={
-            playable ? "font-medium" : "font-medium text-quiet"
-          }
-        >
-          {spec.name}
-        </span>
-        {done && (
-          <span
-            className={
-              perfect
-                ? "text-xs font-medium text-good"
-                : "text-xs text-quiet"
-            }
-          >
-            {perfect
-              ? "100%, clean run"
-              : progress?.bestScore == null
-                ? // Finished without answering anything: there is no score to
-                  // report, and "best 0%" would be a lie about a blank run.
-                  "Done"
-                : `Done · best ${Math.round(progress.bestScore * 100)}%`}
-          </span>
-        )}
-        {playable && left && (
-          <span className="ml-auto shrink-0 text-xs font-medium tabular-nums text-ink">
-            {/* Learn counts only words typed right, so its first pass is at 0. */}
-            Continue{left.done > 0 && `, ${left.done} of ${left.total}`}
-          </span>
-        )}
-        {!playable && (
-          <span className="ml-auto shrink-0 text-xs text-quiet">
-            {route === undefined ? "Coming soon" : spec.missing}
-          </span>
-        )}
-      </div>
-      <p className="mt-1 text-sm text-quiet">{spec.summary}</p>
-    </>
-  );
-
-  // Tiles you can't open are drawn dashed and flat instead of faded, so their
-  // text keeps its contrast.
-  const shell = [
-    "block rounded-lg border px-4 py-3",
-    !playable
-      ? "border-dashed border-line"
-      : perfect
-        ? "border-good bg-good-soft transition-colors hover:border-good"
-        : suggested
-          ? "border-edge bg-paper transition-colors hover:border-ink"
-          : "border-line bg-paper transition-colors hover:border-edge",
-  ].join(" ");
-
   return (
     <li>
-      {playable ? (
-        <Link to={`/chapters/${chapter.id}/${route}`} className={shell}>
-          {body}
-        </Link>
-      ) : (
-        <div className={shell}>{body}</div>
-      )}
+      <Link
+        to={to}
+        className="group flex min-h-[3.75rem] items-center gap-3.5 border-b border-line py-2 text-lg"
+      >
+        <span className="flex w-6 shrink-0 justify-center tabular-nums text-quiet">
+          {done ? <Icon d={CHECK} size={22} className="text-ink" /> : number}
+        </span>
+        {/* Side by side, or one under the other where a phone has no room. */}
+        <span className="flex grow flex-wrap items-baseline justify-between gap-x-4">
+          <span className={`underline-offset-4 group-hover:underline ${next ? "font-semibold" : ""}`}>
+            {spec.name}
+          </span>
+          <span className={`text-sm ${next || left ? "" : "text-quiet"}`}>
+            {left ? continues(left) : done ? result(progress?.bestScore ?? null) : next ? "Next" : ""}
+          </span>
+        </span>
+      </Link>
     </li>
   );
+}
+
+/** Learn counts only words typed right, so its first pass is at 0. */
+const continues = ({ done, total }: Progress) =>
+  done > 0 ? `Continue, ${done} of ${total}` : "Continue";
+
+/**
+ * How a finished step went, at its best. Only a run with nothing missed reads
+ * as all right: the score is an average of fractions, so it is not compared with
+ * exactly 1, and 99.6% is not rounded up to 100. A step finished without
+ * answering anything has no score, and "0%" would be a lie about a blank run.
+ */
+function result(best: number | null): string {
+  if (best === null) return "Done";
+  if (best >= 0.9995) return "Done, all right first time";
+  return `Done, ${Math.min(Math.round(best * 100), 99)}% right first time`;
 }

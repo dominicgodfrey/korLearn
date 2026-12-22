@@ -1,13 +1,13 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import { api, isNotFound, type StudyMode } from "../api";
+import { isNotFound, type StudyMode } from "../api";
 import { speak, useKoreanVoice } from "../audio";
 import { useHealth } from "../health";
-import { MODULES } from "../modules";
+import { stepPath, titleParts, type Here } from "../lesson";
 import { isSecondClick, useStep } from "../step";
-import { refreshProgress, type PickedUp } from "../study";
+import { refreshProgress, useUpNext, type PickedUp } from "../study";
 import {
   Dock,
   DocTitle,
@@ -103,7 +103,7 @@ export function PickedUpNote({ run }: { run: PickedUp }) {
 }
 
 /**
- * The end of a module: the score, and the next step in the flow.
+ * The end of a run: the score, and what comes next.
  *
  * Ending the session happens here rather than on the last card so that the
  * score shown is the one the server computed and stored. Two definitions of a
@@ -113,20 +113,21 @@ export function PickedUpNote({ run }: { run: PickedUp }) {
 export function ModuleDone({
   chapterId,
   mode,
+  ends = false,
   finish,
   summary,
   error,
 }: {
-  chapterId: number;
-  mode: StudyMode;
+  /** Left out for a run that is of no one lesson: it goes on to the lesson you are in. */
+  chapterId?: number;
+  /** The sitting was to be this run and no more, so nothing is suggested after it. */
+  ends?: boolean;
+  mode: StudyMode | "review";
   finish: () => Promise<{ score: number | null } | null>;
   summary?: ReactNode;
   error?: unknown;
 }) {
   const [result, setResult] = useState<{ score: number | null } | null | undefined>(undefined);
-  // Land on the next step, so finishing one module and starting the next is
-  // Enter, Enter from the keyboard.
-  const step = useStep<HTMLAnchorElement>({ top: true });
   const qc = useQueryClient();
 
   useEffect(() => {
@@ -139,20 +140,6 @@ export function ModuleDone({
       live = false;
     };
   }, [finish, qc]);
-
-  // The next module that has a screen. Conversation has none yet, so the
-  // last real module ends with the way back rather than a dead link.
-  const index = MODULES.findIndex((m) => m.mode === mode);
-  // Read from the cache the chapter page already filled, so this costs no
-  // request; until it is known, any module with a screen is assumed to apply.
-  const counts = useQuery({
-    queryKey: ["chapter", chapterId],
-    queryFn: () => api.chapter(chapterId),
-  }).data?.counts;
-  const next = MODULES.slice(index + 1).find(
-    (m) => MODULE_ROUTES[m.mode] !== undefined && (!counts || m.requires(counts)),
-  );
-  const nextRoute = next ? MODULE_ROUTES[next.mode] : undefined;
 
   return (
     <>
@@ -179,31 +166,62 @@ export function ModuleDone({
         <SaveError error={error} className="mt-3" />
       </Stage>
       <Dock>
-        <Link
-          {...step}
-          onClick={(e) => isSecondClick(e) && e.preventDefault()}
-          to={`/chapters/${chapterId}${nextRoute ? `/${nextRoute}` : ""}`}
-          className={mainButton}
-        >
-          {next && nextRoute ? `Next: ${next.name}` : "Back to lesson"}
-        </Link>
-        {nextRoute && (
-          <Link to={`/chapters/${chapterId}`} className={quietButton}>
-            Back to lesson
-          </Link>
+        {ends ? (
+          <MainLink to="/" name="Done" />
+        ) : mode === "review" || chapterId === undefined ? (
+          <NextLinks back={{ to: "/", name: "Back to Today" }} />
+        ) : (
+          <NextLinks
+            here={{ lessonId: chapterId, mode }}
+            back={{ to: `/chapters/${chapterId}`, name: "Back to lesson" }}
+          />
         )}
       </Dock>
     </>
   );
 }
 
-/** Route segment for each module. Conversation has no screen yet. */
-export const MODULE_ROUTES: Partial<Record<StudyMode, string>> = {
-  vocab_flip: "flashcards",
-  vocab_learn: "learn",
-  grammar: "grammar",
-  comprehension: "comprehension",
-};
+/**
+ * The way on from a finished run, and the way back. The last step of a lesson
+ * leads to the next lesson's own page, which says what that one is for.
+ */
+function NextLinks({ here, back }: { here?: Here; back: { to: string; name: string } }) {
+  const { next, error } = useUpNext(here);
+  if (next === undefined && !error) return null;
+  const same = !here || next?.lesson.id === here.lessonId;
+  const on = next && {
+    to: same ? stepPath(next) : `/chapters/${next.lesson.id}`,
+    name: same ? `Next: ${next.spec.name}` : `Next lesson: ${titleParts(next.lesson.title).english}`,
+  };
+  return (
+    <>
+      <MainLink {...(on ?? back)} />
+      {on && (
+        <Link to={back.to} className={quietButton}>
+          {back.name}
+        </Link>
+      )}
+    </>
+  );
+}
+
+/**
+ * The main button of a finish screen, focused as it appears, so finishing one
+ * run and starting the next is Enter, Enter from the keyboard.
+ */
+function MainLink({ to, name }: { to: string; name: string }) {
+  const step = useStep<HTMLAnchorElement>({ top: true });
+  return (
+    <Link
+      {...step}
+      onClick={(e) => isSecondClick(e) && e.preventDefault()}
+      to={to}
+      className={mainButton}
+    >
+      {name}
+    </Link>
+  );
+}
 
 /**
  * Wraps a module screen so the not-found, empty and loading cases are

@@ -9,7 +9,9 @@ import { Mixed } from "./Page";
 /**
  * Draws one lesson figure. Every Korean label can be clicked to hear it, so a
  * chart doubles as a pronunciation reference. Kinds are fixed in seed.go;
- * anything unknown renders nothing rather than a broken box.
+ * anything unknown renders nothing rather than a broken box. Its title is for
+ * whatever opens it; `compact` is for beside a question, where only the drawing
+ * is wanted.
  */
 export function Figure({ figure, compact = false }: { figure: FigureSpec; compact?: boolean }) {
   const body = (() => {
@@ -38,23 +40,10 @@ export function Figure({ figure, compact = false }: { figure: FigureSpec; compac
   })();
   if (!body) return null;
   return (
-    <figure
-      className={
-        compact
-          ? "rounded-lg border border-line bg-paper p-3"
-          : "rounded-xl border border-line bg-paper p-5"
-      }
-    >
-      {!compact && (
-        <figcaption className="mb-4">
-          <p className="font-medium">
-            <Mixed>{figure.title}</Mixed>
-          </p>
-          {figure.caption && (
-            <p className="mt-0.5 text-sm text-quiet">
-              <Mixed>{figure.caption}</Mixed>
-            </p>
-          )}
+    <figure className={compact ? "rounded-lg border border-line bg-paper p-3" : undefined}>
+      {!compact && figure.caption && (
+        <figcaption className="mb-4 text-quiet">
+          <Mixed>{figure.caption}</Mixed>
         </figcaption>
       )}
       {body}
@@ -137,27 +126,23 @@ function Letters({ data }: { data: LettersData }) {
     <div className="space-y-5">
       {data.rows.map((row) => (
         <div key={row.label}>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-quiet">
+          <p className="mb-1 text-sm">
             {row.label}
-            {row.note && (
-              <span className="ml-2 font-normal normal-case tracking-normal text-quiet">
-                {row.note}
-              </span>
-            )}
+            {row.note && <span className="ml-2 text-quiet">{row.note}</span>}
           </p>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(68px,1fr))] gap-1">
             {row.cells.map((c) => (
               <Say
                 key={c.glyph}
                 text={c.say}
-                className="flex flex-col items-center rounded-lg border border-line px-2 py-2.5 text-center"
+                className="flex flex-col items-center px-1 py-2.5 text-center"
               >
                 <span lang="ko" className="text-2xl leading-none text-ink">
                   {c.glyph}
                 </span>
                 {c.roman && <span className="mt-1.5 text-xs tabular-nums text-quiet">{c.roman}</span>}
                 {c.hint && (
-                  <span className="mt-0.5 text-[11px] leading-tight text-quiet">
+                  <span className="mt-0.5 text-xs leading-tight text-quiet">
                     {c.hint}
                   </span>
                 )}
@@ -180,13 +165,13 @@ interface TableData {
 function Table({ data }: { data: TableData }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm">
+      <table className="w-full border-collapse text-base">
         <thead>
           <tr>
             {data.columns.map((c, i) => (
               <th
                 key={i}
-                className="border-b border-line px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-quiet"
+                className="border-b border-line py-2 pr-3 text-left text-sm font-normal text-quiet"
               >
                 {c}
               </th>
@@ -197,7 +182,7 @@ function Table({ data }: { data: TableData }) {
           {data.rows.map((r, i) => (
             <tr key={i} className="border-b border-line last:border-0">
               {r.map((cell, j) => (
-                <td key={j} className="px-3 py-1.5 align-top">
+                <td key={j} className="py-1.5 pr-3 align-top">
                   {HANGUL.test(cell) ? (
                     <Say
                       text={spokenText(cell)}
