@@ -11,18 +11,16 @@ import {
 
 import "./index.css";
 import { stopAudio } from "./audio";
-import { NotFoundPage, RouteErrorPage } from "./components/Page";
+import { NotFoundPage, Page, RouteErrorPage } from "./components/Page";
 import { healthQuery } from "./health";
 import { ChaptersPage } from "./pages/ChaptersPage";
 import { isNotFound } from "./api";
-import { DashboardPage } from "./pages/DashboardPage";
 import { ChapterPage } from "./pages/ChapterPage";
 import { VocabListPage } from "./pages/VocabListPage";
 import { FlashcardsPage } from "./pages/FlashcardsPage";
 import { LearnPage } from "./pages/LearnPage";
 import { GrammarPage } from "./pages/GrammarPage";
 import { ComprehensionPage } from "./pages/ComprehensionPage";
-import { SkillsPage } from "./pages/SkillsPage";
 import { PracticePage } from "./pages/PracticePage";
 
 // Content is rebuilt from seed files on startup and never changes while the
@@ -89,16 +87,24 @@ function Screen() {
 }
 
 // Every route sits under one pathless parent so a screen that throws, or an
-// address that matches nothing, still renders inside the app's own shell.
+// address that matches nothing, still renders inside the app's own shell. The
+// two screens for looking back are fetched when opened, not with the first one.
 const router = createBrowserRouter([
   {
     element: <Screen />,
     errorElement: <RouteErrorPage />,
+    hydrateFallbackElement: <Page>{null}</Page>,
     children: [
       { path: "/", element: <ChaptersPage /> },
       { path: "/lessons", element: <ChaptersPage /> },
-      { path: "/progress", element: <DashboardPage /> },
-      { path: "/skills", element: <SkillsPage /> },
+      {
+        path: "/progress",
+        lazy: async () => ({ Component: (await import("./pages/DashboardPage")).DashboardPage }),
+      },
+      {
+        path: "/skills",
+        lazy: async () => ({ Component: (await import("./pages/SkillsPage")).SkillsPage }),
+      },
       { path: "/practice", element: <PracticePage /> },
       { path: "/chapters/:id", element: <ChapterPage /> },
       { path: "/chapters/:id/words", element: <VocabListPage /> },

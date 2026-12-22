@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 
-import { api, type Skill } from "../api";
-import { Dot } from "../pages/SkillsPage";
-import { lessonLabel, statusText } from "../skillUi";
+import { api, type Skill, type SkillStatus } from "../api";
+import { lessonLabel, STATUS_COLOR, statusText } from "../skillUi";
 import { langOf } from "../study";
 
-const lineage = (id: string) => `/skills?focus=${encodeURIComponent(id)}&view=lineage`;
+const why = (id: string) => `/skills?focus=${encodeURIComponent(id)}`;
 
 /**
  * The skills a lesson teaches, and the earlier skills it rests on. The second
@@ -71,7 +70,7 @@ export function LessonSkills({ chapterId }: { chapterId: number }) {
             {upstream.map((s) => (
               <li key={s.id}>
                 <Link
-                  to={lineage(s.id)}
+                  to={why(s.id)}
                   title={`${lessonLabel(s)} · ${statusText(s.mastery)}`}
                   className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-ink transition-colors hover:border-edge"
                 >
@@ -92,7 +91,7 @@ function SkillRow({ skill: s }: { skill: Skill }) {
   return (
     <li>
       <Link
-        to={lineage(s.id)}
+        to={why(s.id)}
         className="flex items-center gap-2 border-b border-line py-2 text-sm transition-colors hover:text-ink"
       >
         <Dot status={s.mastery.status} />
@@ -117,4 +116,14 @@ function SkillRow({ skill: s }: { skill: Skill }) {
 /** "1 earlier skill" / "3 earlier skills". */
 function earlier(n: number) {
   return `${n} earlier ${n === 1 ? "skill" : "skills"}`;
+}
+
+function Dot({ status, size = 8 }: { status: SkillStatus; size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block shrink-0 rounded-full"
+      style={{ width: size, height: size, background: STATUS_COLOR[status] }}
+    />
+  );
 }

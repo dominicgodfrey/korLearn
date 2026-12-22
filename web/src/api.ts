@@ -151,24 +151,19 @@ export interface TrendPoint {
   score: number;
 }
 
-export interface WeakItem {
-  itemType: "vocab" | "exercise" | "passage_question";
-  itemId: number;
-  label: string;
-  chapterId: number;
-  attempts: number;
-  correct: number;
-  accuracy: number;
-  lastMissedAt: string | null;
+/** One word or pattern the learner can do now. */
+export interface CanItem {
+  text: string;
+  /** Whether today is the first day it was true. */
+  new: boolean;
 }
 
-export interface WeakGrammarPoint {
-  grammarPointId: number;
-  slug: string;
-  title: string;
-  attempts: number;
-  correct: number;
-  accuracy: number;
+/** What the learner can do now, newest first. The server says what counts. */
+export interface Can {
+  read: CanItem[];
+  write: CanItem[];
+  say: CanItem[];
+  hear: CanItem[];
 }
 
 export interface CalendarDay {
@@ -245,6 +240,8 @@ export interface SkillMastery {
   mastery: number;
   evidence: number;
   attempts: number;
+  /** How many of the attempts were wrong. */
+  misses: number;
   status: SkillStatus;
   lastAt: string | null;
 }
@@ -290,13 +287,6 @@ export interface SkillItem {
   text: string;
   primary: boolean;
   record: ItemRecord;
-}
-
-export interface MasteryPoint {
-  day: string;
-  mastery: number;
-  evidence: number;
-  status: SkillStatus;
 }
 
 /** An exercise, or a vocab word drilled as typed recall (kind "recall"). */
@@ -397,11 +387,7 @@ export const api = {
 
   chapterGrades: () => get<ChapterGrade[]>("/api/stats/chapters"),
   chapterTrend: (id: number) => get<TrendPoint[]>(`/api/chapters/${id}/trend`),
-  weakItems: (limit = 10) => get<WeakItem[]>(`/api/stats/weak?limit=${limit}`),
-  weakGrammar: (limit = 10) => get<WeakGrammarPoint[]>(`/api/stats/grammar?limit=${limit}`),
   skills: () => get<SkillMap>("/api/skills"),
-  skillHistory: (slug: string) =>
-    get<MasteryPoint[]>(`/api/skills/${encodeURIComponent(slug)}/history`),
   practice: (skill: string | undefined, audio: boolean) => {
     const q = new URLSearchParams();
     if (skill) q.set("skill", skill);
@@ -412,6 +398,7 @@ export const api = {
   skillPractice: (slug: string) =>
     get<PracticeItem[]>(`/api/skills/${encodeURIComponent(slug)}/practice`),
   skillItems: (slug: string) => get<SkillItem[]>(`/api/skills/${encodeURIComponent(slug)}/items`),
+  can: () => get<Can>("/api/stats/can"),
   calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
 
   /**
