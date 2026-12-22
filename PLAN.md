@@ -352,12 +352,22 @@ lists. `skills.Resolve` validates everything at startup and in `korlearn lint`: 
 a skill requiring something taught later, a word that is not that lesson's vocab, and an item
 tagged with a skill from a later lesson (lexicon gating applies to skills too).
 
-**Mastery.** Pure Go over the attempts table, nothing stored, same first-attempt-per-session basis
-as the other stats. The model is conjunctive: an item needs every skill it is tagged with, so a
+**First tries.** Every accuracy figure is over the first try at each step, a step being one stage of
+one item within a session. An item's result is the mean over the stages it reached and a session's
+score is the mean over its items, so misspelling every word once after picking them all right
+scores 50%. The two SQL views in migration `008` (`first_tries`, `item_results`) are the only
+definition; the score, the dashboard, item records and the skill model all read them.
+
+**Mastery.** Pure Go over the attempts table, nothing stored, same first tries as the other stats. The model is conjunctive: an item needs every skill it is tagged with, so a
 correct answer is full evidence for each, and a miss is shared out in proportion to how weak each
 skill already looks (three passes, squared weakness). Recency halves an attempt's weight every 30
 days; flip and multiple choice count half. The estimate is a Beta(1,1) mean, so one lucky answer
-reads "shaky", not "solid". Buckets: untested (evidence < 0.9, so one full answer counts until it has faded a little), weak (< 0.6), shaky (< 0.8), solid.
+reads "shaky", not "solid". Solid also needs typing: the typed answers taken by themselves have to
+reach 0.8 too, and until they do the estimate is held at 0.79. Without that, flips and multiple
+choice added up to solid on their own, and could bury a word misspelled every time. The number is
+held and not just the label, so the screen never shows "Shaky · 95%". Three right typed answers are
+enough, as they always were; a test checks that one perfect run of the lessons makes every public
+skill solid, script skills included. A skill whose items are all matching can never be solid. Buckets: untested (evidence < 0.9, so one full answer counts until it has faded a little), weak (< 0.6), shaky (< 0.8), solid.
 
 **Diagnosis.** For each weak skill, look upstream through `requires`. Only the most upstream weak
 or shaky skills become findings ("root"), each listing the weak skills it likely explains. Untested

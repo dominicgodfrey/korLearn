@@ -6,8 +6,9 @@ import (
 )
 
 // Attempt is the slice of an attempts row the mastery model reads. Callers pass
-// only the first attempt at each item within each session, the same basis the
-// rest of the stats use, so re-drilling within a session does not count twice.
+// only the first try at each step (a stage of an item, within a session), the
+// same basis the rest of the stats use, so re-drilling within a session does not
+// count twice. A word picked and then typed is two answers, at two weights.
 type Attempt struct {
 	ItemType string
 	ItemID   int64
@@ -34,7 +35,8 @@ const (
 type Estimate struct {
 	Skill string `json:"skill"`
 	// Mastery is the estimated probability of getting an item on this skill
-	// right, between 0 and 1. With no evidence it is the 0.5 prior.
+	// right, between 0 and 1. With no evidence it is the 0.5 prior. Until
+	// typed answers back it up it stops short of solid; see typedMustAgree.
 	Mastery float64 `json:"mastery"`
 	// Evidence is the weighted number of attempts behind the estimate, after
 	// recency decay and blame sharing. It is what separates "weak" from
@@ -44,6 +46,10 @@ type Estimate struct {
 	Attempts int        `json:"attempts"`
 	Status   string     `json:"status"`
 	LastAt   *time.Time `json:"lastAt"`
+	// missed is whether any answer behind the estimate was wrong.
+	missed bool
+	// typed is the mastery the typed answers give on their own.
+	typed float64
 }
 
 // Model parameters. Deliberately few and named, so that a change to how
@@ -67,16 +73,17 @@ const (
 	blamePasses = 3
 )
 
-// stageWeight discounts recognition-level evidence. A flip card is
-// self-graded and multiple choice can be guessed; neither says as much as
-// producing the answer.
+// recognized reports whether a stage only shows the answer was recognized. A
+// flip card is self-graded and multiple choice can be guessed; neither says as
+// much as producing the answer.
+func recognized(stage string) bool { return stage == "flip" || stage == "mc" }
+
+// stageWeight discounts recognition-level evidence.
 func stageWeight(stage string) float64 {
-	switch stage {
-	case "flip", "mc":
+	if recognized(stage) {
 		return 0.5
-	default:
-		return 1
 	}
+	return 1
 }
 
 // Mastery estimates every tagged skill from attempt history.
@@ -97,14 +104,35 @@ func Mastery(attempts []Attempt, tags map[ItemRef][]string, now time.Time) map[s
 	for range blamePasses - 1 {
 		est = pass(attempts, tags, now, est)
 	}
+	for id, e := range est {
+		e = typedMustAgree(e)
+		e.Status = status(e)
+		est[id] = e
+	}
 	return est
+}
+
+// typedMustAgree keeps a skill out of solid until its typed answers, taken by
+// themselves, are solid too. Half weight alone does not do this: enough flips
+// and multiple choice add up to any figure, and would even bury misspellings
+// under it. Solid says you can produce the thing, and only typing shows that.
+//
+// The figure is held just under the line, not only the label, so the two never
+// disagree on screen. Nothing changes for a skill drilled only by typing.
+func typedMustAgree(e Estimate) Estimate {
+	if percent(e.Mastery) >= SolidAt && percent(e.typed) < SolidAt {
+		e.Mastery = SolidAt - 0.01
+	}
+	return e
 }
 
 func pass(attempts []Attempt, tags map[ItemRef][]string, now time.Time, prior map[string]Estimate) map[string]Estimate {
 	type acc struct {
 		succ, n float64
-		count   int
-		last    time.Time
+		// The part of succ and n that came from typed answers.
+		typedSucc, typedN float64
+		count             int
+		last              time.Time
 	}
 	accs := map[string]*acc{}
 	get := func(id string) *acc {
@@ -122,6 +150,7 @@ func pass(attempts []Attempt, tags map[ItemRef][]string, now time.Time, prior ma
 			continue
 		}
 		w := stageWeight(at.Stage)
+		typed := !recognized(at.Stage)
 		if age := now.Sub(at.At); age > 0 {
 			w *= math.Exp2(-float64(age) / float64(HalfLife))
 		}
@@ -138,6 +167,10 @@ func pass(attempts []Attempt, tags map[ItemRef][]string, now time.Time, prior ma
 				a := get(id)
 				a.succ += w
 				a.n += w
+				if typed {
+					a.typedSucc += w
+					a.typedN += w
+				}
 			}
 			continue
 		}
@@ -161,7 +194,11 @@ func pass(attempts []Attempt, tags map[ItemRef][]string, now time.Time, prior ma
 			total += shares[i]
 		}
 		for i, id := range ids {
-			get(id).n += w * shares[i] / total
+			a, share := get(id), w*shares[i]/total
+			a.n += share
+			if typed {
+				a.typedN += share
+			}
 		}
 	}
 
@@ -169,26 +206,34 @@ func pass(attempts []Attempt, tags map[ItemRef][]string, now time.Time, prior ma
 	for id, a := range accs {
 		e := Estimate{
 			Skill:    id,
-			Mastery:  (a.succ + 1) / (a.n + 2),
+			Mastery:  posterior(a.succ, a.n),
 			Evidence: a.n,
 			Attempts: a.count,
+			missed:   a.n-a.succ > 1e-9,
+			typed:    posterior(a.typedSucc, a.typedN),
 		}
 		if !a.last.IsZero() {
 			last := a.last
 			e.LastAt = &last
 		}
-		e.Status = status(e)
 		out[id] = e
 	}
 	return out
 }
+
+// posterior is the Beta(1,1) mean after succ successes in n answers' worth of
+// evidence.
+func posterior(succ, n float64) float64 { return (succ + 1) / (n + 2) }
+
+// percent rounds to the whole percentage the screen shows.
+func percent(mastery float64) float64 { return math.Round(mastery*100) / 100 }
 
 // status buckets the estimate by its whole percentage, which is what the
 // screen shows. Whole-number evidence lands exactly on the thresholds — three
 // right answers are 0.8 — and any decay at all then falls a hair short, so
 // comparing the raw figure labelled a skill "Shaky · 80%".
 func status(e Estimate) string {
-	mastery := math.Round(e.Mastery*100) / 100
+	mastery := percent(e.Mastery)
 	switch {
 	case e.Evidence < MinEvidence:
 		return StatusUntested

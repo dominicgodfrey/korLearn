@@ -32,13 +32,7 @@ type Finding struct {
 // far was right, and calling it the root cause of someone else's misses would
 // be blaming it for being new.
 func suspect(e Estimate) bool {
-	return e.Status == StatusWeak || (e.Status == StatusShaky && missed(e))
-}
-
-// missed reports whether any answer behind the estimate was wrong. With none,
-// the estimate is exactly (n+1)/(n+2) for n answers' worth of evidence.
-func missed(e Estimate) bool {
-	return e.Mastery < (e.Evidence+1)/(e.Evidence+2)-1e-9
+	return e.Status == StatusWeak || (e.Status == StatusShaky && e.missed)
 }
 
 // Diagnose turns mastery estimates into a short, ordered list of what to work

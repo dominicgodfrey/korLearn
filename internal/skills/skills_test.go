@@ -341,3 +341,60 @@ func TestDiagnoseDoesNotBlameASkillWithNoMisses(t *testing.T) {
 		t.Errorf("findings = %+v, want base once it has a miss", f)
 	}
 }
+
+// repeat is n right or wrong answers on one item at one stage.
+func repeat(stage string, correct bool, n int) []Attempt {
+	var out []Attempt
+	for range n {
+		out = append(out, Attempt{ItemType: itemForm.Type, ItemID: itemForm.ID, Stage: stage, Correct: correct, At: now})
+	}
+	return out
+}
+
+func TestSolidNeedsTypedAnswers(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		attempts []Attempt
+		want     string
+	}{
+		{"flips alone", repeat("flip", true, 500), StatusShaky},
+		{"multiple choice alone", repeat("mc", true, 500), StatusShaky},
+		{"both", append(repeat("flip", true, 500), repeat("mc", true, 500)...), StatusShaky},
+		{"with one typed", append(repeat("mc", true, 500), repeat("typed", true, 1)...), StatusShaky},
+		{"with three typed", append(repeat("mc", true, 500), repeat("typed", true, 3)...), StatusSolid},
+		{"a third misspelled", append(append(repeat("flip", true, 500), repeat("typed", true, 8)...), repeat("typed", false, 4)...), StatusShaky},
+		{"typed alone", repeat("typed", true, 3), StatusSolid},
+	} {
+		e := Mastery(tc.attempts, testTags, now)["eo-a"]
+		if e.Status != tc.want {
+			t.Errorf("%s: %s at %.4f, want %s", tc.name, e.Status, e.Mastery, tc.want)
+		}
+		// What the screen says and what it shows must agree.
+		if (e.Status == StatusSolid) != (percent(e.Mastery) >= SolidAt) {
+			t.Errorf("%s: %s · %.0f%%", tc.name, e.Status, e.Mastery*100)
+		}
+	}
+}
+
+// A skill held under solid for want of typing has nothing wrong with it, and
+// must not be blamed for what is built on it.
+func TestRecognitionAloneIsNotASuspect(t *testing.T) {
+	g, err := Resolve(lessons(), baseSkills())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tags := map[ItemRef][]string{itemForm: {"eo-a"}, itemEodo: {"eodo"}}
+	as := append(repeat("mc", true, 20), attempts(itemEodo, false, false, false)...)
+	fs := Diagnose(g, Mastery(as, tags, now))
+	if len(fs) != 1 || fs[0].Skill.Skill != "eodo" {
+		t.Errorf("findings = %+v, want only eodo", fs)
+	}
+}
+
+// Picking a word and typing it are both evidence, at half and full weight.
+func TestBothStepsOfAWordAreEvidence(t *testing.T) {
+	e := Mastery(append(repeat("mc", true, 1), repeat("typed", false, 1)...), testTags, now)["eo-a"]
+	if e.Attempts != 2 || e.Evidence != 1.5 || e.Mastery != 1.5/3.5 || e.Status != StatusWeak {
+		t.Errorf("got %+v, want 0.5 right out of 1.5", e)
+	}
+}
