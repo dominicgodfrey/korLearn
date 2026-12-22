@@ -2,16 +2,23 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 
-import { spokenPassage } from "../answers";
-import { api, type Passage, type PassageQuestion, type Rubric } from "../api";
-import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
+import { isBlank, spokenPassage, spokenText, wantsHangul } from "../answers";
+import { api, DONT_KNOW, type Passage, type PassageQuestion, type Rubric } from "../api";
+import { speak } from "../audio";
+import { DontKnowButton, KoreanField, type Field } from "../components/KoreanField";
+import {
+  ModuleDone,
+  ModuleFrame,
+  ModuleHeader,
+  SpeakButton,
+  useSpeech,
+} from "../components/Module";
 import {
   eyebrow,
   isChapterId,
   primaryButton,
   secondaryButton,
   StepButton,
-  textField,
 } from "../components/Page";
 import { useHealth } from "../health";
 import { langOf, useSession, useStopwatch } from "../study";
@@ -177,10 +184,13 @@ function Question({
   const [submitted, setSubmitted] = useState(false);
   const [grading, setGrading] = useState(false);
   const [rubric, setRubric] = useState<Rubric | null>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
+  const [gaveUp, setGaveUp] = useState(false);
+  const speech = useSpeech();
+  const box = useRef<Field>(null);
   const selfGrade = useRef<HTMLDivElement>(null);
   const labelId = useId();
   const questionId = useId();
+  const answerId = useId();
 
   // A new passage is there to be read first, so the screen shows its start and
   // a screen reader reads it with the question.
@@ -189,7 +199,7 @@ function Question({
     if (newPassage !== undefined) window.scrollTo(0, 0);
   }, [newPassage]);
 
-  const ungraded = submitted && !grading && rubric === null;
+  const ungraded = submitted && !gaveUp && !grading && rubric === null;
 
   // Marking your own answer has no default — Enter should not pick one for
   // you — so focus lands on the feedback and Tab reaches the two choices.
@@ -201,7 +211,7 @@ function Question({
     // Read the field itself: with a Korean IME the last syllable may still be
     // composing, and state can be one keystroke behind.
     const answer = box.current?.value ?? typed;
-    if (answer.trim() === "" || submitted) return;
+    if (isBlank(answer) || submitted) return;
     setTyped(answer);
     setSubmitted(true);
     if (graderOffline) {
@@ -222,6 +232,14 @@ function Question({
     }
   }
 
+  /** Nothing to grade: straight to the model answer, as a miss. */
+  function giveUp() {
+    setSubmitted(true);
+    setGaveUp(true);
+    const sound = spokenText(question.reference);
+    if (sound && speech.available) void speak(sound, { sidecar: speech.sidecar });
+  }
+
   return (
     <div className="mt-6">
       <p id={labelId} className={eyebrow}>
@@ -231,10 +249,10 @@ function Question({
         {question.q}
       </p>
 
-      <textarea
+      <KoreanField
         ref={box}
         value={typed}
-        onChange={(e) => setTyped(e.target.value)}
+        onChange={setTyped}
         onKeyDown={(e) => {
           // Ctrl/Cmd+Enter submits. Never mid-composition: that Enter belongs
           // to the IME, finishing the syllable being typed.
@@ -243,31 +261,32 @@ function Question({
           e.preventDefault();
           void submit();
         }}
+        korean={wantsHangul([question.reference])}
         readOnly={submitted}
-        aria-labelledby={`${labelId} ${questionId}`}
-        aria-describedby={newPassage}
-        lang="ko"
-        rows={2}
-        spellCheck={false}
-        className={`${textField} mt-4 resize-y text-lg`}
+        labelledBy={`${labelId} ${questionId}`}
+        describedBy={newPassage}
+        reading={newPassage !== undefined}
+        lines={2}
+        className="text-lg"
         placeholder="한국어로 쓰세요"
-      />
-
-      {!submitted && (
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            disabled={typed.trim() === ""}
-            onClick={() => void submit()}
-            className={primaryButton}
-          >
-            Check my answer
-          </button>
-          <span className="text-xs text-stone-500 dark:text-stone-400">
-            or <kbd className="font-sans">{SUBMIT_KEYS}</kbd>
-          </span>
-        </div>
-      )}
+      >
+        {!submitted && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button
+              type="button"
+              disabled={isBlank(typed)}
+              onClick={() => void submit()}
+              className={primaryButton}
+            >
+              Check my answer
+            </button>
+            <DontKnowButton onGiveUp={giveUp} />
+            <span className="text-xs text-stone-500 pointer-coarse:hidden dark:text-stone-400">
+              or <kbd className="font-sans">{SUBMIT_KEYS}</kbd>
+            </span>
+          </div>
+        )}
+      </KoreanField>
 
       <div role="status" className="mt-4">
         {grading && (
@@ -289,13 +308,17 @@ function Question({
             <p className="text-xs uppercase tracking-wide text-stone-600 dark:text-stone-400">
               Model answer
             </p>
-            <p lang={langOf(question.reference)} className="mt-1 text-lg">
+            <p id={answerId} lang={langOf(question.reference)} className="mt-1 text-lg">
               {question.reference}
             </p>
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            {rubric ? (
+            {gaveUp ? (
+              <StepButton describedBy={answerId} onStep={() => onDone(false, DONT_KNOW, null)}>
+                Continue
+              </StepButton>
+            ) : rubric ? (
               // The grader has already decided. These buttons exist to
               // overrule it, and the wording says so — a rubric you silently
               // re-grade every time is a rubric nobody trusts.

@@ -6,7 +6,7 @@ import { acceptedForms, normalize, wrongOptions } from "../answers";
 import { api, type LexiconWord, type VocabItem } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import { eyebrow, isChapterId, StepButton } from "../components/Page";
-import { TypedAnswer } from "../components/TypedAnswer";
+import { missLead, TypedAnswer } from "../components/TypedAnswer";
 import { shuffle, useSession, useStopwatch } from "../study";
 
 /** A word and the rung of the ladder it is currently on. */
@@ -20,7 +20,7 @@ interface Result {
   word: VocabItem;
   stage: "mc" | "typed";
   correct: boolean;
-  /** What you chose or typed. Empty only if the answer was left blank. */
+  /** What you chose or typed. Empty only if you said you didn't know. */
   given: string;
 }
 
@@ -377,12 +377,12 @@ function Typed({
       prompt={word.english.join(", ")}
       accepted={acceptedForms(word.korean)}
       placeholder="한국어"
-      promptClass="mt-1 mb-5 text-3xl"
+      promptClass="mt-1 text-3xl"
       inputClass="text-2xl"
       onDone={onAnswer}
-      verdict={(correct) => (
+      verdict={(outcome) => (
         <>
-          {correct ? "Correct: " : "Not quite. The answer is "}
+          {outcome === "right" ? "Correct: " : missLead(outcome)}
           <span lang="ko" className="text-stone-800 dark:text-stone-200">
             {word.korean}
           </span>

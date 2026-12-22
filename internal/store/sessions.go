@@ -110,10 +110,13 @@ type Attempt struct {
 	Correct   bool   `json:"correct"`
 	// OriginalCorrect is the grader's verdict before any manual override.
 	// Scores use Correct; keeping both is what makes overrides auditable.
-	OriginalCorrect bool    `json:"originalCorrect"`
-	UserAnswer      string  `json:"userAnswer"`
-	Rubric          *string `json:"rubric"`
-	ElapsedMS       int64   `json:"elapsedMs"`
+	OriginalCorrect bool `json:"originalCorrect"`
+	// UserAnswer is what was chosen or typed. At StageTyped an empty one means
+	// "I don't know": the client never checks a blank, so it is never a wrong
+	// answer.
+	UserAnswer string  `json:"userAnswer"`
+	Rubric     *string `json:"rubric"`
+	ElapsedMS  int64   `json:"elapsedMs"`
 }
 
 // RecordAttempt appends one attempt. Nothing here ever updates a row: a

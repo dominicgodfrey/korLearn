@@ -24,7 +24,7 @@ import {
   StepButton,
 } from "../components/Page";
 import { PromptExtras } from "../components/PromptExtras";
-import { TypedAnswer } from "../components/TypedAnswer";
+import { missLead, TypedAnswer } from "../components/TypedAnswer";
 import { REASON_LABEL, STATUS_COLOR, STATUS_LABEL, pctText, statusText } from "../skillUi";
 import { isSecondClick, useStep } from "../step";
 import { langOf, useSession, useStopwatch } from "../study";
@@ -339,15 +339,15 @@ function Typed({
       extras={<PromptExtras payload={item.payload} chapterId={item.chapterId} />}
       placeholder={recall ? "한국어로" : "___"}
       promptClass="mt-2 text-2xl leading-snug"
-      inputClass="mt-5 text-xl"
+      inputClass="text-xl"
       onDone={onDone}
-      verdict={(correct) => (
+      verdict={(outcome) => (
         <>
-          {correct ? (
+          {outcome === "right" ? (
             "Correct."
           ) : (
             <>
-              Not quite. The answer is{" "}
+              {missLead(outcome)}
               <span lang="ko" className="text-stone-800 dark:text-stone-200">
                 {item.answer.join(" / ")}
               </span>
