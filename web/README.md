@@ -40,7 +40,8 @@ src/
   writer.ts         sends one run's answers and places, in order
   study.ts          the hooks a run is built on: useRun, useLine, usePickup
   answers.ts        whether a typed answer is right
-  mistakes.ts       what is different when it is nearly right
+  mistakes.ts       what is different when it is nearly right, and what is a slip
+  tiles.ts          a word cut into syllables to put back together
   hangul.ts         syllables from keys, and back
   koreanKeys.ts     whether our Korean keys are on in this browser
   components/       shared shell
@@ -62,7 +63,7 @@ conversation is still marked "Coming soon".
 /chapters/:id                chapter hub: intro, counts, module tiles
 /chapters/:id/words          the word list (reference — records nothing)
 /chapters/:id/flashcards     flip, in whichever direction you choose
-/chapters/:id/learn          multiple choice, then typed, until every word sticks
+/chapters/:id/learn          pick, build from tiles, then type, until every word sticks
 /chapters/:id/grammar        per point: example, then matching, then fill-in-blank
 /chapters/:id/comprehension  passage, typed answers, graded by the local model
 ```
@@ -74,16 +75,45 @@ no TTS sidecar and no cached audio, play buttons are not shown at all.
 
 ## Typing Korean
 
-Every written answer goes in `components/KoreanField.tsx`. With "Korean keys"
-on, the default where there is a mouse and a real keyboard, a key types the
-Hangul at its place on the standard Korean layout, whatever the computer is set
-to, and the keyboard under the field shows which. It turns itself off the
-moment the computer's own input method composes anything, so nothing is typed
-twice. On a phone it is off, because the phone's keyboard is better; switched
-on, it takes the bottom of the screen instead of that keyboard.
+Every written answer goes in `useKoreanField` (`components/KoreanField.tsx`),
+which hands back the field, the keys and the switch for the screen to set out.
+Our Korean keys start on everywhere: a page can't ask a device whether it has a
+Korean keyboard, and a beginner's mostly has none. On a computer a key then
+types the Hangul at its place on the standard Korean layout, whatever the
+computer is set to, and the keyboard under the field shows which. On a phone our
+keys sit under Check, and the phone's own keyboard is kept down. "Use my
+keyboard" switches to the device's own, and the choice is remembered. Ours also
+turn off the moment the device's own input method composes anything, so nothing
+is typed twice.
 
 "I don't know" records a miss with an empty answer. Check never takes a blank,
 so at the typed stage an empty `user_answer` means exactly that.
+
+## Slips
+
+A typed answer that is wrong by one key is not called wrong at once. `slipOf` in
+`mistakes.ts` says what kind of thing is off (a letter missing, one too many, one
+in the wrong syllable, or the spacing), and there is one more go with the text
+still in the field. One letter in place of another is never a slip, since ㅐ or ㅔ
+and ㄱ or ㅋ are what there is to learn. A missing or extra letter is one only when
+the answer is a word (`words` given to `TypedAnswer`): in a grammar question it
+may be the very thing asked.
+
+What is recorded is one attempt, holding what was typed first, as a miss. So the
+first try stays in the history as it was, scores stay the share of first tries
+that were right, and every count on screen agrees with them. What the second go
+saves is being asked again: Learn moves the word up, and the checkpoint lists it
+as fixed. The second go itself is not stored.
+
+## Learn
+
+A word goes up three rungs: pick its meaning (`mc`), build it from syllable tiles
+(`tiles`), type it (`typed`). A miss goes one rung down. Words of one syllable,
+and entries that are not plain Hangul, have no tiles. A word typed right in any
+earlier run (`typedBefore`) goes straight from picking to typing, so going over a
+lesson again stays short, but it gets tiles after a miss. Tiles are the word's
+own syllables and two to four look-alikes from words already taught, never ones
+that would spell another right answer.
 
 ## Sessions
 

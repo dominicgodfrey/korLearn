@@ -25,7 +25,7 @@ honest long-term progress behind it.
 | Learning flow | Five modules in a fixed recommended order: intro → vocab → grammar → comprehension → conversation. The order is a suggestion the UI chains for you, not a lock |
 | Navigation | Every module is directly launchable from the chapter page at any time. Nothing is gated behind finishing the one before it |
 | Lexicon scope | Every module, in every chapter, draws only on vocab and grammar at `position <= current`. Enforced by a validator, not by trusting the prompt |
-| Korean input | Flashcards: flip only (direction chosen by the user). Vocab learn: riplet's two-stage MC→typed. Matching: click. Fill-in-blank + passages + conversation: typed Hangul (the OS IME, or the app's own keys) |
+| Korean input | Flashcards: flip only (direction chosen by the user). Vocab learn: MC → syllable tiles → typed. Matching: click. Fill-in-blank + passages + conversation: typed Hangul (the OS IME, or the app's own keys) |
 | Exercises | Authored core in seed files; LLM generates *extra* drills on demand |
 | Session state | Client reducer (riplet's design, rewritten in TS). Server is an append-only event log |
 | Review | User always picks what to study. Weakness scoring feeds a dashboard + an on-demand "trouble spots" playlist — never silently reorders a session |
@@ -63,9 +63,9 @@ attempts, is not scored.
   not a drill — no attempts recorded.
 - *Flashcards.* Flip only. Before starting you pick which side shows first (KO→EN or EN→KO); the
   choice applies to the whole deck. Self-graded, `stage = 'flip'`.
-- *Learn.* riplet's two-stage mastery loop, unchanged: MC until a word is answerable, then typed;
-  a failed typed answer drops the word back to MC; checkpoint every 10; 50-step undo; self-grade
-  fallback with override. `stage = 'mc'` then `'typed'`.
+- *Learn.* riplet's mastery loop with a rung added: MC until a word is answerable, then built from
+  syllable tiles, then typed; a miss goes one rung down; checkpoint every 10; self-grade fallback
+  with override. `stage = 'mc'`, `'tiles'`, then `'typed'`. See "Learn" in `web/README.md`.
 
 **2. Grammar.** Iterates the chapter's grammar points. Each point shows its explanation and
 **exactly one** worked example, then drills that point: matching first (click-to-pair, cheap
@@ -284,8 +284,8 @@ Then, in order:
 1. Vocab table: `English | Korean` with per-row TTS. No attempts, no score — it is the reference view.
 2. Flashcards: flip only, with a direction picker (KO→EN or EN→KO) shown before the deck starts.
    Self-graded, `stage = 'flip'`.
-3. Learn: two-stage mastery (MC → typed, fail written → back to MC, checkpoint every 10, 50-step
-   undo, self-grade fallback with override). Rewrite riplet's `session.js` / `distractors.js` /
+3. Learn: mastery ladder (MC → tiles → typed, a miss goes one rung down, checkpoint every 10,
+   self-grade fallback with override). Rewrite riplet's `session.js` / `distractors.js` /
    `shuffle.js` / `grading.js` in TS. **Distractors come from the unlocked lexicon only.**
    Answer normalization: Unicode **NFC**, trim, collapse whitespace, strip terminal punctuation.
 4. Session resume: the place is saved with each answer and restored on reload (see "Sessions" in
@@ -355,14 +355,15 @@ tagged with a skill from a later lesson (lexicon gating applies to skills too).
 
 **First tries.** Every accuracy figure is over the first try at each step, a step being one stage of
 one item within a session. An item's result is the mean over the stages it reached and a session's
-score is the mean over its items, so misspelling every word once after picking them all right
-scores 50%. The two SQL views in migration `008` (`first_tries`, `item_results`) are the only
+score is the mean over its items, so misspelling every word once after picking and building them
+all right scores 67%. A slip put right on the spot is one attempt, a miss ("Slips" in
+`web/README.md`). The two SQL views in migration `008` (`first_tries`, `item_results`) are the only
 definition; the score, the dashboard, item records and the skill model all read them.
 
 **Mastery.** Pure Go over the attempts table, nothing stored, same first tries as the other stats. The model is conjunctive: an item needs every skill it is tagged with, so a
 correct answer is full evidence for each, and a miss is shared out in proportion to how weak each
 skill already looks (three passes, squared weakness). Recency halves an attempt's weight every 30
-days; flip and multiple choice count half. The estimate is a Beta(1,1) mean, so one lucky answer
+days; flips, multiple choice and tiles count half. The estimate is a Beta(1,1) mean, so one lucky answer
 reads "shaky", not "solid". Solid also needs typing: the typed answers taken by themselves have to
 reach 0.8 too, and until they do the estimate is held at 0.79. Without that, flips and multiple
 choice added up to solid on their own, and could bury a word misspelled every time. The number is

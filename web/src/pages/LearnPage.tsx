@@ -1,15 +1,18 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useParams } from "react-router";
 
-import { acceptedForms, normalize, wrongOptions } from "../answers";
+import { acceptedForms, wrongOptions } from "../answers";
 import { api, type LexiconWord, type VocabItem } from "../api";
-import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
-import { eyebrow, isChapterId, StepButton } from "../components/Page";
-import { missLead, TypedAnswer } from "../components/TypedAnswer";
+import { Choices } from "../components/Choices";
+import { ModuleDone, ModuleFrame, ModuleHeader } from "../components/Module";
+import { Dock, isChapterId, Stage, StepButton } from "../components/Page";
+import { Tiles } from "../components/Tiles";
+import { TypedAnswer } from "../components/TypedAnswer";
 import {
   climb,
   dismissCheckpoint,
+  ladderFraction,
   ladderProgress,
   restoreLadder,
   startLadder,
@@ -17,6 +20,7 @@ import {
   type Ladder as Place,
 } from "../place";
 import { shuffle, usePickup, useRun, useStopwatch, type Pickup } from "../study";
+import { buildForm, tilesFor } from "../tiles";
 
 /** An answer with its word, as a checkpoint shows it. */
 type Result = Omit<Answer, "word"> & { word: VocabItem };
@@ -80,13 +84,15 @@ function Ladder({
   // about: a lesson reloaded mid-run must not take a word off the ladder.
   const [words] = useState(taught);
   const byId = useMemo(() => new Map(words.map((w) => [w.id, w])), [words]);
+  const taughtForms = useMemo(() => lexicon.flatMap((w) => acceptedForms(w.korean)), [lexicon]);
+  const buildable = (id: number) => buildForm(byId.get(id)?.korean ?? "") !== null;
 
   const run = useRun<Place>(
     { mode: "vocab_learn", chapterId },
     () => {
       const ids = words.map((w) => w.id);
       const { saved } = pickup;
-      const kept = saved && restoreLadder(saved.state, ids);
+      const kept = saved && restoreLadder(saved.state, ids, buildable);
       return kept
         ? { place: kept, sessionId: saved.sessionId }
         : { place: startLadder(shuffle(ids)), sessionId: null };
@@ -102,7 +108,7 @@ function Ladder({
   const stage = queue[0]?.stage;
   const word = queue[0] && byId.get(queue[0].word);
 
-  function next(correct: boolean, typed: string, graderSaid: boolean) {
+  function next(correct: boolean, given: string, graderSaid = correct, fixed = false) {
     if (!word || !stage) return;
     run.answer(
       {
@@ -111,10 +117,14 @@ function Ladder({
         stage,
         correct,
         originalCorrect: graderSaid,
-        userAnswer: typed,
+        userAnswer: given,
         elapsedMs: watch.elapsed(),
       },
-      climb(run.place, correct, typed),
+      climb(
+        run.place,
+        { correct, given, fixed },
+        { buildable: buildable(word.id), typedBefore: word.typedBefore },
+      ),
     );
     watch.reset();
   }
@@ -143,244 +153,129 @@ function Ladder({
         pickedUp={run.pickedUp}
         done={mastered}
         total={total}
-        // Half credit for a word that has passed multiple choice: it is
-        // recognized but not yet produced.
-        fraction={(mastered + queue.filter((c) => c.stage === "typed").length * 0.5) / total}
+        fraction={ladderFraction(run.place)}
       />
 
       {checkpoint ? (
         <Checkpoint
           mastered={mastered}
           total={total}
-          remaining={queue.length}
           results={recent.map((r) => ({ ...r, word: byId.get(r.word)! }))}
           onContinue={() => run.move(dismissCheckpoint(run.place))}
         />
       ) : stage === "mc" ? (
-        <MultipleChoice
-          key={`${word.id}-mc-${answered}`}
-          word={word}
-          lexicon={lexicon}
-          onAnswer={(correct, chosen) => next(correct, chosen, correct)}
-        />
+        <Picked key={answered} word={word} lexicon={lexicon} onAnswer={next} />
+      ) : stage === "tiles" ? (
+        <Built key={answered} word={word} lexicon={lexicon} onAnswer={next} />
       ) : (
-        <Typed key={`${word.id}-typed-${answered}`} word={word} onAnswer={next} />
+        <TypedAnswer
+          key={answered}
+          label="Type this in Korean"
+          prompt={word.english.join(", ")}
+          accepted={acceptedForms(word.korean)}
+          note={word.notes}
+          words={taughtForms}
+          onDone={next}
+        />
       )}
     </>
   );
 }
 
 /**
- * Every few answers, what you just got right and wrong.
- *
- * The list is shown rather than hidden behind a toggle: ten rows is a glance,
- * and a wrong answer you have to click to see is a wrong answer you skip. The
- * button is the only thing you must interact with, so it stays a pause rather
- * than a quiz.
+ * Every few answers, what was missed. What went right has nothing more to say,
+ * so it is only counted.
  */
 function Checkpoint({
   mastered,
   total,
-  remaining,
   results,
   onContinue,
 }: {
   mastered: number;
   total: number;
-  remaining: number;
   results: Result[];
   onContinue: () => void;
 }) {
-  const right = results.filter((r) => r.correct).length;
+  const missed = results.filter((r) => !r.correct);
   const summary = useId();
 
   return (
-    <div className="rounded-lg border border-line bg-paper px-5 py-6">
-      <h2 className="text-lg font-semibold">Checkpoint</h2>
-      <p id={summary} className="mt-1 text-sm text-quiet">
-        {right} of {results.length} right just now. {mastered} of {total} words typed
-        correctly so far, {remaining} still in the deck.
-      </p>
-
-      <ul className="mt-4 space-y-2">
-        {results.map((r, i) => (
-          <li
-            key={`${r.word.id}-${i}`}
-            className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-line pb-2 last:border-0"
-          >
-            <span
-              className={
-                r.correct
-                  ? "text-good"
-                  : "text-bad"
-              }
-            >
-              <span aria-hidden="true">{r.correct ? "✓" : "✗"}</span>
-              <span className="sr-only">{r.correct ? "Right:" : "Wrong:"}</span>
-            </span>
-            <span lang="ko" className="text-lg">
-              {r.word.korean}
-            </span>
-            <span className="text-sm text-quiet">
-              {r.word.english.join(", ")}
-            </span>
-            {!r.correct && (
-              <span className="ml-auto min-w-0 break-words text-right text-sm text-quiet">
-                You said{" "}
-                {r.given.trim() === "" ? (
-                  "nothing"
-                ) : (
-                  <span lang={r.stage === "typed" ? "ko" : undefined}>{r.given}</span>
-                )}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      <StepButton top onStep={onContinue} describedBy={summary}>
-        Keep going
-      </StepButton>
-    </div>
+    <>
+      <Stage high={missed.length > 0}>
+        <h2 className="text-3xl font-semibold tracking-tight">Checkpoint</h2>
+        <p id={summary} className="mt-3 text-quiet">
+          {results.length - missed.length} of {results.length} right just now.
+          <br />
+          {mastered} of {total} words typed correctly so far.
+        </p>
+        {missed.length > 0 && (
+          <ul aria-label="Missed just now" className="mt-6 w-full border-t border-line text-left">
+            {missed.map((r, i) => (
+              <li
+                key={`${r.word.id}-${i}`}
+                className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 border-b border-line py-3"
+              >
+                <span lang="ko" className="text-xl font-medium">
+                  {r.word.korean}
+                </span>
+                <span className="text-right">{r.word.english.join(", ")}</span>
+                <span className="col-span-2 text-sm text-quiet">
+                  <Given result={r} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Stage>
+      <Dock>
+        <StepButton top onStep={onContinue} describedBy={summary}>
+          Keep going
+        </StepButton>
+      </Dock>
+    </>
   );
 }
 
-/** Recognition: the Korean word, four English meanings. */
-function MultipleChoice({
-  word,
-  lexicon,
-  onAnswer,
-}: {
+function Given({ result: { given, stage, fixed } }: { result: Result }) {
+  if (given.trim() === "") return "You didn\u2019t know this one";
+  if (stage === "mc") return <>You picked &ldquo;{given}&rdquo;</>;
+  return (
+    <>
+      You wrote <span lang="ko">{given}</span>
+      {fixed && ", then fixed it"}
+    </>
+  );
+}
+
+interface AskProps {
   word: VocabItem;
   lexicon: LexiconWord[];
-  onAnswer: (correct: boolean, chosen: string) => void;
-}) {
+  onAnswer: (correct: boolean, given: string) => void;
+}
+
+/** Recognition: the Korean word, four English meanings. */
+function Picked({ word, lexicon, onAnswer }: AskProps) {
   const answer = word.english[0] ?? "";
   // Picked once per question, so a re-render never reshuffles what is on screen.
   const [options] = useState(() =>
     shuffle([answer, ...shuffle(wrongOptions(word, lexicon)).slice(0, 3)]),
   );
-  const [chosen, setChosen] = useState<string | null>(null);
-  const prompt = useRef<HTMLParagraphElement>(null);
-  const timer = useRef<number | undefined>(undefined);
-
-  // Focus starts on the question, so Tab goes straight to the first option
-  // and a screen reader reads the word first.
-  useEffect(() => prompt.current?.focus(), []);
-  // Leaving within the beat before auto-advance must record nothing.
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  // Options are told apart normalized ("Mr." is "Mr") but shown as written.
-  const isAnswer = (option: string) => normalize(option) === normalize(answer);
-  const right = chosen !== null && isAnswer(chosen);
-
-  function choose(option: string) {
-    if (chosen !== null) return;
-    setChosen(option);
-    // A right answer moves on after a beat. A wrong one waits for Continue,
-    // so there is time to read which option was right.
-    if (isAnswer(option)) timer.current = window.setTimeout(() => onAnswer(true, option), 350);
-  }
-
-  return (
-    <div>
-      <p className={`${eyebrow} mb-1`}>What does this mean?</p>
-      <div className="mb-5 flex items-center gap-2">
-        <p ref={prompt} tabIndex={-1} lang="ko" className="text-4xl focus:outline-none">
-          {word.korean}
-        </p>
-        <SpeakButton text={word.korean} />
-      </div>
-
-      <div className="space-y-2">
-        {options.map((option) => {
-          const correct = isAnswer(option);
-          const picked = chosen === option;
-          const mark = chosen === null ? null : correct ? "✓" : picked ? "✗" : null;
-          return (
-            <button
-              key={option}
-              type="button"
-              // aria-disabled rather than disabled: a disabled button drops
-              // focus to the page, and the keyboard loses its place.
-              aria-disabled={chosen !== null || undefined}
-              onClick={() => choose(option)}
-              className={[
-                "flex w-full items-baseline gap-2 rounded-md border px-4 py-3 text-left transition-colors",
-                chosen === null
-                  ? "border-line hover:border-edge"
-                  : correct
-                    ? "border-good bg-good-soft"
-                    : picked
-                      ? "border-bad bg-bad-soft"
-                      : "border-line text-quiet",
-              ].join(" ")}
-            >
-              <span className="flex-1">{option}</span>
-              {mark && (
-                <span
-                  aria-hidden="true"
-                  className={correct ? "text-good" : "text-bad"}
-                >
-                  {mark}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div role="status" className="mt-4">
-        {chosen !== null &&
-          (right ? (
-            <p className="text-good">Correct.</p>
-          ) : (
-            <p className="text-bad">
-              Not quite. It means{" "}
-              <span className="text-ink">&ldquo;{answer}&rdquo;</span>.
-            </p>
-          ))}
-      </div>
-
-      {chosen !== null && !right && (
-        <StepButton onStep={() => onAnswer(false, chosen)}>
-          Continue
-        </StepButton>
-      )}
-    </div>
-  );
+  return <Choices korean={word.korean} answer={answer} options={options} onDone={onAnswer} />;
 }
 
-/** Production: the meaning, and you type the Korean. */
-function Typed({
-  word,
-  onAnswer,
-}: {
-  word: VocabItem;
-  onAnswer: (correct: boolean, typed: string, graderSaid: boolean) => void;
-}) {
+/** In between: the meaning, and the word's syllables to put in order. */
+function Built({ word, lexicon, onAnswer }: AskProps) {
+  // Only words that can be built are on this rung; see restoreLadder.
+  const form = buildForm(word.korean) ?? word.korean;
+  const [tiles] = useState(() => tilesFor(word, form, lexicon, shuffle));
   return (
-    <TypedAnswer
-      label="Type this in Korean"
+    <Tiles
       prompt={word.english.join(", ")}
-      accepted={acceptedForms(word.korean)}
-      placeholder="한국어"
-      promptClass="mt-1 text-3xl"
-      inputClass="text-2xl"
+      korean={word.korean}
+      form={form}
+      tiles={tiles}
       onDone={onAnswer}
-      verdict={(outcome) => (
-        <>
-          {outcome === "right" ? "Correct: " : missLead(outcome)}
-          <span lang="ko" className="text-ink">
-            {word.korean}
-          </span>
-          {word.notes && (
-            <span className="mt-1 block text-sm text-quiet">
-              {word.notes}
-            </span>
-          )}
-        </>
-      )}
     />
   );
 }

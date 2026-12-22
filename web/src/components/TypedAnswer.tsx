@@ -1,63 +1,96 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { isBlank, isCorrect, spokenText, wantsHangul } from "../answers";
+import { isBlank, isCorrect, normalize, spokenText, wantsHangul } from "../answers";
 import { DONT_KNOW } from "../api";
 import { speak } from "../audio";
-import { explainMistake } from "../mistakes";
-import { langOf } from "../study";
+import { slipOf, type Slip } from "../mistakes";
 import { isSecondClick } from "../step";
-import { DontKnowButton, KoreanField, type Field } from "./KoreanField";
+import { DontKnowButton, useKoreanField, type Field } from "./KoreanField";
 import { useSpeech } from "./Module";
-import { NearMiss } from "./NearMiss";
-import { eyebrow, primaryButton, secondaryButton, StepButton } from "./Page";
+import { Dock, mainButton, Mixed, quietButton, Stage, StepButton } from "./Page";
+import { fit, isLong, shownAnswer, Verdict, VerdictWords, type Outcome } from "./Verdict";
 
-/** What came of a typed answer. "unknown" is a miss nobody guessed at. */
-export type Outcome = "right" | "wrong" | "unknown";
-
-/** How a missed answer is introduced: only a guess can be "not quite". */
-export function missLead(outcome: Outcome): string {
-  return outcome === "unknown" ? "The answer is " : "Not quite. The answer is ";
-}
+export { missLead } from "./Verdict";
 
 /**
- * One typed question: the prompt, a field, Check, and what happened. Learn,
- * Grammar and Practice all ask this way, so the parts that are easy to get
- * wrong — what Enter does, giving up, explaining a near miss, overruling a
- * verdict — live here once.
+ * One typed question: what is asked, a line to write on, Check, and what
+ * happened. Learn, Grammar and Practice all ask this way, so the parts that are
+ * easy to get wrong — what Enter does, giving up, explaining a near miss,
+ * overruling a verdict — live here once.
+ *
+ * A slip (see slipOf) is not called wrong at once. What kind of thing is off is
+ * said, without the answer, and there is one more go. It is recorded once, as
+ * the miss it began as, with what was typed first: a score is the share of
+ * first tries that were right, and the first try was not. What the second go
+ * saves is being asked again, which `fixed` tells the caller.
  */
 export function TypedAnswer({
   label,
   prompt,
   accepted,
   extras,
-  verdict,
-  placeholder,
-  promptClass,
-  inputClass,
+  note,
+  words,
   onDone,
 }: {
+  /** What to do, in a few words: "Type this in Korean". */
   label: string;
   prompt: string;
   accepted: string[];
   /** A sound or a figure the question is answered from. */
   extras?: ReactNode;
-  /** What to say once it is checked, or given up on. */
-  verdict: (outcome: Outcome) => ReactNode;
-  placeholder: string;
-  promptClass: string;
-  inputClass: string;
-  onDone: (correct: boolean, typed: string, graderSaid: boolean) => void;
+  /** Something worth knowing about the answer, shown once it is checked. */
+  note?: string;
+  /** What has been taught, when the answer is itself a word. See slipOf. */
+  words?: readonly string[];
+  onDone: (correct: boolean, typed: string, graderSaid: boolean, fixed: boolean) => void;
+  /** Not used: sizes and the verdict are settled here. Kept for callers that still pass them. */
+  verdict?: (outcome: Outcome) => ReactNode;
+  placeholder?: string;
+  promptClass?: string;
+  inputClass?: string;
 }) {
   const [typed, setTyped] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // The first go, once it turned out to be a slip.
+  const [first, setFirst] = useState<{ typed: string; slip: Slip } | null>(null);
   // Check was pressed with nothing to check.
   const [nudged, setNudged] = useState(false);
   const input = useRef<Field>(null);
+  const written = useRef<HTMLDivElement>(null);
   const speech = useSpeech();
   const labelId = useId();
   const promptId = useId();
+  const answer = shownAnswer(accepted);
+  const long = isLong(accepted[0] ?? "");
+
+  const { field, keys, keysSwitch, touch } = useKoreanField({
+    ref: input,
+    value: typed,
+    onChange: (value) => {
+      setTyped(value);
+      setNudged(false);
+    },
+    korean: wantsHangul(accepted),
+    long,
+    digits: /\d/.test(accepted.join("")),
+    labelledBy: `${labelId} ${promptId}`,
+    className: long
+      ? "written-long block min-h-[3lh] resize-none field-sizing-content pt-2 text-center"
+      : "written-row written-text text-center",
+  });
 
   useEffect(() => input.current?.focus(), []);
+
+  // On a small phone a long answer and its correction do not fit above the
+  // Dock at once, and the correction is what to see.
+  useEffect(() => {
+    const el = written.current;
+    const dock = el?.closest("form")?.querySelector<HTMLElement>("[data-dock]");
+    if (!outcome || !touch || !el || !dock) return;
+    el.style.scrollMarginBottom = `${dock.offsetHeight}px`;
+    el.scrollIntoView({ block: "nearest" });
+  }, [outcome, touch]);
 
   // Enter checks and Enter continues, so one press too many would answer the
   // next question before it has been read. A held key never counts, and Enter
@@ -69,31 +102,48 @@ export function TypedAnswer({
   }
 
   function submit() {
-    if (outcome === "unknown") onDone(false, DONT_KNOW, false);
-    else if (outcome) onDone(outcome === "right", typed, outcome === "right");
-    else {
-      // Read the field itself: with a Korean IME the last syllable may still
-      // be composing when Enter lands, and state can be one keystroke behind.
-      const value = input.current?.value ?? typed;
-      if (isBlank(value)) {
-        // Not a wrong answer: pressed too soon, or meant for the button that
-        // gives up. Say which button that is and leave the question open.
-        setNudged(true);
-        input.current?.focus();
-        return;
-      }
-      setTyped(value);
-      setOutcome(isCorrect(value, accepted) ? "right" : "wrong");
+    if (outcome) {
+      const given = first?.typed ?? (outcome === "unknown" ? DONT_KNOW : typed);
+      onDone(outcome === "right", given, outcome === "right", outcome === "fixed");
+      return;
     }
+    // Read the field itself: with a Korean IME the last syllable may still
+    // be composing when Enter lands, and state can be one keystroke behind.
+    const value = input.current?.value ?? typed;
+    setTyped(value);
+    const slip = first ? null : slipOf(value, accepted, words);
+    if (isBlank(value)) {
+      // Not a wrong answer: pressed too soon, or meant for the button that
+      // gives up. Say which button that is and leave the question open.
+      setNudged(true);
+    } else if (isCorrect(value, accepted)) {
+      setOutcome(first ? "fixed" : "right");
+      return;
+    } else if (slip) {
+      setFirst({ typed: value, slip });
+    } else if (!first || normalize(value) !== normalize(first.typed)) {
+      setOutcome("wrong");
+      return;
+    }
+    // Still open, and so is a second go that has changed nothing yet.
+    input.current?.focus();
   }
 
   function giveUp() {
     setOutcome("unknown");
-    const sound = spokenText(accepted[0] ?? "");
+    const sound = spokenText(answer);
     if (sound && speech.available) void speak(sound, { sidecar: speech.sidecar });
   }
 
-  const mistake = outcome === "wrong" ? explainMistake(typed, accepted) : null;
+  const help = nudged ? (
+    <>Type an answer first, or choose &ldquo;I don&rsquo;t know&rdquo;.</>
+  ) : (
+    first && SLIPS[first.slip]
+  );
+  const shown = outcome && { outcome, typed, accepted };
+  // Under the button there is always room on a computer, and on a phone where
+  // the keys were. Without them it would push the button up.
+  const noteBelow = !touch || Boolean(keys);
 
   return (
     <form
@@ -102,79 +152,128 @@ export function TypedAnswer({
         e.preventDefault();
         submit();
       }}
+      // With a sound or a figure to answer from there is more to fit, so the
+      // question starts higher.
+      className="flex grow flex-col sm:grow-0 [&:has([data-extras]:not(:empty))>:first-child]:pt-4"
     >
-      <p id={labelId} className={eyebrow}>
-        {label}
-      </p>
-      <p id={promptId} lang={langOf(prompt)} className={promptClass}>
-        {prompt}
-      </p>
-      {extras}
-
-      <KoreanField
-        ref={input}
-        value={typed}
-        onChange={(value) => {
-          setTyped(value);
-          setNudged(false);
-        }}
-        korean={wantsHangul(accepted)}
-        readOnly={outcome !== null}
-        labelledBy={`${labelId} ${promptId}`}
-        placeholder={placeholder}
-        className={inputClass}
+      <Stage
+        high={touch}
+        cue={
+          <p id={promptId} className={promptSize(prompt)}>
+            <Mixed>{prompt}</Mixed>
+          </p>
+        }
       >
-        <div role="status" className="mt-4">
-          {outcome !== null && (
-            <div className={OUTCOME_COLOR[outcome]}>
-              {verdict(outcome)}
-              {mistake && <NearMiss mistake={mistake} />}
+        {extras && <div data-extras className="mb-3 flex w-full flex-col items-center empty:hidden">{extras}</div>}
+        <div ref={written} className="written">
+          {/* Heard as it changes. What is on screen says the same, set out to
+              be looked at. */}
+          <p role="status" className="sr-only">
+            {shown ? <VerdictWords {...shown} /> : help}
+          </p>
+          <p id={labelId} hidden>
+            {label}
+          </p>
+          {shown ? (
+            <>
+              <Verdict {...shown} />
+              {!noteBelow && note && <p className="text-sm text-quiet">{note}</p>}
+            </>
+          ) : (
+            <div style={fit(accepted[0] ?? "", typed)}>
+              {field}
+              <p aria-hidden="true" className={`min-h-9 pt-2 ${help ? "font-medium" : "text-sm text-quiet"}`}>
+                {help || <Mixed>{label}</Mixed>}
+              </p>
+              {!touch && keys}
             </div>
           )}
-          {nudged && outcome === null && (
-            <p className="text-sm text-quiet">
-              Type an answer first, or choose &ldquo;I don&rsquo;t know&rdquo;.
-            </p>
+        </div>
+      </Stage>
+
+      <Dock>
+        {shown ? (
+          <StepButton>Continue</StepButton>
+        ) : (
+          <button
+            type="submit"
+            onClick={(e) => {
+              if (isSecondClick(e)) e.preventDefault();
+            }}
+            className={mainButton}
+          >
+            Check
+          </button>
+        )}
+        <div className="flex min-h-11 flex-wrap justify-center gap-x-8">
+          {!shown && (
+            <>
+              <DontKnowButton onGiveUp={giveUp} />
+              {keysSwitch}
+            </>
+          )}
+          {outcome === "wrong" && (
+            // Deterministic matching cannot know that a different spacing or
+            // an equally valid form was right. The override is recorded as
+            // an override, so how often it is used stays visible.
+            <button
+              type="button"
+              onClick={() => onDone(true, typed, false, false)}
+              className={quietButton}
+            >
+              I was right
+            </button>
           )}
         </div>
-
-        {outcome === null ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="submit"
-              onClick={(e) => {
-                if (isSecondClick(e)) e.preventDefault();
-              }}
-              className={primaryButton}
-            >
-              Check
-            </button>
-            <DontKnowButton onGiveUp={giveUp} />
-          </div>
-        ) : (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <StepButton>Continue</StepButton>
-            {outcome === "wrong" && (
-              // Deterministic matching cannot know that a different spacing or
-              // an equally valid form was right. The override is recorded as
-              // an override, so how often it is used stays visible.
-              <button
-                type="button"
-                onClick={() => onDone(true, typed, false)}
-                className={secondaryButton}
-              >
-                I was right
-              </button>
-            )}
-          </div>
-        )}
-      </KoreanField>
+        <BelowTheButton keys={touch && keys} gone={shown !== null}>
+          {noteBelow && note}
+        </BelowTheButton>
+      </Dock>
     </form>
   );
 }
 
-const OUTCOME_COLOR: Record<Outcome, string> = {
-  right: "text-good",
-  wrong: "text-bad",
-  unknown: "text-quiet",
+/**
+ * A phone's keys, under the button at the thumbs. Once the answer is checked
+ * their room is kept, and used for the note: closing it up would drop the
+ * button that goes on from where Check was a moment ago.
+ */
+function BelowTheButton({
+  keys,
+  gone,
+  children,
+}: {
+  keys: ReactNode;
+  gone: boolean;
+  children: ReactNode;
+}) {
+  if (!keys && !(gone && children)) return null;
+  return (
+    <div className="relative -mx-[18px] w-[calc(100%+36px)] sm:mx-0 sm:w-full">
+      {keys && (
+        <div inert={gone} className={gone ? "invisible" : ""}>
+          {keys}
+        </div>
+      )}
+      {gone && children && (
+        <p className={`px-[18px] text-center text-sm text-quiet ${keys ? "absolute inset-x-0 top-0" : ""}`}>
+          {children}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** What is off, never where: the second go is still theirs. */
+const SLIPS: Record<Slip, string> = {
+  missing: "Nearly. One letter is missing.",
+  extra: "Nearly. There is one letter too many.",
+  moved: "Nearly. One letter is in the wrong syllable.",
+  spacing: "Nearly. Check the spacing.",
 };
+
+/** A prompt is anything from one word to an instruction. */
+function promptSize(prompt: string): string {
+  if (prompt.length <= 34) return "";
+  return prompt.length <= 90 ? "text-xl leading-snug text-balance" : "text-lg leading-snug";
+}

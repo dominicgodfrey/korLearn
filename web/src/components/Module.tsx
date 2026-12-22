@@ -215,12 +215,15 @@ export function ModuleFrame({
   loading,
   error,
   empty,
+  wide,
   children,
 }: {
   chapterId: number;
   loading: boolean;
   error: unknown;
   empty?: string;
+  /** See Sitting. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   if (!isChapterId(chapterId) || isNotFound(error)) {
@@ -254,7 +257,7 @@ export function ModuleFrame({
       </Page>
     );
   }
-  return <Sitting>{children}</Sitting>;
+  return <Sitting wide={wide}>{children}</Sitting>;
 }
 
 /**
@@ -278,16 +281,22 @@ export function useSpeech() {
  * Renders nothing when neither can speak, so a page of words does not fill
  * with dead buttons. If one play still fails, the button says so and can be
  * tried again: the question it belongs to may have no other way in. `large` is the round button
- * a listening drill plays its prompt from.
+ * a listening drill plays its prompt from; `className` is for a button that
+ * stands by itself rather than in a line of text.
  */
 export function SpeakButton({
   text,
   label,
   large = false,
+  named = false,
+  className = "h-6 w-6 rounded text-quiet hover:text-ink",
 }: {
   text: string;
   label?: string;
   large?: boolean;
+  /** Whether the label is there to be seen, beside the icon. */
+  named?: boolean;
+  className?: string;
 }) {
   const speech = useSpeech();
   const [failed, setFailed] = useState(false);
@@ -308,19 +317,19 @@ export function SpeakButton({
       className={[
         large
           ? "inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border transition-colors"
-          : "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded align-middle transition-colors",
+          : `inline-flex shrink-0 items-center justify-center align-middle transition-colors ${className}`,
         failed
-          ? "text-edge"
+          ? "text-edge!"
           : large
             ? "border-line text-ink hover:border-edge hover:text-ink"
-            : "text-quiet hover:text-ink",
+            : "",
         failed && large ? "border-line" : "",
       ].join(" ")}
     >
-      <VolumeIcon size={large ? 22 : 16} />
+      <VolumeIcon size={large || named ? 22 : 16} />
       {/* lang="en": the button often sits inside Korean text, and the label
           should not be read in a Korean voice. */}
-      <span className="sr-only" lang="en">
+      <span className={named ? "" : "sr-only"} lang="en">
         {label ?? (
           <>
             Play pronunciation: <span lang="ko">{text}</span>
