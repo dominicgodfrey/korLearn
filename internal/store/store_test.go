@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
 	"github.com/dominicgodfrey/korLearn/internal/seed"
@@ -473,6 +474,29 @@ func TestContentKeepsFileOrderAcrossReloads(t *testing.T) {
 	for i, what := range []string{"vocab", "grammar", "exercises", "passages"} {
 		if got[i] != "다나가" {
 			t.Errorf("%s order = %s, want 다나가", what, got[i])
+		}
+	}
+}
+
+// Two copies started at the same moment both find a migration missing; only
+// one may run it, and the other must wait rather than fail.
+func TestOpeningTogetherMigratesOnce(t *testing.T) {
+	for range 5 {
+		path := filepath.Join(t.TempDir(), "korlearn.db")
+		errs := make(chan error, 4)
+		for range cap(errs) {
+			go func() {
+				db, err := Open(path)
+				if err == nil {
+					err = db.Close()
+				}
+				errs <- err
+			}()
+		}
+		for range cap(errs) {
+			if err := <-errs; err != nil {
+				t.Error(err)
+			}
 		}
 	}
 }

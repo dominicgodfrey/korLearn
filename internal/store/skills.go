@@ -20,7 +20,18 @@ func (db *DB) LoadSkills(ctx context.Context, g *skills.Graph) error {
 	}
 	defer tx.Rollback()
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM item_skills`); err != nil {
+	// Tags are rebuilt for items the content still has. A retired item keeps the
+	// tags it had: rewording a prompt retires the old one, and what was answered
+	// under it is still evidence about the skill.
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM item_skills
+		WHERE CASE item_type
+			WHEN 'vocab' THEN item_id IN (SELECT id FROM vocab WHERE retired_at IS NULL)
+			WHEN 'exercise' THEN item_id IN (SELECT id FROM exercises WHERE retired_at IS NULL)
+			ELSE item_id IN (
+				SELECT pq.id FROM passage_questions pq JOIN passages p ON p.id = pq.passage_id
+				WHERE p.retired_at IS NULL)
+		END`); err != nil {
 		return fmt.Errorf("reset item skills: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM skill_requires`); err != nil {
@@ -130,7 +141,12 @@ func (db *DB) Skills(ctx context.Context) ([]SkillRow, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT s.slug, s.kind, s.title, s.summary, s.source, s.chapter_id,
 		       COALESCE(c.position, 0), COALESCE(c.book, ''), COALESCE(c.lesson_no, 0),
-		       (SELECT count(*) FROM item_skills i WHERE i.skill_id = s.id)
+		       (SELECT count(*) FROM item_skills i WHERE i.skill_id = s.id AND (
+		            (i.item_type = 'vocab' AND i.item_id IN (SELECT id FROM vocab WHERE retired_at IS NULL))
+		         OR (i.item_type = 'exercise' AND i.item_id IN (SELECT id FROM exercises WHERE retired_at IS NULL))
+		         OR (i.item_type = 'passage_question' AND i.item_id IN (
+		               SELECT pq.id FROM passage_questions pq JOIN passages p ON p.id = pq.passage_id
+		               WHERE p.retired_at IS NULL))))
 		FROM skills s
 		LEFT JOIN chapters c ON c.id = s.chapter_id
 		WHERE s.retired_at IS NULL

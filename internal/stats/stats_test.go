@@ -555,6 +555,11 @@ func TestCalendarBucketsByLocalDay(t *testing.T) {
 		}
 	}
 
+	// One session, however many days it touched.
+	if n := days[0].NewSessions + days[1].NewSessions; n != 1 {
+		t.Errorf("the days add up to %d sessions, want 1", n)
+	}
+
 	// The range filter is on the local day too: asking for the 10th alone
 	// returns the evening attempt, which is the 11th in UTC.
 	days, err = f.stats.Calendar(context.Background(), "2026-03-10", "2026-03-10")

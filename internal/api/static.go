@@ -71,7 +71,11 @@ func StaticHandler(dir string) http.Handler {
 		}
 
 		// Reloading on /dashboard must render the app, not 404.
-		w.Header().Set("Cache-Control", "no-cache")
+		// Never stored: the date on the file is all a browser could compare, and
+		// a build copied in or switched back to can be older than the one it
+		// replaces, which would leave the old app on screen through every reload.
+		w.Header().Set("Cache-Control", "no-store")
+		r.Header.Del("If-Modified-Since")
 		http.ServeFile(w, r, index)
 	})
 }

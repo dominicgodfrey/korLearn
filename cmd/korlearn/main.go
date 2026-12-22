@@ -59,6 +59,11 @@ func main() {
 	flag.StringVar(&cfg.llmModel, "llm-model", "exaone3.5:7.8b", "model used to grade written answers (empty disables grading)")
 	prewarm := flag.Bool("prewarm", false, "synthesize every vocab word into the audio cache, then exit")
 	flag.Parse()
+	// Reading flags stops at the first word that is not one, so a stray word
+	// would silently drop every setting after it.
+	if flag.NArg() > 0 {
+		log.Fatalf("unexpected argument %q: every setting needs its flag, e.g. -content content -content ..\\korlearn-content", flag.Arg(0))
+	}
 
 	cfg.prewarm = *prewarm
 	if len(cfg.contentPaths) == 0 {
@@ -115,6 +120,9 @@ func run(cfg config) error {
 		var err error
 		ln, err = net.Listen("tcp", cfg.addr)
 		if err != nil {
+			if !portInUse(err) {
+				return fmt.Errorf("cannot listen on %s: %w (an address looks like localhost:8080)", cfg.addr, err)
+			}
 			return fmt.Errorf("cannot listen on %s: %w\n"+
 				"  port in use — is korlearn already running? pass -addr to use another port, e.g. -addr localhost:8081", cfg.addr, err)
 		}
@@ -187,10 +195,24 @@ func run(cfg config) error {
 	log.Printf("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
+	err = srv.Shutdown(shutdownCtx)
+	if errors.Is(err, context.DeadlineExceeded) {
+		// Only grading or synthesis takes this long, and neither has anything
+		// to save. Stopping it is not a failure.
+		return srv.Close()
+	}
+	if err != nil {
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	return nil
+}
+
+// portInUse reports whether listening failed because something already does.
+// Windows reports its own socket error, which Go does not equate with
+// EADDRINUSE.
+func portInUse(err error) bool {
+	const wsaeaddrinuse = syscall.Errno(10048)
+	return errors.Is(err, syscall.EADDRINUSE) || errors.Is(err, wsaeaddrinuse)
 }
 
 // logAudioStatus reports in one line whether play buttons will work: through

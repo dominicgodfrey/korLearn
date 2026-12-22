@@ -419,7 +419,7 @@ func TestSpeakLongTextAndNormalization(t *testing.T) {
 		mu.Lock()
 		texts = append(texts, req.Text)
 		mu.Unlock()
-		w.Write([]byte("RIFFfake"))
+		w.Write([]byte("RIFF....WAVEfake"))
 	}))
 	t.Cleanup(sidecar.Close)
 

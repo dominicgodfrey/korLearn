@@ -265,7 +265,10 @@ func (s *Stats) WeakGrammarPoints(ctx context.Context, limit int) ([]WeakGrammar
 type CalendarDay struct {
 	Day      string `json:"day"`
 	Sessions int    `json:"sessions"`
-	Attempts int    `json:"attempts"`
+	// NewSessions leaves out a session carried over from the day before, so
+	// adding days up counts one that crossed midnight once.
+	NewSessions int `json:"newSessions"`
+	Attempts    int `json:"attempts"`
 	// Items is the number of distinct items seen, which is what Accuracy is over.
 	Items    int     `json:"items"`
 	Correct  int     `json:"correct"`
@@ -321,6 +324,7 @@ func (s *Stats) Calendar(ctx context.Context, from, to string) ([]CalendarDay, e
 	}
 	var order []string
 	buckets := map[string]*bucket{}
+	seen := map[int64]struct{}{}
 	for rows.Next() {
 		var (
 			createdAt string
@@ -349,6 +353,10 @@ func (s *Stats) Calendar(ctx context.Context, from, to string) ([]CalendarDay, e
 			order = append(order, day)
 		}
 		b.sessions[sessionID] = struct{}{}
+		if _, ok := seen[sessionID]; !ok {
+			seen[sessionID] = struct{}{}
+			b.day.NewSessions++
+		}
 		b.day.Attempts++
 		if first {
 			b.day.Items++

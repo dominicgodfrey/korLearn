@@ -118,7 +118,7 @@ func (c *Cache) Path(ctx context.Context, text string) (string, error) {
 	}
 
 	path := filepath.Join(c.Dir, c.key(text)+".wav")
-	if _, err := os.Stat(path); err == nil {
+	if playable(path) {
 		return path, nil
 	}
 
@@ -192,6 +192,25 @@ func (c *Cache) hasCachedAudio() bool {
 			return false
 		}
 	}
+}
+
+// isWAV reports whether data starts the way a wav file does. A cached clip is
+// kept for good, so an error page answered with a 200 must never become one.
+func isWAV(data []byte) bool {
+	return len(data) > 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WAVE"
+}
+
+// playable reports whether path holds a clip. An empty or damaged file counts
+// as missing, so it is synthesized again instead of failing on every play.
+func playable(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head := make([]byte, 13)
+	n, _ := io.ReadFull(f, head)
+	return isWAV(head[:n])
 }
 
 func (c *Cache) isDown() bool {
@@ -269,6 +288,9 @@ func (c *Cache) synthesize(ctx context.Context, text string) ([]byte, error) {
 	if len(audio) == 0 {
 		return nil, errors.New("tts sidecar returned no audio")
 	}
+	if !isWAV(audio) {
+		return nil, errors.New("tts sidecar returned something that is not a wav file")
+	}
 	return audio, nil
 }
 
@@ -290,6 +312,12 @@ func (c *Cache) write(path string, audio []byte) error {
 		tmp.Close()
 		return err
 	}
+	// On the disk before it gets its final name, or a power cut could leave
+	// that name on an empty file.
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}
@@ -297,7 +325,7 @@ func (c *Cache) write(path string, audio []byte) error {
 		// Two requests for one uncached clip both synthesize it. On Windows
 		// the second rename is refused while the first request is still
 		// reading the file, but the clip it wanted is there.
-		if _, statErr := os.Stat(path); statErr == nil {
+		if playable(path) {
 			return nil
 		}
 		return err

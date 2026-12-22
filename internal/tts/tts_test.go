@@ -64,7 +64,7 @@ func TestSynthesizesOnceThenServesFromDisk(t *testing.T) {
 
 // Changing the voice must not serve audio in the old one.
 func TestVoiceIsPartOfTheCacheKey(t *testing.T) {
-	srv, calls := fakeSidecar(t, []byte("RIFFfake"), http.StatusOK)
+	srv, calls := fakeSidecar(t, []byte("RIFF....WAVEfake"), http.StatusOK)
 	dir := t.TempDir()
 	ctx := context.Background()
 
@@ -85,7 +85,7 @@ func TestVoiceIsPartOfTheCacheKey(t *testing.T) {
 }
 
 func TestDistinctTextsGetDistinctFiles(t *testing.T) {
-	srv, _ := fakeSidecar(t, []byte("RIFFfake"), http.StatusOK)
+	srv, _ := fakeSidecar(t, []byte("RIFF....WAVEfake"), http.StatusOK)
 	c := New(t.TempDir(), srv.URL, "kf_a")
 	ctx := context.Background()
 
@@ -103,7 +103,7 @@ func TestDistinctTextsGetDistinctFiles(t *testing.T) {
 }
 
 func TestRejectsEmptyAndOverlongText(t *testing.T) {
-	srv, calls := fakeSidecar(t, []byte("RIFFfake"), http.StatusOK)
+	srv, calls := fakeSidecar(t, []byte("RIFF....WAVEfake"), http.StatusOK)
 	c := New(t.TempDir(), srv.URL, "kf_a")
 	ctx := context.Background()
 
@@ -159,7 +159,7 @@ func TestUnreachableSidecar(t *testing.T) {
 // Decomposed Hangul (separate jamo, as some IMEs and macOS paste produce) is
 // the same word as its composed form and must hit the same cached clip.
 func TestDecomposedHangulSharesTheCachedClip(t *testing.T) {
-	srv, calls := fakeSidecar(t, []byte("RIFFfake"), http.StatusOK)
+	srv, calls := fakeSidecar(t, []byte("RIFF....WAVEfake"), http.StatusOK)
 	c := New(t.TempDir(), srv.URL, "kf_a")
 	ctx := context.Background()
 
@@ -229,7 +229,7 @@ func TestHungSidecarFailsFastAndIsRemembered(t *testing.T) {
 // guards synthesis, not the cache.
 func TestCachedClipPlaysDuringOutage(t *testing.T) {
 	dir := t.TempDir()
-	srv, _ := fakeSidecar(t, []byte("RIFFfake"), http.StatusOK)
+	srv, _ := fakeSidecar(t, []byte("RIFF....WAVEfake"), http.StatusOK)
 	if _, err := New(dir, srv.URL, "kf_a").Path(context.Background(), "하나"); err != nil {
 		t.Fatal(err)
 	}
@@ -347,4 +347,37 @@ func TestStatus(t *testing.T) {
 			t.Error("outage still remembered after the sidecar answered its health check")
 		}
 	})
+}
+
+// A cached clip is kept for good, so nothing but a wav may become one, and a
+// damaged one must not silence its word for ever.
+func TestOnlyWavsAreCachedAndDamagedClipsAreReplaced(t *testing.T) {
+	ctx := context.Background()
+	page, _ := fakeSidecar(t, []byte("<html>proxy error</html>"), http.StatusOK)
+	dir := t.TempDir()
+	if _, err := New(dir, page.URL, "").Path(ctx, "나"); err == nil {
+		t.Error("an HTML page was accepted as a clip")
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Errorf("%d files left in the cache", len(left))
+	}
+
+	srv, calls := fakeSidecar(t, []byte("RIFF....WAVEfake"), http.StatusOK)
+	c := New(dir, srv.URL, "")
+	path, err := c.Path(ctx, "나")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, damaged := range []string{"", "RIFF", "<html>proxy error</html>"} {
+		before := calls.Load()
+		if err := os.WriteFile(path, []byte(damaged), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Path(ctx, "나"); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := os.ReadFile(path); string(got) != "RIFF....WAVEfake" || calls.Load() != before+1 {
+			t.Errorf("clip holding %q was not replaced", damaged)
+		}
+	}
 }

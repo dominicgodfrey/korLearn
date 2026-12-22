@@ -244,3 +244,60 @@ func TestPracticeWithoutAudioSkipsListening(t *testing.T) {
 		t.Errorf("with audio: %+v", p.Steps)
 	}
 }
+
+// Rewording a prompt retires the old one. What was answered under it is still
+// evidence about the skill, while the item itself is no longer drilled.
+func TestRewordedItemsKeepTheirEvidence(t *testing.T) {
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	load := func(prompt string) {
+		t.Helper()
+		l := seed.Lesson{
+			SchemaVersion: seed.SchemaVersion, Book: "B", LessonNo: 1, Position: 1, Title: "T", Intro: "I",
+			Vocab:     []seed.Vocab{{Korean: "가다", English: []string{"go"}, POS: "verb"}},
+			Exercises: []seed.Exercise{{Kind: seed.KindFillBlank, Skills: []string{"eo-a"}, Prompt: prompt, Answer: []string{"가요"}}},
+		}
+		g, err := skills.Resolve([]seed.Lesson{l}, []skills.Skill{{ID: "eo-a", Kind: skills.KindForm, Title: "어/아", Book: "B", Lesson: 1}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.LoadLessons(ctx, []seed.Lesson{l}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.LoadSkills(ctx, g); err != nil {
+			t.Fatal(err)
+		}
+	}
+	load("가다 → ___")
+	if _, err := db.Exec(`
+		INSERT INTO sessions (chapter_id, mode) SELECT id, 'grammar' FROM chapters;
+		INSERT INTO attempts (session_id, item_type, item_id, stage, correct, original_correct, user_answer, elapsed_ms)
+		SELECT s.id, 'exercise', e.id, 'typed', 0, 0, 'x', 1 FROM sessions s, exercises e`); err != nil {
+		t.Fatal(err)
+	}
+	load("가다 → ___ (polite)")
+	load("가다 → ___ (polite)")
+
+	first, err := db.FirstAttempts(ctx)
+	if err != nil || len(first) != 1 {
+		t.Errorf("%d answers still count toward the skill (%v), want 1", len(first), err)
+	}
+	rows, err := db.Skills(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows[0].Items != 1 {
+		t.Errorf("skill has %d items, want only the reworded one", rows[0].Items)
+	}
+	items, err := db.SkillItems(ctx, "eo-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Text != "가다 → ___ (polite)" {
+		t.Errorf("items = %+v, want only the reworded one", items)
+	}
+}

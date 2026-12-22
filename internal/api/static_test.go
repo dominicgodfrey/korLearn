@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func buildDir(t *testing.T) string {
@@ -73,8 +74,8 @@ func TestStaticFallsBackToIndex(t *testing.T) {
 		}
 		// index.html must never be cached, or a deploy is invisible until a
 		// hard refresh.
-		if cc := hdr.Get("Cache-Control"); cc != "no-cache" {
-			t.Errorf("%s: Cache-Control = %q, want no-cache", path, cc)
+		if cc := hdr.Get("Cache-Control"); cc != "no-store" {
+			t.Errorf("%s: Cache-Control = %q, want no-store", path, cc)
 		}
 	}
 }
@@ -160,5 +161,26 @@ func TestStaticDoesNotListDirectories(t *testing.T) {
 	}
 	if code, body, _ := fetch(t, srv, "/img/logo.svg"); code != http.StatusOK || body != "<svg/>" {
 		t.Errorf("/img/logo.svg: status %d body %q, want the file", code, body)
+	}
+}
+
+// Switching to a build whose files are older than the last one's must still
+// show it: an If-Modified-Since from the newer page is not "unchanged".
+func TestStaticServesAnOlderBuild(t *testing.T) {
+	dir := buildDir(t)
+	old := time.Now().Add(-48 * time.Hour)
+	if err := os.Chtimes(filepath.Join(dir, "index.html"), old, old); err != nil {
+		t.Fatal(err)
+	}
+	srv := staticServer(t, dir)
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/", nil)
+	req.Header.Set("If-Modified-Since", time.Now().UTC().Format(http.TimeFormat))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status %d, want the page itself", resp.StatusCode)
 	}
 }

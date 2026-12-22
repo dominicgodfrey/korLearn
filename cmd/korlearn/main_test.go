@@ -101,7 +101,7 @@ func TestPrewarmCoversEveryPlayButtonAndLeavesTheDatabaseAlone(t *testing.T) {
 		mu.Lock()
 		spoken = append(spoken, body.Text)
 		mu.Unlock()
-		io.WriteString(w, "RIFFfake")
+		io.WriteString(w, "RIFF....WAVEfake")
 	}))
 	defer sidecar.Close()
 
@@ -132,5 +132,13 @@ func TestEveryContentDirectoryMustHoldLessons(t *testing.T) {
 	_, err = loadContent(context.Background(), db, []string{contentDir(t, publicLesson), empty})
 	if err == nil || !strings.Contains(err.Error(), empty) {
 		t.Errorf("empty pack beside a good one = %v, want an error naming it", err)
+	}
+}
+
+// Only a taken port should be blamed on another korlearn.
+func TestBadAddressIsNotCalledATakenPort(t *testing.T) {
+	err := run(config{addr: "8080", dbPath: filepath.Join(t.TempDir(), "k.db"), contentPaths: dirList{"x"}})
+	if err == nil || strings.Contains(err.Error(), "in use") {
+		t.Errorf("run on %q = %v", "8080", err)
 	}
 }
