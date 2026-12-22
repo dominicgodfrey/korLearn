@@ -33,9 +33,10 @@ export const isDone = (lesson: Chapter, mode: StudyMode) =>
  * The step to take next in a lesson: the first one still to do after the one
  * finished last, and only then any passed over before it. Someone who went
  * straight to typing the words is not sent back to flip through them first. One
- * that cannot be run without a voice is passed over where there is none.
+ * that cannot be run without a voice is passed over where there is none, so
+ * whoever asks has to say.
  */
-export function stepLeft(lesson: Chapter, voice = true): Step | null {
+export function stepLeft(lesson: Chapter, voice: boolean): Step | null {
   const steps = stepsOf(lesson);
   const ended = steps.map((m) => progressOn(lesson, m.mode)?.lastEndedAt ?? "");
   const latest = ended.reduce((a, b) => (b > a ? b : a), "");

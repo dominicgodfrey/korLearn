@@ -62,9 +62,9 @@ function Lesson({ lesson }: { lesson: ChapterDetail }) {
   const speech = useSpeech();
   const { korean, english } = titleParts(lesson.title);
   const { first, rest } = introParts(lesson.intro);
-  const left = stepLeft(lesson);
   // With every step done, on to the lesson after.
-  const { next } = useUpNext({ lessonId: lesson.id });
+  const { next, voice } = useUpNext({ lessonId: lesson.id });
+  const left = stepLeft(lesson, voice);
   const begun = left && places?.get(left.spec.mode);
 
   return (

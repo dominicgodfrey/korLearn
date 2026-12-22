@@ -38,7 +38,7 @@ function lesson(id: number, finished: StudyMode[] = [], counts = {}): Chapter {
   };
 }
 
-const left = (l: Chapter) => stepLeft(l)?.spec.mode ?? null;
+const left = (l: Chapter) => stepLeft(l, true)?.spec.mode ?? null;
 const next = (lessons: Chapter[], here: Parameters<typeof upNext>[1]) => {
   const step = upNext(lessons, here);
   return step && [step.lesson.id, step.spec.mode];
@@ -75,7 +75,7 @@ test("a step the lesson has nothing for is not one of its steps", () => {
 
 test("a step that is all sound is passed over where nothing can speak", () => {
   const silent = lesson(1, [flip, learn, grammar], { byEar: 3 });
-  assert.equal(stepLeft(silent)?.spec.mode, say);
+  assert.equal(stepLeft(silent, true)?.spec.mode, say);
   assert.equal(stepLeft(silent, false)?.spec.mode, reading);
   assert.equal(stepLeft(lesson(1, [flip, learn, grammar, reading]), false), null);
 });

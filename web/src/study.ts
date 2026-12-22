@@ -125,6 +125,8 @@ export function useUpNext(here?: Here) {
   return {
     lessons: lessons.data,
     today: today.data,
+    /** Whether a step that is all sound can be run. */
+    voice,
     /** Undefined until it is known, null when nothing is left. */
     next: ready ? upNext(lessons.data, from, voice) : undefined,
     error: (!lessons.data && lessons.error) || (!today.data && today.error) || null,
