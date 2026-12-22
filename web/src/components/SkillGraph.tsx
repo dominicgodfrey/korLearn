@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { Skill } from "../api";
 import { STATUS_COLOR, ancestors, descendants, statusText } from "../skillUi";
+import { isSecondClick } from "../step";
 import { langOf } from "../study";
 
 const NODE_W = 188;
@@ -229,7 +230,10 @@ export function SkillGraph({
                 // there would be no way to put the graph back.
                 onFocus={(e) => e.currentTarget.matches(":focus-visible") && setHover(s.id)}
                 onBlur={() => setHover(null)}
-                onClick={() => onSelect(s.id)}
+                // Selecting twice deselects, so a double-click would do nothing.
+                onClick={(e) => {
+                  if (!isSecondClick(e)) onSelect(s.id);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();

@@ -50,34 +50,23 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
   // endSession, and scrambles the row ids that MIN(id) reads as "first try".
   const chain = useRef<Promise<unknown>>(Promise.resolve());
 
-  // Held answers live in this page only, so the browser asks before closing it.
-  const holding = useRef(false);
-  const hold = useCallback((on: boolean) => {
-    if (holding.current === on) return;
-    holding.current = on;
-    if (on) window.addEventListener("beforeunload", askFirst);
-    else window.removeEventListener("beforeunload", askFirst);
-  }, []);
-
   const persist = useCallback(async <T,>(send: () => Promise<T>): Promise<T> => {
     for (let tries = 0; ; tries++) {
       try {
         const result = await send();
         setWaiting(null);
-        hold(false);
         return result;
       } catch (e) {
         if (!mayPass(e)) {
           setWaiting(null);
-          hold(false);
           throw e;
         }
         setWaiting(e);
-        hold(true);
+        warnBeforeClosing();
         await new Promise((r) => setTimeout(r, Math.min(500 * 2 ** tries, 4000)));
       }
     }
-  }, [hold]);
+  }, []);
 
   const ensure = useCallback(() => {
     if (!starting.current) {
@@ -100,6 +89,7 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
 
   const record = useCallback(
     (attempt: Omit<AttemptInput, "sessionId">) => {
+      unsent++;
       chain.current = chain.current
         .then(() =>
           // Held at the head of the chain while it is retried, so the answers
@@ -111,7 +101,8 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
         )
         // A lost attempt must not interrupt studying, and must not poison the
         // chain for the answers after it. It is reported on the done screen.
-        .catch((e) => setLost(e));
+        .catch((e) => setLost(e))
+        .finally(settled);
       return chain.current;
     },
     [ensure, persist],
@@ -145,8 +136,22 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
   return { sessionId, record, finish, error: lost ?? waiting };
 }
 
+// Answers not yet on the server live in this page only. Once one has had to
+// wait, the browser asks before closing until the last of them, from whichever
+// run, has been dealt with.
+let unsent = 0;
+
 function askFirst(e: BeforeUnloadEvent) {
   e.preventDefault();
+}
+
+function warnBeforeClosing() {
+  if (unsent > 0) window.addEventListener("beforeunload", askFirst);
+}
+
+function settled() {
+  unsent--;
+  if (unsent === 0) window.removeEventListener("beforeunload", askFirst);
 }
 
 /**

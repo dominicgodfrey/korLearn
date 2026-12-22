@@ -22,6 +22,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/dominicgodfrey/korLearn/internal/lexicon"
@@ -104,6 +105,19 @@ type Request struct {
 // having a bad day, it is failing at the task.
 const maxRepairs = 2
 
+// Settled reports whether an answer is wrong without asking the model: it holds
+// no Hangul where the question wants Korean. A question asked in English ("How
+// is 합니다 said, and why?") may be answered in English, so there only an answer
+// that says nothing is.
+func Settled(req Request) bool {
+	if strings.ContainsFunc(req.Question, isLatin) {
+		return !strings.ContainsFunc(req.Answer, unicode.IsLetter)
+	}
+	return len(lexicon.Tokens(req.Answer)) == 0
+}
+
+func isLatin(r rune) bool { return unicode.Is(unicode.Latin, r) }
+
 // Grade returns the rubric for one answer.
 func (c *Client) Grade(ctx context.Context, req Request) (Rubric, error) {
 	// Settle what does not need judgement before spending a round trip on it.
@@ -111,7 +125,7 @@ func (c *Client) Grade(ctx context.Context, req Request) (Rubric, error) {
 	// romanized one, and a line of English instructions at 2 or 3 — it
 	// silently repairs the input and grades the repair. Whether any Hangul was
 	// typed at all is a fact, so it is decided here.
-	if len(lexicon.Tokens(req.Answer)) == 0 {
+	if Settled(req) {
 		return Rubric{
 			Comprehension: false,
 			GrammarIssues: []string{"The answer is not written in Korean."},
@@ -301,6 +315,9 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 	}
 
 	asserted := withoutDenials(req.Answer)
+	// Said by the model answer too, so it cannot be what was wrong: the
+	// correction was only shorter.
+	expected := withoutDenials(req.Reference)
 	var dropped []string
 	for _, word := range req.ContentWords {
 		// One-syllable entries are skipped: they turn up inside unrelated
@@ -311,7 +328,7 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 		}
 		// The correction only has to contain the word: it may join two words
 		// or misspell an ending, and neither takes the claim back.
-		if claims(asserted, word) && !strings.Contains(r.Corrected, word) && !isTopic(req, word) {
+		if claims(asserted, word) && !strings.Contains(r.Corrected, word) && !claims(expected, word) {
 			dropped = append(dropped, word)
 		}
 	}
@@ -331,7 +348,7 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 var denial = regexp.MustCompile(`아니(?:[^요오\s,]|$)|아닙|아녜|아닌`)
 
 // sentenceEnd also ends one after its 아니에요, for an answer with no full stops.
-var sentenceEnd = regexp.MustCompile(`[.!?。！？]+|(아니에요|아닙니다|아녜요|아니고)`)
+var sentenceEnd = regexp.MustCompile(`[.!?。！？]+|(아니에요|아니예요|아닙니다|아녜요|아니고)`)
 
 // withoutDenials drops the sentences that say what something is not. "일본
 // 사람이 아니에요" does not claim 일본, and a correction may leave it out.
@@ -343,14 +360,6 @@ func withoutDenials(answer string) string {
 		}
 	}
 	return strings.Join(out, ". ")
-}
-
-// isTopic reports whether the answer only repeats word from the question as
-// its topic, as in 이름은 케빈이에요: what the sentence is about, not what it
-// says about it.
-func isTopic(req Request, word string) bool {
-	return strings.Contains(req.Question, word) &&
-		(strings.Contains(req.Answer, word+"은 ") || strings.Contains(req.Answer, word+"는 "))
 }
 
 // wholeSentence is the length, in syllables, past which a token is a sentence

@@ -177,7 +177,11 @@ type Graph struct {
 	Tags   []Tag
 	// Position of each skill's lesson, 0 for lesson-less skills.
 	Position map[string]int
-	byID     map[string]int
+	// Empty marks skills with nothing to drill. A diagnosis or a plan is
+	// something to go and practise, so it never names one of these: their
+	// misses stay unexplained, and they are not offered as a check.
+	Empty map[string]bool
+	byID  map[string]int
 }
 
 // Get returns the skill with the given id.

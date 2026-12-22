@@ -46,6 +46,23 @@ export function SkillsPage() {
       { replace: true, preventScrollReset: true },
     );
 
+  // Closing the details takes the view they opened with them; otherwise the next
+  // skill picked in the graph would shrink the graph to its line. One change of
+  // the address: a second one in the same moment would start from the old one
+  // and put the skill back.
+  const close = (id: string) => {
+    returnFocus.current = id;
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete("focus");
+        if (next.get("view") === "lineage") next.delete("view");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  };
+
   const skills = useMemo(() => map.data?.skills ?? [], [map.data]);
   const findings = useMemo(() => map.data?.diagnosis ?? [], [map.data]);
   const byId = useMemo(() => new Map(skills.map((s) => [s.id, s])), [skills]);
@@ -178,9 +195,8 @@ export function SkillsPage() {
                   selected={selected}
                   onSelect={(id) => {
                     setFocusPanel(false);
-                    // Closing it here may leave a view without this skill.
-                    if (selected === id) returnFocus.current = id;
-                    set("focus", selected === id ? null : id);
+                    if (selected === id) close(id);
+                    else set("focus", id);
                   }}
                   roots={roots}
                   context={context}
@@ -193,13 +209,7 @@ export function SkillsPage() {
                   skill={byId.get(selected)!}
                   all={skills}
                   onFocus={focusLineage}
-                  onClose={() => {
-                    returnFocus.current = selected;
-                    set("focus", null);
-                    // The view it opened goes with it; otherwise the next skill
-                    // picked in the graph would shrink the graph to its line.
-                    if (view === "lineage") set("view", null);
-                  }}
+                  onClose={() => close(selected)}
                   takeFocus={focusPanel}
                 />
               )}
@@ -288,7 +298,7 @@ function StartHere({
       </div>
       {top.length === 0 ? (
         <p className="rounded-xl border border-dashed border-stone-300 px-5 py-6 text-sm text-stone-500 dark:border-stone-700 dark:text-stone-400">
-          Nothing flagged yet. Weak spots appear here once you miss something, and
+          Nothing flagged yet. Weak spots appear here once a skill has a few misses behind it, and
           they point at the most basic thing that is missing.
         </p>
       ) : (

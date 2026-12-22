@@ -56,7 +56,7 @@ func missed(e Estimate) bool {
 // with nothing failing downstream is ordinary learning in progress.
 func Diagnose(g *Graph, est map[string]Estimate) []Finding {
 	get := func(id string) Estimate {
-		if e, ok := est[id]; ok {
+		if e, ok := est[id]; ok && !g.Empty[id] {
 			return e
 		}
 		return Untested(id)
@@ -116,7 +116,7 @@ func Diagnose(g *Graph, est map[string]Estimate) []Finding {
 			if checks == maxUntestedChecks {
 				break
 			}
-			if get(r).Status == StatusUntested {
+			if get(r).Status == StatusUntested && !g.Empty[r] {
 				probes[r] = append(probes[r], s.ID)
 				checks++
 			}

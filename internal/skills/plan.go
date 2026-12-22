@@ -44,6 +44,9 @@ func PlanFor(g *Graph, est map[string]Estimate, target string) []Step {
 	}
 	checks := 0
 	for _, a := range g.Ancestors(target) {
+		if g.Empty[a] {
+			continue
+		}
 		e := lookup(est, a)
 		switch {
 		case e.Status == StatusWeak || e.Status == StatusShaky:

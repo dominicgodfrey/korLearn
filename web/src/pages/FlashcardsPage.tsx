@@ -63,13 +63,13 @@ function DirectionPicker({
         {count} {count === 1 ? "card" : "cards"}. Which side would you like to see first?
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <button type="button" onClick={() => onPick("ko-en")} className={choice}>
+        <button type="button" onClick={(e) => !isSecondClick(e) && onPick("ko-en")} className={choice}>
           <span className="block text-lg">
             <span lang="ko">한국어</span> first
           </span>
           <span className="text-stone-500 dark:text-stone-400">Recall the meaning</span>
         </button>
-        <button type="button" onClick={() => onPick("en-ko")} className={choice}>
+        <button type="button" onClick={(e) => !isSecondClick(e) && onPick("en-ko")} className={choice}>
           <span className="block text-lg">English first</span>
           <span className="text-stone-500 dark:text-stone-400">
             Recall the Korean, the harder direction
@@ -191,10 +191,8 @@ function Deck({
         ref={cardRef}
         type="button"
         onClick={(e) => {
-          // The deck opens under the button that chose it, so a double-click
-          // there would turn the first card before it was read.
-          if (isSecondClick(e) && index === 0 && watch.elapsed() < 500) return;
-          setFlipped((f) => !f);
+          // A double-click would turn the card and turn it straight back.
+          if (!isSecondClick(e)) setFlipped((f) => !f);
         }}
         aria-expanded={flipped}
         className="flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-lg border border-stone-300 bg-white px-6 py-10 text-center dark:border-stone-700 dark:bg-stone-900"

@@ -324,22 +324,46 @@ func TestDroppedClaimMatchesWholeStems(t *testing.T) {
 // out was a denial or the topic, and neither is a claim it took back.
 func TestShortenedCorrectionsAreNotWrongAnswers(t *testing.T) {
 	words := []string{"일본", "중국", "사람", "이름", "학생"}
+	const chinese = "아니요, 일본 사람이 아니에요. 중국 사람이에요."
+	const kevin = "케빈이에요. 미국 학생 이름은 케빈이에요."
+	words = append(words, "미국")
 	for _, c := range []struct {
-		question, answer, corrected string
-		want                        int
+		reference, answer, corrected string
+		want                         int
 	}{
-		{"메이 씨는 일본 사람이에요?", "아니요, 일본 사람이 아니에요. 중국 사람이에요.", "아니요, 중국 사람이에요.", 3},
-		{"메이 씨는 일본 사람이에요?", "아니요 일본 사람이 아니에요 중국 사람이에요", "중국 사람이에요.", 3},
-		{"미국 학생 이름이 뭐예요?", "이름은 케빈이에요.", "케빈이에요.", 3},
+		{chinese, "아니요, 일본 사람이 아니에요. 중국 사람이에요.", "아니요, 중국 사람이에요.", 3},
+		{chinese, "아니요 일본 사람이 아니에요 중국 사람이에요", "중국 사람이에요.", 3},
+		{kevin, "이름은 케빈이에요.", "케빈이에요.", 3},
+		{kevin, "이름이 케빈이에요.", "케빈이에요.", 3},
+		{kevin, kevin, "케빈이에요.", 3},
 		// Still wrong: the claim itself was taken out.
-		{"메이 씨는 일본 사람이에요?", "네, 일본 사람이에요.", "중국 사람이에요.", 0},
-		{"메이 씨는 일본 사람이에요?", "아니요 중국 사람이 아니에요 일본 사람이에요", "아니요, 중국 사람이에요.", 0},
-		{"메이 씨는 일본 사람이에요?", "메이씨는일본사람이에요.", "메이 씨는 중국 사람이에요.", 0},
+		{chinese, "네, 일본 사람이에요.", "중국 사람이에요.", 0},
+		{chinese, "아니요 중국 사람이 아니에요 일본 사람이에요", "아니요, 중국 사람이에요.", 0},
+		{chinese, "메이씨는일본사람이에요.", "메이 씨는 중국 사람이에요.", 0},
+		{kevin, "중국 학생이에요.", "케빈이에요.", 0},
 	} {
-		got := demoteOnDroppedClaim(Request{Question: c.question, Answer: c.answer, ContentWords: words},
+		got := demoteOnDroppedClaim(Request{Reference: c.reference, Answer: c.answer, ContentWords: words},
 			Rubric{Score: 3, Comprehension: true, Corrected: c.corrected})
 		if got.Score != c.want {
 			t.Errorf("%s corrected to %s scored %d, want %d %v", c.answer, c.corrected, got.Score, c.want, got.VocabIssues)
+		}
+	}
+}
+
+// Only a question asked in Korean settles an answer with no Hangul as wrong.
+func TestSettled(t *testing.T) {
+	for _, c := range []struct {
+		question, answer string
+		want             bool
+	}{
+		{"이름이 뭐예요?", "Kevin", true},
+		{"1과는 뭐예요?", "", true},
+		{"이름이 뭐예요?", "케빈이에요.", false},
+		{"How is 합니다 said, and why?", "hamnida: the b becomes m before n", false},
+		{"How is 합니다 said, and why?", " ?! ", true},
+	} {
+		if got := Settled(Request{Question: c.question, Answer: c.answer}); got != c.want {
+			t.Errorf("Settled(%q, %q) = %v", c.question, c.answer, got)
 		}
 	}
 }

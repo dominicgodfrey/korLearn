@@ -44,6 +44,8 @@ export function useStep<T extends HTMLElement>({ top = false }: { top?: boolean 
         window.scrollBy({ top: window.innerHeight * 0.8 });
         return;
       }
+      // Still held from that scrolling when the button came into view.
+      if (top && e.key === " " && e.repeat) e.preventDefault();
       if (e.key !== "Enter") return;
       if (e.repeat || (top && Date.now() - shown.current < READ_FIRST_MS)) e.preventDefault();
     },
