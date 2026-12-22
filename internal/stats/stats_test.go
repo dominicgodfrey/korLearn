@@ -425,3 +425,30 @@ func TestUnfinishedRunHasNoScore(t *testing.T) {
 		t.Errorf("grade = %+v, want none from an open session", grades[0])
 	}
 }
+
+// What was said out loud is time spent, and no more: its marks are the
+// learner's own, so a speak session has no score and neither has its day.
+func TestCalendarLeavesSpokenMarksOutOfAccuracy(t *testing.T) {
+	f := newFixture(t, "하나", "둘")
+	ctx := context.Background()
+	f.session(f.vocab[:1], []bool{true})
+	id, err := f.db.CreateSession(ctx, &f.chapter, store.ModeSpeak)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.RecordAttempt(ctx, store.Attempt{
+		SessionID: id, ItemType: store.ItemVocab, ItemID: f.vocab[1], Stage: store.StageSpoken,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	days, err := f.stats.Calendar(ctx, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(days) != 1 {
+		t.Fatalf("%d days, want 1", len(days))
+	}
+	if d := days[0]; d.Attempts != 2 || d.Sessions != 2 || d.Items != 1 || d.Accuracy != 1 {
+		t.Errorf("day = %+v, want 2 attempts in 2 sessions, and 1 item all right", d)
+	}
+}

@@ -132,7 +132,7 @@ type CalendarDay struct {
 	NewSessions int `json:"newSessions"`
 	Attempts    int `json:"attempts"`
 	// Items is the number of items tried in each session, which is what Accuracy
-	// is over.
+	// is over. Those only said out loud are not among them.
 	Items int `json:"items"`
 	// Correct adds up the items' results. A word picked right but misspelled is
 	// half right, so it need not be a whole number.
@@ -169,14 +169,16 @@ func (s *Stats) Calendar(ctx context.Context, from, to string) ([]CalendarDay, e
 		hi = d.AddDate(0, 0, 2).Format(time.DateOnly)
 	}
 
-	// first marks the attempts every accuracy figure is computed over.
+	// first marks the attempts every accuracy figure is computed over. Marks the
+	// learner gave their own voice are none of them: a speak session has no
+	// score, for the reason given at sessionScoreSQL in store.
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT a.created_at, a.session_id, a.item_type, a.item_id, a.correct,
-		       a.id IN (SELECT id FROM first_tries) AS first
+		       a.stage <> ? AND a.id IN (SELECT id FROM first_tries) AS first
 		FROM attempts a
 		WHERE (? = '' OR a.created_at >= ?)
 		  AND (? = '' OR a.created_at < ?)
-		ORDER BY a.created_at`, lo, lo, hi, hi)
+		ORDER BY a.created_at`, store.StageSpoken, lo, lo, hi, hi)
 	if err != nil {
 		return nil, fmt.Errorf("calendar: %w", err)
 	}
