@@ -36,6 +36,9 @@ so the UI can be developed before real content exists. Point `-content` at
 src/
   api.ts            fetch helpers + types mirroring the Go structs
   modules.ts        the five study modules, in flow order
+  place.ts          where a run stands, and picking it up in a changed lesson
+  writer.ts         sends one run's answers and places, in order
+  study.ts          the hooks a run is built on: useRun, useLine, usePickup
   components/       shared shell
   pages/            one file per route
 ```
@@ -68,7 +71,24 @@ no TTS sidecar and no cached audio, play buttons are not shown at all.
 ## Sessions
 
 A session is created lazily, on the first recorded attempt, so opening a module
-and backing out leaves nothing behind. Attempts go through a promise chain in
-`study.ts` rather than firing in parallel: the last answer of a module has to
+and backing out leaves nothing behind. Attempts go through a queue in
+`writer.ts` rather than firing in parallel: the last answer of a module has to
 reach the server before `endSession` does — otherwise it is refused and lost —
 and the row order is what `MIN(id)` reads as "first try".
+
+Every run can be left and picked up at the same question, in any browser. Its
+place is sent in the same request as the answer that leads to it, and the server
+saves both or neither, so a question already answered is not asked again. Moves
+that answer nothing (past a grammar pattern, or a checkpoint) are saved by
+themselves. `useLine` does this for a module that goes down a list, `useRun` for
+one with its own shape, as Learn has.
+
+- A place holds ids and results, never wording. Opened in a lesson that has
+  changed since, it drops what is gone and adds what is new at the end.
+- Change the shape of a place and raise `VERSION` in `place.ts`; runs saved
+  before then start fresh.
+- Only the newest session of a module is offered, and only within two weeks of
+  its last answer. "Start over" clears the place and leaves the session open:
+  its answers count toward skills and weak spots, but part of a run gets no
+  score.
+- An answer is sent with a key, so one whose reply was lost is kept once.
