@@ -35,7 +35,9 @@ so the UI can be developed before real content exists. Point `-content` at
 ```
 src/
   api.ts            fetch helpers + types mirroring the Go structs
-  modules.ts        the five study modules, in flow order
+  modules.ts        the steps of a lesson, in order, and their addresses
+  lesson.ts         a lesson's title, what is left in it, and what comes next
+  today.ts          what one sitting holds, in a sentence
   place.ts          where a run stands, and picking it up in a changed lesson
   writer.ts         sends one run's answers and places, in order
   study.ts          the hooks a run is built on: useRun, useLine, usePickup
@@ -53,14 +55,16 @@ drift, `tsc` catches it at the call site.
 
 ## What exists
 
-The chapter list, the chapter page, and four of the five study modules. Only
-conversation is still marked "Coming soon".
+Today, the lessons, review, and every step listed in `modules.ts`. Conversation
+has no screen yet, so it is not listed.
 
 ```
-/                            chapter list
+/                            Today: the words due, then the next step of the lesson
+/review                      those words, typed; ?short for at most eight
+/lessons                     the lessons, by book, and how far each is done
 /progress                    dashboard: grades, heatmap, trouble spots
-/chapters/:id                chapter hub: intro, counts, module tiles
-/chapters/:id/words          the word list (reference — records nothing)
+/chapters/:id                one lesson: its steps, then its charts to look things up in
+/chapters/:id/words          the word list (reference, records nothing)
 /chapters/:id/flashcards     flip, in whichever direction you choose
 /chapters/:id/learn          multiple choice, then typed, until every word sticks
 /chapters/:id/grammar        per point: example, then matching, then fill-in-blank
@@ -71,6 +75,10 @@ Both background services are optional and degrade rather than block. The app
 asks `/api/health` once up front. With no Ollama running, comprehension falls
 back to marking your own answer against the model answer and says so once. With
 no TTS sidecar and no cached audio, play buttons are not shown at all.
+
+To add a step, add it to `modules.ts` and give its route a screen in `main.tsx`.
+The lesson page, Today and the finish screens follow. `useUpNext` in `study.ts` is
+how a screen asks what comes next; none works it out for itself.
 
 ## Typing Korean
 
@@ -107,6 +115,8 @@ one with its own shape, as Learn has.
 
 - A place holds ids and results, never wording. Opened in a lesson that has
   changed since, it drops what is gone and adds what is new at the end.
+- A review also keeps the words it has already asked, though they are no longer
+  due, so it is picked up with `/api/review?words=`.
 - Change the shape of a place and raise `VERSION` in `place.ts`; runs saved
   before then start fresh.
 - Only the newest session of a module is offered, and only within two weeks of

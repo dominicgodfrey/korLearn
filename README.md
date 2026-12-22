@@ -18,6 +18,7 @@ It is a single-user app meant to run on localhost. There is no account system an
 - **Content is linted like code.** Lessons are hand-written JSON parsed strictly: unknown fields are rejected, text is normalized to Unicode NFC, and every problem in a file is reported at once. `korlearn lint` warns about vocabulary used before it is taught, and *fails* if a chapter teaches a word or grammar point that none of its reading passages exercises.
 - **A local model, measured instead of trusted.** Written answers are graded by `exaone3.5:7.8b` through Ollama into a strict JSON rubric (comprehension, grammar issues, vocabulary issues, corrected sentence, 0 to 3 score). Malformed replies are sent back for repair up to twice. Judgements that are plain facts are taken away from the model: an answer with no Hangul scores 0 without a round trip, and a correction that flips 네 to 아니요 or deletes a word the learner asserted demotes the score in code. A 30-case golden set (`testdata/grading_golden.json`) turns a model or prompt change into a number; the tuning commit records 29 of 30 matching, up from 24, with a 90% floor enforced by the test.
 - **Append-only history.** Every answer is a row in an immutable `attempts` table, and every dashboard figure (chapter averages, best scores, weakest items, weakest grammar points, the practice heatmap) is a SQL query over it. Nothing is incrementally maintained, so no counter can drift, and the dashboard and the end-of-session screen share the same "first try" definition.
+- **Review without a scheduler.** Words come back after 1, 3, 7, 16 and 35 days. The schedule is a pure function of that same table (`internal/review`), so there is no queue to maintain and the rule can change without a migration. Only typing a word moves it up, and never twice in a day.
 - **Editing content never loses history.** Content is reloaded into SQLite on every start and matched on natural keys, so row ids survive edits. Content removed from a file is marked retired rather than deleted, and putting it back revives the original row and its history.
 - **Optional services degrade instead of blocking.** Text-to-speech runs in a separate Python process behind a two-endpoint HTTP contract, with audio cached to disk by the Go side and a `-prewarm` pass to synthesize a whole lesson up front. With no TTS sidecar the play buttons remove themselves; with no Ollama, comprehension falls back to comparing your answer against the reference answer yourself.
 
@@ -43,6 +44,7 @@ flowchart LR
 | `internal/lexicon` | The unlocked set for a position, and the Hangul token matcher |
 | `internal/store` | SQLite schema, embedded migrations, idempotent content load, sessions and attempts |
 | `internal/api` | HTTP handlers (Go 1.22 routing patterns), session snapshots, SPA fallback |
+| `internal/review` | Which words are due back and when, derived from `attempts` |
 | `internal/stats` | Every dashboard number, derived from `attempts` |
 | `internal/llm` | Ollama client, grading prompt, rubric parsing, repair and demotion rules |
 | `internal/tts` | Cache-through client for the speech sidecar |
