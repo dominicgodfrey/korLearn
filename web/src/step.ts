@@ -37,6 +37,13 @@ export function useStep<T extends HTMLElement>({ top = false }: { top?: boolean 
   );
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
+      // With the button still below the screen, Space is someone scrolling down
+      // to read, not pressing something they cannot see.
+      if (top && e.key === " " && e.currentTarget.getBoundingClientRect().top >= window.innerHeight) {
+        e.preventDefault();
+        window.scrollBy({ top: window.innerHeight * 0.8 });
+        return;
+      }
       if (e.key !== "Enter") return;
       if (e.repeat || (top && Date.now() - shown.current < READ_FIRST_MS)) e.preventDefault();
     },

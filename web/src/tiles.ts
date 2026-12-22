@@ -47,6 +47,8 @@ function spells(tiles: readonly string[], word: string): boolean {
 interface Word {
   korean: string;
   english: string[];
+  /** Other answers that are just as right. */
+  accept?: string[];
 }
 
 /**
@@ -68,7 +70,7 @@ export function tilesFor(
   const own = [...unspaced(form)];
   const glosses = new Set(word.english.map(bareGloss));
   const alsoRight = [word, ...lexicon.filter((w) => w.english.some((g) => glosses.has(bareGloss(g))))]
-    .flatMap((w) => acceptedForms(w.korean).map(unspaced))
+    .flatMap((w) => [...acceptedForms(w.korean), ...(w.accept ?? [])].map(unspaced))
     .filter((f) => f.length === own.length && !spells(own, f));
 
   const taught = new Set(lexicon.flatMap((w) => [...w.korean].filter((c) => /[가-힣]/.test(c))));

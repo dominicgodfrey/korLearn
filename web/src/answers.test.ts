@@ -90,3 +90,10 @@ test("whether a question is answered in Korean", () => {
     assert.ok(!wantsHangul(accepted), accepted.join());
   }
 });
+
+test("an entry copied as it is shown is right", () => {
+  for (const typed of ["~어/아 보다", "어/아 보다"]) assert.ok(accepts("~어/아 보다", typed), typed);
+  for (const typed of ["~(으)ㄹ 수 있다/없다", "(으)ㄹ 수 있다/없다"]) {
+    assert.ok(accepts("~(으)ㄹ 수 있다/없다", typed), typed);
+  }
+});

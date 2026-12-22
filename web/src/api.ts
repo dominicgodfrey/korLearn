@@ -98,6 +98,8 @@ export interface VocabItem {
   id: number;
   korean: string;
   english: string[];
+  /** Other typed answers that are just as right. */
+  accept: string[];
   pos: string;
   speechLevel: string;
   irregular: string | null;
@@ -301,6 +303,8 @@ export interface PracticeItem {
   kind: ExerciseKind | "recall";
   prompt: string;
   answer: string[];
+  /** For a word: what else is right beside its headword. */
+  accept: string[];
   payload: ExercisePayload | null;
   primary: boolean;
   record: ItemRecord;

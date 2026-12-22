@@ -176,7 +176,7 @@
     {
       "id": "hg-double-batchim",
       "title": "Double final consonants: ㄺ ㅄ ㄵ ㄶ …",
-      "explanation": "Two letters under one vowel. Alone or before a consonant only one is said (닭 → [닥], 값 → [갑]). After ㄵ, a following ㄱ ㄷ ㅅ ㅈ is also tense: 앉다 → [안따]. Before a vowel the second one links over: 닭이 → [달기], 앉아 → [안자], and ㅅ becomes tense: 값이 → [갑씨]. ㅎ is dropped and the first one links instead: 많아 → [마나].",
+      "explanation": "Two letters under one vowel. Alone or before a consonant only one is said (닭 → [닥], 값 → [갑]). ㅎ still makes a following ㄱ ㄷ ㅈ aspirated: 많다 → [만타]. After ㄵ, a following ㄱ ㄷ ㅅ ㅈ is also tense: 앉다 → [안따]. Before a vowel the second one links over: 닭이 → [달기], 앉아 → [안자], and ㅅ becomes tense: 값이 → [갑씨]. ㅎ is dropped and the first one links instead: 많아 → [마나].",
       "example": {
         "korean": "닭 [닥] · 값 [갑]",
         "english": "chicken · price"

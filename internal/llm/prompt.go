@@ -88,8 +88,9 @@ Answer: 아니요, 영국 사람이 아니에요. 일본 사람이에요.
 {"comprehension": false, "grammarIssues": [], "vocabIssues": [], "corrected": "아니요, 영국 사람이 아니에요. 중국 사람이에요.", "score": 0}
 
 은/는, 이/가 and 을/를 never stack on one another, and 도 replaces them instead of
-following them: 는도, 은도, 이가 and 을를 are impossible. Other stacks such as 에는
-and 에서도 are normal. An impossible form is broken Korean however clear the meaning is:
+following them: 폴 씨는도 and 학생이가 are impossible, while 아이가 is fine, because
+its 이 belongs to the noun. Other stacks such as 에는 and 에서도 are normal. An
+impossible form is broken Korean however clear the meaning is:
 
 Passage: 폴 씨도 2학년이에요.
 Question: 폴 씨도 2학년이에요?

@@ -59,6 +59,11 @@ const isEnded = (e: unknown) => e instanceof ApiError && e.status === 409;
  */
 const unsaved = new Set<Writer>();
 window.addEventListener("pagehide", () => unsaved.forEach((w) => w.flush()));
+// What the server cannot take right now would be lost with the page, so the
+// browser asks before closing it.
+window.addEventListener("beforeunload", (e) => {
+  if ([...unsaved].some((w) => w.stuck)) e.preventDefault();
+});
 
 /** Waits for answers on their way, though not for a server that is down. */
 async function saved(): Promise<void> {

@@ -87,6 +87,7 @@ type VocabItem struct {
 	ID          int64    `json:"id"`
 	Korean      string   `json:"korean"`
 	English     []string `json:"english"`
+	Accept      []string `json:"accept"`
 	POS         string   `json:"pos"`
 	SpeechLevel string   `json:"speechLevel"`
 	Irregular   *string  `json:"irregular"`
@@ -127,7 +128,7 @@ func (db *DB) Words(ctx context.Context, ids []int64) ([]VocabItem, error) {
 
 func (db *DB) vocab(ctx context.Context, where string, arg any) ([]VocabItem, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT v.id, v.korean, v.english_json, v.pos, v.speech_level, v.irregular, v.notes,
+		SELECT v.id, v.korean, v.english_json, v.accept_json, v.pos, v.speech_level, v.irregular, v.notes,
 		       EXISTS (SELECT 1 FROM attempts a
 		               WHERE a.item_type = 'vocab' AND a.item_id = v.id
 		                 AND a.stage = 'typed' AND a.correct = 1)
@@ -143,14 +144,17 @@ func (db *DB) vocab(ctx context.Context, where string, arg any) ([]VocabItem, er
 	items := []VocabItem{}
 	for rows.Next() {
 		var (
-			v       VocabItem
-			english string
+			v               VocabItem
+			english, accept string
 		)
-		if err := rows.Scan(&v.ID, &v.Korean, &english, &v.POS, &v.SpeechLevel, &v.Irregular, &v.Notes, &v.TypedBefore); err != nil {
+		if err := rows.Scan(&v.ID, &v.Korean, &english, &accept, &v.POS, &v.SpeechLevel, &v.Irregular, &v.Notes, &v.TypedBefore); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(english), &v.English); err != nil {
 			return nil, fmt.Errorf("vocab %d: bad english_json: %w", v.ID, err)
+		}
+		if err := json.Unmarshal([]byte(accept), &v.Accept); err != nil {
+			return nil, fmt.Errorf("vocab %d: bad accept_json: %w", v.ID, err)
 		}
 		items = append(items, v)
 	}

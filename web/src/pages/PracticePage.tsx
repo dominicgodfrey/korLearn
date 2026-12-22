@@ -319,7 +319,7 @@ function Typed({
       }
       prompt={item.prompt}
       // A word is answered as Learn accepts it, in any form its entry stands for.
-      accepted={recall ? item.answer.flatMap(acceptedForms) : item.answer}
+      accepted={recall ? [...item.answer.flatMap(acceptedForms), ...item.accept] : item.answer}
       extras={<PromptExtras payload={item.payload} chapterId={item.chapterId} />}
       onDone={onDone}
     />

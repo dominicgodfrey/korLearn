@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { normalize } from "../answers";
+import { isSecondClick } from "../step";
 import { Icon } from "./Icon";
 import { SpeakButton } from "./Module";
 import { BigKorean, Dock, Stage, StepButton } from "./Page";
@@ -86,7 +87,9 @@ export function Choices({
                 // focus to the page, and the keyboard loses its place.
                 aria-disabled={chosen !== null || undefined}
                 aria-keyshortcuts={String(i + 1)}
-                onClick={() => choose(option)}
+                // The question opens where the last one's button was, and a right answer
+                // moves on by itself: a second click was not meant for it.
+                onClick={(e) => !isSecondClick(e) && choose(option)}
                 className={[
                   "flex min-h-14 w-full items-center gap-3 border-b border-line px-2 py-1.5 text-left text-lg leading-snug transition-colors",
                   chosen === null

@@ -17,7 +17,7 @@ export function TypeWord({
     <TypedAnswer
       label="Type this in Korean"
       prompt={word.english.join(", ")}
-      accepted={acceptedForms(word.korean)}
+      accepted={[...acceptedForms(word.korean), ...word.accept]}
       note={word.notes}
       words={words}
       onDone={onDone}

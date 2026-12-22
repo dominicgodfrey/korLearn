@@ -269,7 +269,7 @@ func TestHistoryReplaysByDay(t *testing.T) {
 		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: true, At: now},
 		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: true, At: now.Add(time.Minute)},
 	}
-	pts := History(as, testTags, "eo-a", time.UTC)
+	pts := History(as, testTags, "eo-a", time.UTC, time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC))
 	if len(pts) != 2 || pts[0].Status != StatusWeak || pts[1].Mastery <= pts[0].Mastery {
 		t.Fatalf("got %+v", pts)
 	}
@@ -281,11 +281,11 @@ func TestHistoryUsesLocalDays(t *testing.T) {
 	west := time.FixedZone("UTC-5", -5*60*60)
 	at := time.Date(2026, 12, 15, 2, 0, 0, 0, time.UTC) // 21:00 on the 14th locally
 	as := []Attempt{{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: true, At: at}}
-	pts := History(as, testTags, "eo-a", west)
+	pts := History(as, testTags, "eo-a", west, time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC))
 	if len(pts) != 1 || pts[0].Day != "2026-12-14" {
 		t.Fatalf("got %+v", pts)
 	}
-	if utc := History(as, testTags, "eo-a", nil); len(utc) != 1 || utc[0].Day != "2026-12-15" {
+	if utc := History(as, testTags, "eo-a", nil, time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)); len(utc) != 1 || utc[0].Day != "2026-12-15" {
 		t.Fatalf("nil loc: got %+v", utc)
 	}
 }

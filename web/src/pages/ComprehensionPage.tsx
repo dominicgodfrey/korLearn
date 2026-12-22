@@ -4,7 +4,7 @@ import { useParams } from "react-router";
 
 import { isBlank, spokenPassage, spokenText, wantsHangul } from "../answers";
 import { api, DONT_KNOW, type Passage, type PassageQuestion, type Rubric } from "../api";
-import { speak } from "../audio";
+import { speak, stopAudio } from "../audio";
 import { Icon } from "../components/Icon";
 import { DontKnowButton, useKoreanField, type Field } from "../components/KoreanField";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
@@ -92,6 +92,9 @@ function Run({
   const [openedAt] = useState(index);
   const newPassage = index === openedAt || steps[index - 1]?.passage.id !== step?.passage.id;
   const passageId = useId();
+  // A passage still being read must not go on over the next one.
+  const passage = step?.passage.id;
+  useEffect(() => stopAudio, [passage]);
 
   function answered(
     question: PassageQuestion,
@@ -150,6 +153,7 @@ function Run({
       <div className="flex grow flex-col lg:grid lg:grow-0 lg:grid-cols-[1.618fr_1fr] lg:gap-x-[5.5rem] lg:pt-6">
         <section aria-label="Passage" className="pb-8 lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto">
           <SpeakButton
+            key={passage}
             text={spokenPassage(step.passage.korean)}
             label="Listen"
             named

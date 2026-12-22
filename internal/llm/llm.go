@@ -19,8 +19,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/dominicgodfrey/korLearn/internal/lexicon"
 )
@@ -298,6 +300,7 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 		return r
 	}
 
+	asserted := withoutDenials(req.Answer)
 	var dropped []string
 	for _, word := range req.ContentWords {
 		// One-syllable entries are skipped: they turn up inside unrelated
@@ -308,7 +311,7 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 		}
 		// The correction only has to contain the word: it may join two words
 		// or misspell an ending, and neither takes the claim back.
-		if claims(req.Answer, word) && !strings.Contains(r.Corrected, word) {
+		if claims(asserted, word) && !strings.Contains(r.Corrected, word) && !isTopic(req, word) {
 			dropped = append(dropped, word)
 		}
 	}
@@ -323,14 +326,49 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 	return r
 }
 
+// denial matches a clause's 아니다: 아니에요, 아닙니다, 아니고, and not the 아니요
+// or 아뇨 that opens an answer.
+var denial = regexp.MustCompile(`아니(?:[^요오\s,]|$)|아닙|아녜|아닌`)
+
+// sentenceEnd also ends one after its 아니에요, for an answer with no full stops.
+var sentenceEnd = regexp.MustCompile(`[.!?。！？]+|(아니에요|아닙니다|아녜요|아니고)`)
+
+// withoutDenials drops the sentences that say what something is not. "일본
+// 사람이 아니에요" does not claim 일본, and a correction may leave it out.
+func withoutDenials(answer string) string {
+	var out []string
+	for _, s := range strings.Split(sentenceEnd.ReplaceAllString(answer, "$1\n"), "\n") {
+		if !denial.MatchString(s) {
+			out = append(out, s)
+		}
+	}
+	return strings.Join(out, ". ")
+}
+
+// isTopic reports whether the answer only repeats word from the question as
+// its topic, as in 이름은 케빈이에요: what the sentence is about, not what it
+// says about it.
+func isTopic(req Request, word string) bool {
+	return strings.Contains(req.Question, word) &&
+		(strings.Contains(req.Answer, word+"은 ") || strings.Contains(req.Answer, word+"는 "))
+}
+
+// wholeSentence is the length, in syllables, past which a token is a sentence
+// typed without spaces rather than a word with its endings.
+const wholeSentence = 8
+
 // claims reports whether text uses word as a word: at the start of a token,
-// where Korean puts the stem, rather than anywhere inside one.
+// where Korean puts the stem, rather than anywhere inside one. A sentence typed
+// with no spaces is one long token, so there it may stand anywhere.
 //
 // 아이에요 is the one exception: it is a misspelled 아니에요 far more often
 // than it is a claim about a child, whose copula would be 예요.
 func claims(text, word string) bool {
 	for _, tok := range lexicon.Tokens(text) {
 		if rest, ok := strings.CutPrefix(tok, word); ok && !(word == "아이" && strings.HasPrefix(rest, "에요")) {
+			return true
+		}
+		if word != "아이" && utf8.RuneCountInString(tok) >= wholeSentence && strings.Contains(tok, word) {
 			return true
 		}
 	}

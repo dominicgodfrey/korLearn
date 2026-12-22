@@ -62,7 +62,22 @@ func (s *Server) skillState(ctx context.Context, now time.Time) (SkillMap, *skil
 		out.Skills[i] = SkillView{SkillRow: r, Mastery: e}
 	}
 	g := skills.FromStored(list, pos)
-	out.Diagnosis = skills.Diagnose(g, est)
+	// A finding is something to go and practise, so a skill with nothing to
+	// drill is never one: its misses count as unexplained rather than as the
+	// cause, and it is not offered as a check either.
+	drillable, err := s.db.DrillableSkills(ctx)
+	if err != nil {
+		return SkillMap{}, nil, nil, err
+	}
+	judged := make(map[string]skills.Estimate, len(est))
+	for id, e := range est {
+		if drillable[id] {
+			judged[id] = e
+		}
+	}
+	out.Diagnosis = slices.DeleteFunc(skills.Diagnose(g, judged), func(f skills.Finding) bool {
+		return !drillable[f.Skill.Skill]
+	})
 	if out.Diagnosis == nil {
 		out.Diagnosis = []skills.Finding{}
 	}
@@ -187,10 +202,20 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 		if focus {
 			n = itemsForFocus
 		}
+		order := make([]int, 0, len(steps))
 		for i, st := range steps {
-			if isFocus(st) != focus {
-				continue
+			if isFocus(st) == focus {
+				order = append(order, i)
 			}
+		}
+		if !focus {
+			// What is left goes to the weakest first. In teaching order, a few
+			// shaky vowels used it up before a weak direct prerequisite.
+			slices.SortStableFunc(order, func(a, b int) int {
+				return compareNeed(est, steps[a].Skill, steps[b].Skill)
+			})
+		}
+		for _, i := range order {
 			if err := choose(i, n); err != nil {
 				writeError(w, http.StatusInternalServerError, "could not read practice items", err)
 				return
@@ -217,6 +242,25 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 		out.Steps = append(out.Steps, PracticeStep{Step: st, Title: sk.Title, Mastery: e, Items: picked[i]})
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// compareNeed orders skills by how much they need practice: weak ones, then
+// ones never tried, then shaky, the lowest mastery first within each.
+func compareNeed(est map[string]skills.Estimate, a, b string) int {
+	need := func(id string) (int, float64) {
+		e, ok := est[id]
+		switch {
+		case !ok || e.Status == skills.StatusUntested:
+			return 1, 0
+		case e.Status == skills.StatusWeak:
+			return 0, e.Mastery
+		default:
+			return 2, e.Mastery
+		}
+	}
+	ra, ma := need(a)
+	rb, mb := need(b)
+	return cmp.Or(cmp.Compare(ra, rb), cmp.Compare(ma, mb))
 }
 
 // isListening reports whether an item is answered from a sound.
@@ -282,7 +326,7 @@ func (s *Server) skillHistory(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read attempts", err)
 		return
 	}
-	points := skills.History(attempts, tags, r.PathValue("slug"), time.Local)
+	points := skills.History(attempts, tags, r.PathValue("slug"), time.Local, time.Now())
 	if points == nil {
 		points = []skills.Point{}
 	}

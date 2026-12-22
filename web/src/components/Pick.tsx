@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { spokenText } from "../answers";
 import type { Exercise } from "../api";
 import { mayAutoplay, speak, stopAudio } from "../audio";
+import { isSecondClick } from "../step";
 import { langOf } from "../study";
 import { Icon, PLAY } from "./Icon";
 import { useSpeech } from "../speech";
@@ -148,7 +149,7 @@ export function Pick({
                 type="button"
                 // aria-disabled, not disabled: focus stays where it was.
                 aria-disabled={(picked !== null && !playable) || undefined}
-                onClick={() => press(choice)}
+                onClick={(e) => !isSecondClick(e) && press(choice)}
                 className={`relative flex min-h-28 min-w-0 items-center justify-center rounded-[10px] border px-2 py-7 transition-colors ${LOOK[state]}`}
               >
                 <span

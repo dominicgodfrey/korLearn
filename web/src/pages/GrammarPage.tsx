@@ -12,6 +12,7 @@ import { canAsk, PromptExtras } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
 import { sentences } from "../explain";
 import type { Key, Line } from "../place";
+import { isSecondClick } from "../step";
 import { langOf, shuffle, useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
 /**
@@ -362,7 +363,7 @@ export function Matching({
               // aria-disabled, not disabled: a matched item keeps focus instead
               // of dropping it to the page.
               aria-disabled={done || undefined}
-              onClick={() => choose(spot)}
+              onClick={(e) => !isSecondClick(e) && choose(spot)}
               onKeyDown={(e) => onArrow(e, spot)}
               className={`flex min-h-12 w-full min-w-0 items-center justify-center rounded-[10px] border px-2 py-1.5 text-center leading-snug transition-colors ${look}`}
             >

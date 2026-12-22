@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/dominicgodfrey/korLearn/internal/seed"
 	"github.com/dominicgodfrey/korLearn/internal/skills"
@@ -406,5 +408,84 @@ func TestSpokenPatternFeedsItsSkill(t *testing.T) {
 	}
 	if eodo.Items != 1 {
 		t.Errorf("eodo has %d items to practice, want its one exercise", eodo.Items)
+	}
+}
+
+// Foundations share what the target leaves, the weakest first: a chain of
+// shaky ones must not use the session up before a weak direct prerequisite.
+func TestPracticeGivesRoomToTheWeakestFoundation(t *testing.T) {
+	est := map[string]skills.Estimate{
+		"shaky-low":  {Status: skills.StatusShaky, Mastery: 0.6},
+		"shaky-high": {Status: skills.StatusShaky, Mastery: 0.75},
+		"weak":       {Status: skills.StatusWeak, Mastery: 0.4},
+		"weaker":     {Status: skills.StatusWeak, Mastery: 0.1},
+	}
+	got := []string{"shaky-high", "weak", "new", "shaky-low", "weaker"}
+	slices.SortStableFunc(got, func(a, b string) int { return compareNeed(est, a, b) })
+	if want := []string{"weaker", "weak", "new", "shaky-low", "shaky-high"}; !slices.Equal(got, want) {
+		t.Errorf("order = %v, want %v", got, want)
+	}
+}
+
+// A skill whose exercises were all retired keeps its figure, but sending
+// someone to practise it would open an empty session.
+func TestDiagnosisOnlyNamesWhatCanBePractised(t *testing.T) {
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	list := []skills.Skill{
+		{ID: "base", Kind: skills.KindForm, Title: "base", Book: "B", Lesson: 1},
+		{ID: "top", Kind: skills.KindForm, Title: "top", Book: "B", Lesson: 1, Requires: []string{"base"}},
+	}
+	load := func(ex ...seed.Exercise) {
+		t.Helper()
+		l := seed.Lesson{
+			SchemaVersion: seed.SchemaVersion, Book: "B", LessonNo: 1, Position: 1, Title: "T", Intro: "I",
+			Vocab:     []seed.Vocab{{Korean: "가다", English: []string{"go"}, POS: "verb"}},
+			Exercises: ex,
+		}
+		g, err := skills.Resolve([]seed.Lesson{l}, list)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.LoadLessons(ctx, []seed.Lesson{l}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.LoadSkills(ctx, g); err != nil {
+			t.Fatal(err)
+		}
+	}
+	base := seed.Exercise{Kind: seed.KindFillBlank, Skills: []string{"base"}, Prompt: "a ___", Answer: []string{"x"}}
+	top := seed.Exercise{Kind: seed.KindFillBlank, Skills: []string{"top"}, Prompt: "b ___", Answer: []string{"y"}}
+	load(base, top)
+	for range 4 {
+		if _, err := db.Exec(`
+			INSERT INTO sessions (chapter_id, mode) SELECT id, 'grammar' FROM chapters;
+			INSERT INTO attempts (session_id, item_type, item_id, stage, correct, original_correct, user_answer, elapsed_ms)
+			SELECT (SELECT MAX(id) FROM sessions), 'exercise', e.id, 'typed', 0, 0, 'x', 1 FROM exercises e`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found := func() []string {
+		t.Helper()
+		m, err := New(db, nil, nil).skillMap(ctx, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, f := range m.Diagnosis {
+			out = append(out, f.Skill.Skill)
+		}
+		return out
+	}
+	if got := found(); !slices.Equal(got, []string{"base"}) {
+		t.Errorf("findings = %v, want the root alone", got)
+	}
+	load(top)
+	if got := found(); !slices.Equal(got, []string{"top"}) {
+		t.Errorf("findings with nothing to drill for base = %v, want top", got)
 	}
 }

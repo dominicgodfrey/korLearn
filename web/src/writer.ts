@@ -69,6 +69,9 @@ export class Writer {
     this.wait = wait;
   }
 
+  /** Something has been refused for now and is being tried again. */
+  stuck = false;
+
   /** Whether the run has a session, or is about to. */
   private get begun() {
     return this.id !== null || this.queue.length > 0;
@@ -176,13 +179,16 @@ export class Writer {
     for (let tries = 0; ; tries++) {
       try {
         const result = await send();
+        this.stuck = false;
         this.trouble.waiting(null);
         return result;
       } catch (e) {
         if (!this.server.mayPass(e)) {
+          this.stuck = false;
           this.trouble.waiting(null);
           throw e;
         }
+        this.stuck = true;
         this.trouble.waiting(e);
         await this.wait(Math.min(500 * 2 ** tries, 4000));
       }

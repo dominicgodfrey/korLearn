@@ -26,15 +26,17 @@ type ItemRecord struct {
 // Exercises arrive as they are authored; a vocab item is drilled as typed
 // recall, English shown and Korean answered.
 type PracticeItem struct {
-	ItemType  string          `json:"itemType"`
-	ItemID    int64           `json:"itemId"`
-	ChapterID int64           `json:"chapterId"`
-	Kind      string          `json:"kind"`
-	Prompt    string          `json:"prompt"`
-	Answer    []string        `json:"answer"`
-	Payload   json.RawMessage `json:"payload"`
-	Primary   bool            `json:"primary"`
-	Record    ItemRecord      `json:"record"`
+	ItemType  string   `json:"itemType"`
+	ItemID    int64    `json:"itemId"`
+	ChapterID int64    `json:"chapterId"`
+	Kind      string   `json:"kind"`
+	Prompt    string   `json:"prompt"`
+	Answer    []string `json:"answer"`
+	// Accept is what else is right for a word, beside its headword.
+	Accept  []string        `json:"accept"`
+	Payload json.RawMessage `json:"payload"`
+	Primary bool            `json:"primary"`
+	Record  ItemRecord      `json:"record"`
 }
 
 // itemRecords adds up each item's results over every session. SQLite takes a
@@ -62,6 +64,7 @@ func (db *DB) SkillPracticeItems(ctx context.Context, slug string) ([]PracticeIt
 		       COALESCE(e.kind, 'recall'),
 		       COALESCE(e.prompt, v.english_json),
 		       COALESCE(e.answer_json, json_array(v.korean)),
+		       COALESCE(v.accept_json, '[]'),
 		       COALESCE(e.payload_json, ''),
 		       COALESCE(st.n, 0), COALESCE(st.ok, 0),
 		       st.last_ok, la.created_at
@@ -83,17 +86,20 @@ func (db *DB) SkillPracticeItems(ctx context.Context, slug string) ([]PracticeIt
 	out := []PracticeItem{}
 	for rows.Next() {
 		var (
-			p               PracticeItem
-			answer, payload string
-			lastOK          *bool
+			p                       PracticeItem
+			answer, accept, payload string
+			lastOK                  *bool
 		)
 		if err := rows.Scan(&p.ItemType, &p.ItemID, &p.Primary, &p.ChapterID, &p.Kind, &p.Prompt,
-			&answer, &payload, &p.Record.Attempts, &p.Record.Correct, &lastOK, &p.Record.LastAt); err != nil {
+			&answer, &accept, &payload, &p.Record.Attempts, &p.Record.Correct, &lastOK, &p.Record.LastAt); err != nil {
 			return nil, err
 		}
 		p.Record.LastCorrect = lastOK
 		if err := json.Unmarshal([]byte(answer), &p.Answer); err != nil {
 			return nil, fmt.Errorf("%s %d: bad answer: %w", p.ItemType, p.ItemID, err)
+		}
+		if err := json.Unmarshal([]byte(accept), &p.Accept); err != nil {
+			return nil, fmt.Errorf("%s %d: bad accept: %w", p.ItemType, p.ItemID, err)
 		}
 		if p.ItemType == "vocab" {
 			// The prompt column held the English glosses as JSON.
@@ -121,4 +127,28 @@ func joinGlosses(gs []string) string {
 		out += g
 	}
 	return out
+}
+
+// DrillableSkills returns the live skills that practice has something for: an
+// exercise or a word. Passage questions are not drilled there.
+func (db *DB) DrillableSkills(ctx context.Context) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT DISTINCT s.slug
+		FROM item_skills i JOIN skills s ON s.id = i.skill_id
+		WHERE s.retired_at IS NULL AND (
+		      (i.item_type = 'vocab' AND i.item_id IN (SELECT id FROM vocab WHERE retired_at IS NULL))
+		   OR (i.item_type = 'exercise' AND i.item_id IN (SELECT id FROM exercises WHERE retired_at IS NULL)))`)
+	if err != nil {
+		return nil, fmt.Errorf("query drillable skills: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			return nil, err
+		}
+		out[slug] = true
+	}
+	return out, rows.Err()
 }

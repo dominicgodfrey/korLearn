@@ -1,6 +1,8 @@
-import { type CSSProperties, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { isRouteErrorResponse, Link, useLocation, useRouteError } from "react-router";
 
+import { api } from "../api";
 import { titleParts } from "../explain";
 import { isSecondClick, useStep } from "../step";
 
@@ -275,20 +277,25 @@ export function Loading({ what }: { what?: string }) {
  * people ("could not list chapters"). A request that never reached the server
  * gets a line saying so instead of the browser's "Failed to fetch".
  */
-export function ErrorBox({
-  error,
-  title,
-  reload = true,
-}: {
-  error: unknown;
-  title?: string;
-  /** Whether reloading helps. In the middle of a run it would lose the answers
-   *  still waiting to be saved. */
-  reload?: boolean;
-}) {
+export function ErrorBox({ error, title }: { error: unknown; title?: string }) {
+  const unreachable = error instanceof TypeError;
+  const qc = useQueryClient();
+  // What failed for want of a server is asked again as soon as there is one, so
+  // nobody is told to reload: that would throw away answers waiting to be sent.
+  useEffect(() => {
+    if (!unreachable) return;
+    const timer = window.setInterval(() => {
+      api.health().then(
+        () => void qc.refetchQueries({ predicate: (q) => q.state.status === "error" }),
+        () => {},
+      );
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [unreachable, qc]);
+
   const detail =
-    error instanceof TypeError
-      ? `korLearn isn't responding. Check that it's still running${reload ? ", then reload the page" : ""}.`
+    unreachable
+      ? "korLearn isn't responding. Check that it's still running."
       : error instanceof Error
         ? error.message
         : String(error);
@@ -308,7 +315,7 @@ export function SaveError({ error, className }: { error: unknown; className?: st
   if (error == null) return null;
   return (
     <div className={className}>
-      <ErrorBox error={error} title="Some answers may not have been saved" reload={false} />
+      <ErrorBox error={error} title="Some answers may not have been saved" />
     </div>
   );
 }
