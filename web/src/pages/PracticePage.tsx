@@ -249,6 +249,7 @@ function Run({
         steps={steps}
         cards={cards}
         results={run.marks}
+        asked={run.asked}
         finish={run.finish}
         error={error}
         onAgain={onAgain}
@@ -284,7 +285,15 @@ function Run({
       {item.kind === "matching" ? (
         <Matching key={i} exercise={asExercise(item)} onDone={(ok) => answer(ok, "", ok)} />
       ) : item.kind === "pick" ? (
-        <Pick key={i} question={item} onDone={(ok, picked) => answer(ok, picked, ok)} />
+        <Pick
+          key={i}
+          question={item}
+          onSkip={() => {
+            run.pass();
+            clock.reset();
+          }}
+          onDone={(ok, picked) => answer(ok, picked, ok)}
+        />
       ) : (
         <Typed key={i} item={item} onDone={answer} />
       )}
@@ -330,6 +339,7 @@ function Done({
   steps,
   cards,
   results,
+  asked,
   finish,
   error,
   onAgain,
@@ -337,6 +347,8 @@ function Done({
   steps: PracticeStep[];
   cards: PracticeCard[];
   results: Mark[];
+  /** How many were answered: a sound that would not play can be skipped. */
+  asked: number;
   finish: () => Promise<unknown>;
   error: unknown;
   onAgain: () => void;
@@ -358,10 +370,12 @@ function Done({
   }, [finish, qc]);
 
   const right = results.filter(Boolean).length;
-  const rows = steps.map((s, step) => {
-    const marks = results.filter((_, i) => cards[i]!.step === step);
-    return { ...s, asked: marks.length, right: marks.filter(Boolean).length };
-  });
+  const rows = steps
+    .map((s, step) => {
+      const marks = results.filter((m, i) => m !== null && cards[i]!.step === step);
+      return { ...s, asked: marks.length, right: marks.filter(Boolean).length };
+    })
+    .filter((r) => r.asked > 0);
   // Missed most first: that is the one another round is for.
   const missed = rows
     .filter((r) => r.right < r.asked)
@@ -394,10 +408,12 @@ function Done({
       <ModuleHeader title="Practice complete" to={PROGRESS} done={cards.length} total={cards.length} />
       <Stage high>
         <h2 className="mt-[6dvh] text-3xl font-semibold tracking-tight">
-          {right} of {cards.length} right
+          {asked === 0 ? "Finished" : `${right} of ${asked} right`}
         </h2>
         <p role="status" className="mt-3 max-w-[26rem] text-lg text-balance">
-          {again ? (
+          {asked === 0 ? (
+            "Nothing was answered, so there is no score for this run."
+          ) : again ? (
             <>
               <Mixed>{missed[0]!.title}</Mixed> gave you the most trouble. Go again while it is
               fresh.
@@ -422,7 +438,7 @@ function Done({
           ))}
         </ul>
         <p className="mt-3 text-sm text-quiet">
-          {!saved ? "Saving…" : error == null ? "Your answers are saved." : ""}
+          {asked === 0 ? "" : !saved ? "Saving…" : error == null ? "Your answers are saved." : ""}
         </p>
         <SaveError error={error} className="mt-3" />
       </Stage>
