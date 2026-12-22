@@ -60,7 +60,7 @@ func (db *DB) ChapterVocab(ctx context.Context, chapterID int64) ([]VocabItem, e
 		SELECT id, korean, english_json, pos, speech_level, irregular, notes
 		FROM vocab
 		WHERE chapter_id = ? AND retired_at IS NULL
-		ORDER BY id`, chapterID)
+		ORDER BY ord, id`, chapterID)
 	if err != nil {
 		return nil, fmt.Errorf("query vocab: %w", err)
 	}
@@ -97,7 +97,7 @@ func (db *DB) ChapterGrammar(ctx context.Context, chapterID int64) ([]GrammarPoi
 		SELECT id, slug, title, explanation, example_korean, example_english
 		FROM grammar_points
 		WHERE chapter_id = ? AND retired_at IS NULL
-		ORDER BY id`, chapterID)
+		ORDER BY ord, id`, chapterID)
 	if err != nil {
 		return nil, fmt.Errorf("query grammar points: %w", err)
 	}
@@ -135,7 +135,7 @@ func (db *DB) ChapterExercises(ctx context.Context, chapterID int64) ([]Exercise
 		FROM exercises e
 		LEFT JOIN grammar_points g ON g.id = e.grammar_point_id
 		WHERE e.chapter_id = ? AND e.retired_at IS NULL
-		ORDER BY e.id`, chapterID)
+		ORDER BY e.ord, e.id`, chapterID)
 	if err != nil {
 		return nil, fmt.Errorf("query exercises: %w", err)
 	}
@@ -184,7 +184,7 @@ func (db *DB) ChapterPassages(ctx context.Context, chapterID int64) ([]PassageIt
 		FROM passages p
 		JOIN passage_questions q ON q.passage_id = p.id AND q.retired_at IS NULL
 		WHERE p.chapter_id = ? AND p.retired_at IS NULL
-		ORDER BY p.id, q.idx`, chapterID)
+		ORDER BY p.ord, p.id, q.idx`, chapterID)
 	if err != nil {
 		return nil, fmt.Errorf("query passages: %w", err)
 	}

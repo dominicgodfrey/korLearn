@@ -115,22 +115,23 @@ func loadLesson(ctx context.Context, tx *sql.Tx, l seed.Lesson, now string) erro
 		}
 	}
 
-	for _, v := range l.Vocab {
+	for i, v := range l.Vocab {
 		english, err := json.Marshal(v.English)
 		if err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO vocab (chapter_id, korean, english_json, pos, speech_level, irregular, notes, retired_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+			INSERT INTO vocab (chapter_id, korean, english_json, pos, speech_level, irregular, notes, ord, retired_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
 			ON CONFLICT (chapter_id, korean) DO UPDATE SET
 				english_json = excluded.english_json,
 				pos          = excluded.pos,
 				speech_level = excluded.speech_level,
 				irregular    = excluded.irregular,
 				notes        = excluded.notes,
+				ord          = excluded.ord,
 				retired_at   = NULL`,
-			chapterID, v.Korean, string(english), v.POS, v.SpeechLevel, v.Irregular, v.Notes); err != nil {
+			chapterID, v.Korean, string(english), v.POS, v.SpeechLevel, v.Irregular, v.Notes, i); err != nil {
 			return fmt.Errorf("upsert vocab %q: %w", v.Korean, err)
 		}
 	}
@@ -138,26 +139,27 @@ func loadLesson(ctx context.Context, tx *sql.Tx, l seed.Lesson, now string) erro
 	// Authored grammar point ids are slugs; exercises reference them by slug and
 	// need the database id.
 	pointIDs := make(map[string]int64, len(l.GrammarPoints))
-	for _, g := range l.GrammarPoints {
+	for i, g := range l.GrammarPoints {
 		var id int64
 		if err := tx.QueryRowContext(ctx, `
-			INSERT INTO grammar_points (chapter_id, slug, title, explanation, example_korean, example_english, retired_at)
-			VALUES (?, ?, ?, ?, ?, ?, NULL)
+			INSERT INTO grammar_points (chapter_id, slug, title, explanation, example_korean, example_english, ord, retired_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
 			ON CONFLICT (chapter_id, slug) DO UPDATE SET
 				title           = excluded.title,
 				explanation     = excluded.explanation,
 				example_korean  = excluded.example_korean,
 				example_english = excluded.example_english,
+				ord             = excluded.ord,
 				retired_at      = NULL
 			RETURNING id`,
-			chapterID, g.ID, g.Title, g.Explanation, g.Example.Korean, g.Example.English,
+			chapterID, g.ID, g.Title, g.Explanation, g.Example.Korean, g.Example.English, i,
 		).Scan(&id); err != nil {
 			return fmt.Errorf("upsert grammar point %q: %w", g.ID, err)
 		}
 		pointIDs[g.ID] = id
 	}
 
-	for _, e := range l.Exercises {
+	for i, e := range l.Exercises {
 		answer, err := json.Marshal(e.Answer)
 		if err != nil {
 			return err
@@ -168,27 +170,29 @@ func loadLesson(ctx context.Context, tx *sql.Tx, l seed.Lesson, now string) erro
 			pointID = pointIDs[e.GrammarPoint]
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO exercises (chapter_id, grammar_point_id, kind, prompt, payload_json, answer_json, generated, retired_at)
-			VALUES (?, ?, ?, ?, ?, ?, 0, NULL)
+			INSERT INTO exercises (chapter_id, grammar_point_id, kind, prompt, payload_json, answer_json, ord, generated, retired_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL)
 			ON CONFLICT (chapter_id, kind, prompt) DO UPDATE SET
 				grammar_point_id = excluded.grammar_point_id,
 				payload_json     = excluded.payload_json,
 				answer_json      = excluded.answer_json,
+				ord              = excluded.ord,
 				retired_at       = NULL`,
-			chapterID, pointID, e.Kind, e.Prompt, string(e.Payload), string(answer)); err != nil {
+			chapterID, pointID, e.Kind, e.Prompt, string(e.Payload), string(answer), i); err != nil {
 			return fmt.Errorf("upsert exercise %q: %w", e.Prompt, err)
 		}
 	}
 
-	for _, p := range l.Passages {
+	for n, p := range l.Passages {
 		var passageID int64
 		if err := tx.QueryRowContext(ctx, `
-			INSERT INTO passages (chapter_id, korean_text, retired_at)
-			VALUES (?, ?, NULL)
+			INSERT INTO passages (chapter_id, korean_text, ord, retired_at)
+			VALUES (?, ?, ?, NULL)
 			ON CONFLICT (chapter_id, korean_text) DO UPDATE SET
+				ord        = excluded.ord,
 				retired_at = NULL
 			RETURNING id`,
-			chapterID, p.Korean,
+			chapterID, p.Korean, n,
 		).Scan(&passageID); err != nil {
 			return fmt.Errorf("upsert passage: %w", err)
 		}

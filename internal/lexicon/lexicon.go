@@ -54,7 +54,7 @@ func Load(ctx context.Context, q Querier, position int) (*Set, error) {
 		FROM vocab v
 		JOIN chapters c ON c.id = v.chapter_id
 		WHERE c.position <= ? AND c.retired_at IS NULL AND v.retired_at IS NULL
-		ORDER BY c.position, v.id`, position)
+		ORDER BY c.position, v.ord, v.id`, position)
 	if err != nil {
 		return nil, fmt.Errorf("query unlocked vocab: %w", err)
 	}
@@ -81,7 +81,7 @@ func Load(ctx context.Context, q Querier, position int) (*Set, error) {
 		FROM grammar_points g
 		JOIN chapters c ON c.id = g.chapter_id
 		WHERE c.position <= ? AND c.retired_at IS NULL AND g.retired_at IS NULL
-		ORDER BY c.position, g.id`, position)
+		ORDER BY c.position, g.ord, g.id`, position)
 	if err != nil {
 		return nil, fmt.Errorf("query unlocked grammar: %w", err)
 	}

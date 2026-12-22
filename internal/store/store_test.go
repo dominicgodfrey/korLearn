@@ -415,3 +415,64 @@ func TestPassageQuestionsGetTheirOwnRows(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// A word, prompt or passage added or reworded in the middle of a lesson gets a
+// new row, and must still be taught where the file has it.
+func TestContentKeepsFileOrderAcrossReloads(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	load := func(names ...string) {
+		t.Helper()
+		l := seed.Lesson{SchemaVersion: seed.SchemaVersion, Book: "B", LessonNo: 1, Position: 1, Title: "T", Intro: "I"}
+		for _, n := range names {
+			l.Vocab = append(l.Vocab, seed.Vocab{Korean: n, English: []string{n}, POS: "noun"})
+			l.GrammarPoints = append(l.GrammarPoints, seed.GrammarPoint{ID: n, Title: n, Example: seed.Example{Korean: n, English: n}})
+			l.Exercises = append(l.Exercises, seed.Exercise{Kind: seed.KindFillBlank, Prompt: n, Answer: []string{n}})
+			l.Passages = append(l.Passages, seed.Passage{Korean: n, Questions: []seed.PassageQuestion{{Q: n, Reference: n}}})
+		}
+		if err := db.LoadLessons(ctx, []seed.Lesson{l}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	load("가", "다")
+	load("다", "나", "가")
+
+	var got [4]string
+	vocab, err := db.ChapterVocab(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range vocab {
+		got[0] += v.Korean
+	}
+	points, err := db.ChapterGrammar(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range points {
+		got[1] += p.Title
+	}
+	exercises, err := db.ChapterExercises(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range exercises {
+		got[2] += e.Prompt
+	}
+	passages, err := db.ChapterPassages(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range passages {
+		got[3] += p.Korean
+	}
+	for i, what := range []string{"vocab", "grammar", "exercises", "passages"} {
+		if got[i] != "다나가" {
+			t.Errorf("%s order = %s, want 다나가", what, got[i])
+		}
+	}
+}
