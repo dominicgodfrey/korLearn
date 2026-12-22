@@ -6,6 +6,7 @@ import {
   isBlank,
   isCorrect,
   spokenPassage,
+  spokenAnswer,
   spokenText,
   wantsHangul,
   wrongOptions,
@@ -96,4 +97,12 @@ test("an entry copied as it is shown is right", () => {
   for (const typed of ["~(으)ㄹ 수 있다/없다", "(으)ㄹ 수 있다/없다"]) {
     assert.ok(accepts("~(으)ㄹ 수 있다/없다", typed), typed);
   }
+});
+
+test("one answer is read aloud, not every one that is right", () => {
+  assert.equal(spokenAnswer(["네", "예"]), "네");
+  assert.equal(spokenAnswer(["ㅘ", "와"]), "와");
+  assert.equal(spokenAnswer(["비(가) 오다", "비가 오다"]), "비 오다");
+  assert.equal(spokenAnswer(["k"]), "");
+  assert.equal(spokenAnswer([]), "");
 });

@@ -144,6 +144,15 @@ export function spokenText(label: string): string {
 }
 
 /**
+ * What to read aloud as the answer to a question: the first of what is accepted
+ * that has a sound, so 네 where 예 is right too, and 와 for the letter ㅘ. All of
+ * them are shown, as "네 / 예", but that is not a phrase to say.
+ */
+export function spokenAnswer(accepted: readonly string[]): string {
+  return accepted.map(spokenText).find(Boolean) ?? "";
+}
+
+/**
  * A passage as it is read aloud: a dialogue without the names in front of its
  * lines, which say who is speaking and are not themselves said.
  */

@@ -25,6 +25,7 @@ const publicLesson = `{"schemaVersion":3,"book":"Public","lesson":1,"position":1
  "exercises":[
   {"kind":"fill_blank","grammarPoint":"g","prompt":"Listen","answer":["어"],"payload":{"speak":"어"}},
   {"kind":"fill_blank","grammarPoint":"g","prompt":"Sound","answer":["k"]},
+  {"kind":"fill_blank","grammarPoint":"g","prompt":"Joined","answer":["ㅘ","와"]},
   {"kind":"pick","prompt":"By ear","answer":["방"],"payload":{"speak":"방","choices":["반","방"]}},
   {"kind":"pick","prompt":"Letter","answer":["k"],"payload":{"choices":["k","t"]}}],
  "figures":[
@@ -116,7 +117,7 @@ func TestPrewarmCoversEveryPlayButtonAndLeavesTheDatabaseAlone(t *testing.T) {
 	}
 
 	slices.Sort(spoken)
-	want := []string{"누구예요?", "누구예요? 저예요.", "반", "방", "비 오다", "아", "어", "엄마", "예문", "으막", "저예요.", "하나", "학생"}
+	want := []string{"누구예요?", "누구예요? 저예요.", "반", "방", "비 오다", "아", "어", "엄마", "예문", "와", "으막", "저예요.", "하나", "학생"}
 	if !slices.Equal(spoken, want) {
 		t.Errorf("prewarmed %q\n     want %q", spoken, want)
 	}

@@ -405,7 +405,7 @@ var koreanSentence = regexp.MustCompile(`[^.?!]+[.?!]+`)
 
 // exerciseTexts is what an exercise can play: the sound a listening drill asks
 // about, the choices of a pick, which can each be heard after a wrong one, and
-// the answer, which practice reads out once it is checked.
+// the answer, which is read out once it is checked.
 func exerciseTexts(e store.ExerciseItem) []string {
 	var out []string
 	var payload struct {
@@ -422,8 +422,14 @@ func exerciseTexts(e store.ExerciseItem) []string {
 			}
 		}
 	}
-	if e.Kind == seed.KindFillBlank && len(e.Answer) > 0 && hangulText.MatchString(e.Answer[0]) {
-		out = append(out, e.Answer[0])
+	if e.Kind == seed.KindFillBlank {
+		// As spokenAnswer in web/src/answers.ts: the first one with a sound.
+		for _, a := range e.Answer {
+			if spoken := spokenText(a); spoken != "" {
+				out = append(out, spoken)
+				break
+			}
+		}
 	}
 	return out
 }

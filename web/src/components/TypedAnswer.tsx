@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { isBlank, isCorrect, normalize, spokenText, wantsHangul } from "../answers";
+import { isBlank, isCorrect, normalize, spokenAnswer, wantsHangul } from "../answers";
 import { DONT_KNOW } from "../api";
 import { speak } from "../audio";
 import { slipOf, type Slip } from "../mistakes";
@@ -8,7 +8,7 @@ import { isSecondClick } from "../step";
 import { DontKnowButton, useKoreanField, type Field } from "./KoreanField";
 import { useSpeech } from "../speech";
 import { Dock, mainButton, Mixed, quietButton, Stage, StepButton } from "./Page";
-import { fit, isLong, shownAnswer, Verdict, VerdictWords, type Outcome } from "./Verdict";
+import { fit, isLong, Verdict, VerdictWords, type Outcome } from "./Verdict";
 
 /**
  * One typed question: what is asked, a line to write on, Check, and what
@@ -54,7 +54,6 @@ export function TypedAnswer({
   const speech = useSpeech();
   const labelId = useId();
   const promptId = useId();
-  const answer = shownAnswer(accepted);
   const long = isLong(accepted[0] ?? "");
 
   const { field, keys, keysSwitch, touch } = useKoreanField({
@@ -124,7 +123,7 @@ export function TypedAnswer({
 
   function giveUp() {
     setOutcome("unknown");
-    const sound = spokenText(answer);
+    const sound = spokenAnswer(accepted);
     if (sound && speech.available) void speak(sound, { sidecar: speech.sidecar });
   }
 

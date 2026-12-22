@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 
-import { acceptedForms, normalize, spokenText, wantsHangul } from "../answers";
+import { acceptedForms, normalize, spokenAnswer, spokenText, wantsHangul } from "../answers";
 import { explainMistake, type Mistake, type Piece } from "../mistakes";
 import { langOf } from "../study";
 import { Icon } from "./Icon";
@@ -65,11 +65,12 @@ function read({ outcome, typed, accepted }: Shown) {
  * that nothing moves when this takes over from them.
  */
 export function Verdict(shown: Shown) {
-  const { outcome, typed } = shown;
+  const { outcome, typed, accepted } = shown;
   const { answer, mistake, passed, alsoShown } = read(shown);
   const long = isLong(typed, answer);
   const Row = long ? LongRow : ShortRow;
-  const play = <Play text={mistake ? mistake.answer.map((p) => p.text).join("") : answer} />;
+  const sound = mistake ? spokenText(mistake.answer.map((p) => p.text).join("")) : spokenAnswer(accepted);
+  const play = sound ? <SpeakButton text={sound} label="Play the answer" /> : null;
   const reason = mistake?.reasons.join("; ") || "Not quite";
 
   return (
@@ -171,11 +172,6 @@ function LongRow({ name, lang, play, children }: RowProps) {
       </p>
     </div>
   );
-}
-
-function Play({ text }: { text: string }) {
-  const sound = spokenText(text);
-  return sound ? <SpeakButton text={sound} label="Play the answer" /> : null;
 }
 
 interface Mark {
