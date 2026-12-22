@@ -4,9 +4,10 @@
 
 Self-study Korean using Integrated Korean (Beginner 1 & 2, then Intermediate 1). Existing tools
 don't do what's needed: chapter-scoped drilling that respects textbook order, grammar practice
-that grades real typed Korean, and speaking practice with feedback. `C:\Users\dsolg\Downloads\riplet`
-already solves flashcard flow well (two-stage MC→typed mastery); korLearn is a greenfield rebuild
-in TS with a Go backend, persistent history, and local AI for grading and conversation.
+that grades real typed Korean, and speaking practice with feedback. riplet, an earlier flashcard
+project of mine, already solves flashcard flow well (two-stage MC→typed mastery); korLearn is a
+greenfield rebuild in TS with a Go backend, persistent history, and local AI for grading and
+conversation.
 
 Outcome: a localhost app where you pick a lesson and walk a fixed path through it — what the
 chapter is for, its vocabulary, its grammar, a passage that puts both to work, then a conversation
@@ -108,7 +109,6 @@ is exempt — reading it records nothing, so it is never marked done.
   `transformers==4.27.4`, whose `tokenizers` has no wheel past 3.11 and needs Rust to
   build from source. `uv` fetches 3.11 on demand. Still do not fight 3.14.
 - **ffmpeg is not installed** — faster-whisper needs it unless the browser records WAV directly.
-- **C: is at 93% (66GB free)** — relevant when stacking CUDA wheels and models.
 
 ### TTS engine — corrected 2026-08-03
 

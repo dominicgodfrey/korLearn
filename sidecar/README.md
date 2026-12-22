@@ -15,7 +15,7 @@ and keeps working.
 
 ## Why not Kokoro
 
-`PLAN.md` chose Kokoro. Kokoro has **no Korean voices**: 54 voices across nine
+The original plan chose Kokoro. Kokoro has **no Korean voices**: 54 voices across nine
 languages, none Korean, and no Korean language code in its pipeline. Its
 frontend library (`misaki`) ships Korean G2P, which is probably where the
 confusion came from, but the model was never trained on it.

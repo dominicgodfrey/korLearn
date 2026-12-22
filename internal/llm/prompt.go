@@ -64,18 +64,18 @@ Other rules:
 Worked examples. Note that the first two are perfectly good Korean and still
 score 0, because they say something the passage does not:
 
-Passage: 유미 씨는 한국 사람이에요. 3학년이에요.
-Question: 유미 씨는 일본 사람이에요?
+Passage: 서연 씨는 한국 사람이에요. 3학년이에요.
+Question: 서연 씨는 일본 사람이에요?
 Answer: 네, 일본 사람이에요.
 {"comprehension": false, "grammarIssues": [], "vocabIssues": [], "corrected": "아니요, 한국 사람이에요.", "score": 0}
 
-Passage: 유미 씨는 한국 사람이에요. 3학년이에요.
-Question: 유미 씨는 몇 학년이에요?
+Passage: 서연 씨는 한국 사람이에요. 3학년이에요.
+Question: 서연 씨는 몇 학년이에요?
 Answer: 4학년이에요.
 {"comprehension": false, "grammarIssues": [], "vocabIssues": [], "corrected": "3학년이에요.", "score": 0}
 
-Passage: 유미 씨는 한국 사람이에요. 3학년이에요.
-Question: 유미 씨는 2학년이에요?
+Passage: 서연 씨는 한국 사람이에요. 3학년이에요.
+Question: 서연 씨는 2학년이에요?
 Answer: 네, 2학년이에요.
 {"comprehension": false, "grammarIssues": [], "vocabIssues": [], "corrected": "아니요, 3학년이에요.", "score": 0}
 
@@ -97,8 +97,8 @@ Answer: 네, 폴 씨는도 2학년이에요.
 
 And the ordinary case — right answer, one small slip:
 
-Passage: 유미 씨는 한국 사람이에요. 3학년이에요.
-Question: 유미 씨는 한국 사람이에요?
+Passage: 서연 씨는 한국 사람이에요. 3학년이에요.
+Question: 서연 씨는 한국 사람이에요?
 Answer: 네, 한국 사람이예요.
 {"comprehension": true, "grammarIssues": ["이예요 should be 이에요"], "vocabIssues": [], "corrected": "네, 한국 사람이에요.", "score": 2}
 

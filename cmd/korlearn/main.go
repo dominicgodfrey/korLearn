@@ -206,11 +206,13 @@ func browserURL(addr net.Addr) string {
 	return "http://" + net.JoinHostPort(host, strconv.Itoa(tcp.Port))
 }
 
-// runLint reports vocabulary used before it is taught.
+// runLint reports vocabulary used before it is taught, and fails on coverage
+// gaps.
 //
-// It always exits 0, even with findings. The check cannot be precise about an
+// Vocabulary findings never fail the run. That check cannot be precise about an
 // agglutinative language — see the lint package — so failing on its output
 // would block real content over guesses. It is a prompt to look, not a verdict.
+// Only a coverage gap or an unparseable file makes the command exit non-zero.
 func runLint(dirs []string) error {
 	var fsyss []fs.FS
 	for _, dir := range dirs {
