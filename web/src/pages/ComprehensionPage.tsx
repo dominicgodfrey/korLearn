@@ -14,14 +14,15 @@ import {
   textField,
 } from "../components/Page";
 import { useHealth } from "../health";
-import { langOf, useSession, useStopwatch } from "../study";
+import type { Line } from "../place";
+import { langOf, useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
 interface Step {
   passage: Passage;
   question: PassageQuestion;
-  /** True on the first question of a passage, which is when to show the text. */
-  first: boolean;
 }
+
+const stepKey = (step: Step) => step.question.id;
 
 export function ComprehensionPage() {
   const chapterId = Number(useParams().id);
@@ -34,26 +35,40 @@ export function ComprehensionPage() {
   const steps = useMemo<Step[]>(
     () =>
       (data ?? []).flatMap((passage) =>
-        passage.questions.map((question, i) => ({ passage, question, first: i === 0 })),
+        passage.questions.map((question) => ({ passage, question })),
       ),
     [data],
   );
+  const pickup = usePickup<Line>({ mode: "comprehension", chapterId }, isChapterId(chapterId));
 
   return (
     <ModuleFrame
       chapterId={chapterId}
-      loading={isPending}
-      error={data ? null : error}
+      loading={isPending || pickup.isPending}
+      error={(data ? null : error) || pickup.error}
       empty={data && steps.length === 0 ? "This lesson has no passages yet." : undefined}
     >
-      {steps.length > 0 && <Run chapterId={chapterId} steps={steps} />}
+      {steps.length > 0 && (
+        <Run key={pickup.round} chapterId={chapterId} steps={steps} pickup={pickup} />
+      )}
     </ModuleFrame>
   );
 }
 
-function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
-  const [index, setIndex] = useState(0);
-  const [right, setRight] = useState(0);
+function Run({
+  chapterId,
+  steps: planned,
+  pickup,
+}: {
+  chapterId: number;
+  steps: Step[];
+  pickup: Pickup<Line>;
+}) {
+  const run = useLine({ mode: "comprehension", chapterId }, pickup, planned, {
+    keyOf: stepKey,
+    extra: {},
+  });
+  const { items: steps, index, error } = run;
   // The grader can be known down before anything is asked (health check) or
   // found down by the first answer it refuses. Either way the explanation is
   // given once, on the first question it affects, not on every one after.
@@ -62,10 +77,12 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
   const [noticeOn, setNoticeOn] = useState<number | null>(null);
   const graderOffline = !health.grader || graderFailed;
 
-  const { record, finish, error } = useSession(chapterId, "comprehension");
   const watch = useStopwatch();
 
   const step = steps[index];
+  // The passage is new on its first question, and to someone just back to it.
+  const [openedAt] = useState(index);
+  const newPassage = index === openedAt || steps[index - 1]?.passage.id !== step?.passage.id;
   const passageId = useId();
 
   function answered(
@@ -74,7 +91,7 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
     typed: string,
     rubric: Rubric | null,
   ) {
-    void record({
+    run.answer({
       itemType: "passage_question",
       itemId: question.id,
       stage: "typed",
@@ -87,8 +104,6 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
       rubric: rubric ? JSON.stringify(rubric) : undefined,
     });
     watch.reset();
-    if (correct) setRight((n) => n + 1);
-    setIndex((i) => i + 1);
   }
 
   if (!step) {
@@ -103,9 +118,9 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
         <ModuleDone
           chapterId={chapterId}
           mode="comprehension"
-          finish={finish}
+          finish={run.finish}
           error={error}
-          summary={`${right} of ${steps.length} answers marked correct.`}
+          summary={`${run.right} of ${steps.length} answers marked correct.`}
         />
       </>
     );
@@ -119,6 +134,7 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
         done={index}
         total={steps.length}
         error={error}
+        pickedUp={run.pickedUp}
       />
 
       <div className="rounded-lg border border-stone-300 bg-white px-5 py-4 dark:border-stone-700 dark:bg-stone-900">
@@ -135,7 +151,7 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
       <Question
         key={step.question.id}
         question={step.question}
-        newPassage={step.first ? passageId : undefined}
+        newPassage={newPassage ? passageId : undefined}
         graderOffline={graderOffline}
         explainOffline={noticeOn === null || noticeOn === step.question.id}
         onUngraded={() => {

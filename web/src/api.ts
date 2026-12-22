@@ -200,6 +200,24 @@ export interface AttemptInput {
   /** The grader's rubric as JSON, stored on the attempt so the dashboard can
    *  aggregate error categories later. Absent for self-graded answers. */
   rubric?: string;
+  /** Names this answer, so one sent twice is kept once. */
+  key: string;
+  /** Where the run stands after it, saved with it. See place.ts. */
+  snapshot?: unknown;
+}
+
+/** What a run is of: a module of a lesson, or practice, maybe for one skill. */
+export interface RunScope {
+  mode: SessionMode;
+  chapterId?: number;
+  skill?: string;
+}
+
+/** A run left part way. The snapshot is what place.ts packed. */
+export interface OpenRun {
+  sessionId: number;
+  mode: SessionMode;
+  snapshot: unknown;
 }
 
 export interface Rubric {
@@ -329,14 +347,22 @@ async function get<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function send(method: "POST" | "PUT", path: string, body: unknown): Promise<Response> {
+  const text = JSON.stringify(body);
   const res = await fetch(path, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: text,
+    // An answer given just before the page closes still arrives. Browsers
+    // refuse a keepalive body past 64 KB, and Korean is three bytes a letter.
+    keepalive: text.length < 20_000,
   });
   if (!res.ok) throw await failure(res);
-  return (await res.json()) as T;
+  return res;
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  return (await (await send("POST", path, body)).json()) as T;
 }
 
 /**
@@ -374,6 +400,9 @@ export const api = {
     if (!audio) q.set("audio", "0");
     return get<Practice>(`/api/practice?${q}`);
   },
+  /** Everything that can drill a skill, ready to be asked. */
+  skillPractice: (slug: string) =>
+    get<PracticeItem[]>(`/api/skills/${encodeURIComponent(slug)}/practice`),
   skillItems: (slug: string) => get<SkillItem[]>(`/api/skills/${encodeURIComponent(slug)}/items`),
   calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
 
@@ -385,8 +414,18 @@ export const api = {
   grade: (questionId: number, answer: string) =>
     post<Rubric>("/api/grade", { questionId, answer }),
 
-  startSession: (chapterId: number | null, mode: SessionMode) =>
-    post<{ id: number }>("/api/sessions", { chapterId, mode }),
+  startSession: ({ mode, chapterId, skill }: RunScope) =>
+    post<{ id: number }>("/api/sessions", { mode, chapterId, skill }),
+  /** Runs that can be picked up: a lesson's, or those of practice for a skill. */
+  openRuns: ({ chapterId, skill }: Omit<RunScope, "mode">) => {
+    const q = new URLSearchParams();
+    if (chapterId) q.set("chapterId", String(chapterId));
+    if (skill) q.set("skill", skill);
+    return get<OpenRun[]>(`/api/sessions/open?${q}`);
+  },
+  /** Moves a run's saved place; null means it is not to be picked up. */
+  savePlace: (id: number, snapshot: unknown) =>
+    send("PUT", `/api/sessions/${id}/snapshot`, snapshot),
   recordAttempt: (a: AttemptInput) => post<{ id: number }>("/api/attempts", a),
   endSession: (id: number) =>
     post<{ id: number; score: number | null; endedAt: string }>(`/api/sessions/${id}/end`, {}),

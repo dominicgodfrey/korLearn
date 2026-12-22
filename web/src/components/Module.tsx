@@ -7,6 +7,7 @@ import { speak, useKoreanVoice } from "../audio";
 import { useHealth } from "../health";
 import { MODULES } from "../modules";
 import { isSecondClick, useStep } from "../step";
+import { refreshProgress, type PickedUp } from "../study";
 import {
   BackLink,
   DocTitle,
@@ -28,6 +29,7 @@ export function ModuleHeader({
   total,
   fraction,
   error,
+  pickedUp,
 }: {
   chapterId: number;
   title: string;
@@ -42,6 +44,8 @@ export function ModuleHeader({
   fraction?: number;
   /** An answer still waiting to be saved, or lost. */
   error?: unknown;
+  /** Left out on the finish screen, where there is nothing to pick up. */
+  pickedUp?: PickedUp;
 }) {
   const value = fraction ?? (total === 0 ? 0 : done / total);
   const pct = Math.round(value * 100);
@@ -64,9 +68,33 @@ export function ModuleHeader({
       </div>
       <p className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">
         {done} of {total}
+        {pickedUp && <PickedUpNote run={pickedUp} />}
       </p>
       <SaveError error={error} className="mt-3" />
     </div>
+  );
+}
+
+/**
+ * On the count's own line, that a run was picked up part way, and the way back
+ * to its beginning. It is said until the next step is taken; the button stays,
+ * since wanting a fresh start is often noticed a question or two later.
+ */
+export function PickedUpNote({ run }: { run: PickedUp }) {
+  if (!run.resumed) return null;
+  return (
+    <>
+      {!run.moved && <span role="status"> · Picking up where you left off</span>}
+      <span aria-hidden="true"> · </span>
+      {/* Padded past its text, so a thumb can hit it without the line growing. */}
+      <button
+        type="button"
+        onClick={run.startOver}
+        className="-mx-2 -my-3 px-2 py-3 underline decoration-stone-300 underline-offset-4 hover:text-stone-800 dark:decoration-stone-600 dark:hover:text-stone-200"
+      >
+        Start over
+      </button>
+    </>
   );
 }
 
@@ -101,9 +129,7 @@ export function ModuleDone({
     let live = true;
     void finish().then((r) => {
       if (live) setResult(r);
-      // A chapter page opened before the session was closed read it as still
-      // open, so anything already showing progress reads it again.
-      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "practice" });
+      void refreshProgress(qc);
     });
     return () => {
       live = false;

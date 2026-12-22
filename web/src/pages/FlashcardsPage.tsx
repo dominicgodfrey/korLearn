@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 
 import { api, type VocabItem } from "../api";
@@ -11,10 +11,13 @@ import {
   primaryButtonTall,
   secondaryButtonTall,
 } from "../components/Page";
+import type { Line } from "../place";
 import { isSecondClick } from "../step";
-import { shuffle, useSession, useStopwatch } from "../study";
+import { shuffle, useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
 type Direction = "ko-en" | "en-ko";
+
+type Place = Line & { direction: Direction };
 
 export function FlashcardsPage() {
   const chapterId = Number(useParams().id);
@@ -24,19 +27,35 @@ export function FlashcardsPage() {
     enabled: isChapterId(chapterId),
   });
 
-  const [direction, setDirection] = useState<Direction | null>(null);
+  const pickup = usePickup<Place>({ mode: "vocab_flip", chapterId }, isChapterId(chapterId));
+  const [picked, setPicked] = useState<Direction | null>(null);
+  // A deck picked up again keeps the side it was started with.
+  const direction = pickup.saved?.state.direction ?? picked;
 
   return (
     <ModuleFrame
       chapterId={chapterId}
-      loading={isPending}
-      error={data ? null : error}
+      loading={isPending || pickup.isPending}
+      error={(data ? null : error) || pickup.error}
       empty={data && data.length === 0 ? "This lesson has no vocabulary yet." : undefined}
     >
       {!direction && (
-        <DirectionPicker chapterId={chapterId} onPick={setDirection} count={data?.length ?? 0} />
+        <DirectionPicker
+          chapterId={chapterId}
+          onPick={setPicked}
+          count={data?.length ?? 0}
+          startedOver={pickup.round > 0}
+        />
       )}
-      {direction && data && <Deck chapterId={chapterId} words={data} direction={direction} />}
+      {direction && data && (
+        <Deck
+          key={pickup.round}
+          chapterId={chapterId}
+          words={data}
+          direction={direction}
+          pickup={pickup}
+        />
+      )}
     </ModuleFrame>
   );
 }
@@ -45,18 +64,31 @@ function DirectionPicker({
   chapterId,
   onPick,
   count,
+  startedOver,
 }: {
   chapterId: number;
   onPick: (d: Direction) => void;
   count: number;
+  /** Shown in place of a deck, whose button had focus. */
+  startedOver: boolean;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (startedOver) heading.current?.focus();
+  }, [startedOver]);
   const choice =
     "rounded-md border border-stone-300 px-4 py-3 text-left text-sm transition-colors hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500";
   return (
     <div>
       <DocTitle page="Flashcards" />
       <div className="flex items-baseline justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Flashcards</h1>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-xl font-semibold tracking-tight focus:outline-none"
+        >
+          Flashcards
+        </h1>
         <BackLink to={`/chapters/${chapterId}`}>Lesson</BackLink>
       </div>
       <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
@@ -80,6 +112,8 @@ function DirectionPicker({
   );
 }
 
+const wordId = (word: VocabItem) => word.id;
+
 /** Keys typed into these belong to them, not to the deck's shortcuts. */
 function ownsKeys(target: EventTarget | null): boolean {
   return (
@@ -93,20 +127,21 @@ function Deck({
   chapterId,
   words,
   direction,
+  pickup,
 }: {
   chapterId: number;
   words: VocabItem[];
   direction: Direction;
+  pickup: Pickup<Place>;
 }) {
-  // Shuffled once per mount: reshuffling on every render would move the deck
-  // under the reader between cards.
-  const deck = useMemo(() => shuffle(words), [words]);
-  const [index, setIndex] = useState(0);
+  const run = useLine({ mode: "vocab_flip", chapterId }, pickup, words, {
+    keyOf: wordId,
+    extra: { direction },
+    arrange: shuffle,
+  });
+  const { items: deck, index, error } = run;
   const [flipped, setFlipped] = useState(false);
-  const [knew, setKnew] = useState(0);
   const cardRef = useRef<HTMLButtonElement>(null);
-
-  const { record, finish, error } = useSession(chapterId, "vocab_flip");
   const watch = useStopwatch();
 
   const card = deck[index];
@@ -115,28 +150,23 @@ function Deck({
   // been clicked.
   useEffect(() => cardRef.current?.focus(), []);
 
-  const answer = useCallback(
-    (correct: boolean) => {
-      if (!card) return;
-      void record({
-        itemType: "vocab",
-        itemId: card.id,
-        stage: "flip",
-        correct,
-        originalCorrect: correct,
-        userAnswer: "",
-        elapsedMs: watch.elapsed(),
-      });
-      if (correct) setKnew((n) => n + 1);
-      setFlipped(false);
-      setIndex((i) => i + 1);
-      watch.reset();
-      // The grade buttons disappear with the flip; put focus back on the
-      // card rather than letting it fall to the page.
-      cardRef.current?.focus();
-    },
-    [card, record, watch],
-  );
+  function answer(correct: boolean) {
+    if (!card) return;
+    run.answer({
+      itemType: "vocab",
+      itemId: card.id,
+      stage: "flip",
+      correct,
+      originalCorrect: correct,
+      userAnswer: "",
+      elapsedMs: watch.elapsed(),
+    });
+    setFlipped(false);
+    watch.reset();
+    // The grade buttons disappear with the flip; put focus back on the
+    // card rather than letting it fall to the page.
+    cardRef.current?.focus();
+  }
 
   // Space flips, 1 and 2 grade. Hands stay off the mouse for a 38-card deck.
   // Space is only taken when focus is on nothing in particular: on the card or
@@ -156,7 +186,8 @@ function Deck({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [card, flipped, answer]);
+    // Every render, so the keys always grade the card on screen.
+  });
 
   if (!card) {
     return (
@@ -165,9 +196,9 @@ function Deck({
         <ModuleDone
           chapterId={chapterId}
           mode="vocab_flip"
-          finish={finish}
+          finish={run.finish}
           error={error}
-          summary={`You knew ${knew} of ${deck.length}.`}
+          summary={`You knew ${run.right} of ${deck.length}.`}
         />
       </>
     );
@@ -185,7 +216,14 @@ function Deck({
 
   return (
     <>
-      <ModuleHeader chapterId={chapterId} title="Flashcards" done={index} total={deck.length} error={error} />
+      <ModuleHeader
+        chapterId={chapterId}
+        title="Flashcards"
+        done={index}
+        total={deck.length}
+        error={error}
+        pickedUp={run.pickedUp}
+      />
 
       <button
         ref={cardRef}

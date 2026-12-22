@@ -73,17 +73,24 @@ func (s *Server) getSnapshot(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(snapshot))
 }
 
-// openSession tells the client whether there is a session to offer resuming,
-// so a reload does not silently strand one half-finished.
-func (s *Server) openSession(w http.ResponseWriter, r *http.Request) {
-	id, err := s.db.OpenSession(r.Context())
+// openSessions lists the runs that can be picked up where they were left:
+// ?chapterId= for that lesson's modules, ?skill= for practice of one skill, and
+// neither for practice of whatever is weakest. Each comes with its snapshot, so
+// opening a module costs one request.
+func (s *Server) openSessions(w http.ResponseWriter, r *http.Request) {
+	var chapterID *int64
+	if v := r.URL.Query().Get("chapterId"); v != "" {
+		id, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "lesson id must be a number", err)
+			return
+		}
+		chapterID = &id
+	}
+	runs, err := s.db.OpenRuns(r.Context(), chapterID, r.URL.Query().Get("skill"))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not look for an open session", err)
+		writeError(w, http.StatusInternalServerError, "could not look for open sessions", err)
 		return
 	}
-	if id == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"sessionId": nil})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"sessionId": id})
+	writeJSON(w, http.StatusOK, runs)
 }

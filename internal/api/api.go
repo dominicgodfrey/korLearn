@@ -85,7 +85,7 @@ func (s *Server) Routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/sessions", s.createSession)
 	mux.HandleFunc("POST /api/sessions/{id}/end", s.endSession)
 	mux.HandleFunc("POST /api/attempts", s.createAttempt)
-	mux.HandleFunc("GET /api/sessions/open", s.openSession)
+	mux.HandleFunc("GET /api/sessions/open", s.openSessions)
 	mux.HandleFunc("PUT /api/sessions/{id}/snapshot", s.putSnapshot)
 	mux.HandleFunc("GET /api/sessions/{id}/snapshot", s.getSnapshot)
 	mux.HandleFunc("GET /api/tts", s.speak)
@@ -98,6 +98,7 @@ func (s *Server) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/skills", s.getSkills)
 	mux.HandleFunc("GET /api/skills/{slug}/items", s.skillItems)
 	mux.HandleFunc("GET /api/skills/{slug}/history", s.skillHistory)
+	mux.HandleFunc("GET /api/skills/{slug}/practice", s.skillPracticeItems)
 	mux.HandleFunc("GET /api/practice", s.practice)
 
 	// Everything else under /api is answered here rather than falling

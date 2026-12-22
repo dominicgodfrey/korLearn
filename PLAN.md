@@ -288,7 +288,8 @@ Then, in order:
    undo, self-grade fallback with override). Rewrite riplet's `session.js` / `distractors.js` /
    `shuffle.js` / `grading.js` in TS. **Distractors come from the unlocked lexicon only.**
    Answer normalization: Unicode **NFC**, trim, collapse whitespace, strip terminal punctuation.
-4. Session resume: snapshot PUT on advance, restored on reload.
+4. Session resume: the place is saved with each answer and restored on reload (see "Sessions" in
+   `web/README.md`).
 5. Module chaining: each module's end screen offers the next one in flow order plus a return to the
    chapter page. Client-side routing only.
 6. Pre-warm script: synthesize every vocab word in a chapter into the TTS cache.

@@ -1,10 +1,13 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 )
 
 var (
@@ -94,12 +97,34 @@ func (db *DB) CreateSession(ctx context.Context, chapterID *int64, mode string) 
 			return 0, fmt.Errorf("chapter %d: %w", *chapterID, ErrNotFound)
 		}
 	}
+	return db.insertSession(ctx, chapterID, mode, nil)
+}
+
+// CreatePracticeSession opens a skill practice session. skill is what the
+// practice was asked for, "" when it drills whatever is weakest.
+//
+// The skill is not looked up. It is only a label the run is found again by, and
+// refusing one retired since the page was opened would lose the first answer of
+// a run that is otherwise fine.
+func (db *DB) CreatePracticeSession(ctx context.Context, skill string) (int64, error) {
+	return db.insertSession(ctx, nil, ModeSkillPractice, nullable(skill))
+}
+
+func (db *DB) insertSession(ctx context.Context, chapterID *int64, mode string, skill *string) (int64, error) {
 	res, err := db.ExecContext(ctx,
-		`INSERT INTO sessions (chapter_id, mode) VALUES (?, ?)`, chapterID, mode)
+		`INSERT INTO sessions (chapter_id, mode, skill) VALUES (?, ?, ?)`, chapterID, mode, skill)
 	if err != nil {
 		return 0, fmt.Errorf("create session: %w", err)
 	}
 	return res.LastInsertId()
+}
+
+// nullable stores "" as NULL.
+func nullable(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 type Attempt struct {
@@ -114,11 +139,21 @@ type Attempt struct {
 	UserAnswer      string  `json:"userAnswer"`
 	Rubric          *string `json:"rubric"`
 	ElapsedMS       int64   `json:"elapsedMs"`
+	// Key is the client's name for this answer, optional. The same key again in
+	// the same session is the same answer sent twice, and is kept once.
+	Key string `json:"key"`
+	// Snapshot is where the run stands once this answer is in, saved with it.
+	// Absent leaves the saved place alone. See SaveSnapshot.
+	Snapshot json.RawMessage `json:"snapshot"`
 }
 
 // RecordAttempt appends one attempt. Nothing here ever updates a row: a
 // correction is a new attempt, and the table is the source of every derived
 // number in the app.
+//
+// The place that follows from the answer is saved in the same transaction, so a
+// run is never picked up at a question whose answer is already recorded, nor
+// past one that is not.
 func (db *DB) RecordAttempt(ctx context.Context, a Attempt) (int64, error) {
 	if !ValidItemType(a.ItemType) {
 		return 0, fmt.Errorf("item type %q: %w", a.ItemType, ErrNotFound)
@@ -138,14 +173,39 @@ func (db *DB) RecordAttempt(ctx context.Context, a Attempt) (int64, error) {
 	// append-only, so a bad item reference is permanent noise in the one table
 	// every metric reads. The item table name comes from itemTables, never
 	// from the request, so concatenating it is safe.
-	res, err := db.ExecContext(ctx, `
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	key := nullable(a.Key)
+	if key != nil {
+		// Sent before, and only the reply was lost. The place is written again:
+		// a client whose page was closing sent what it had out of order, and
+		// going through it once more in order has to end at the last one.
+		var id int64
+		switch err := tx.QueryRowContext(ctx,
+			`SELECT id FROM attempts WHERE session_id = ? AND client_key = ?`,
+			a.SessionID, a.Key).Scan(&id); {
+		case err == nil:
+			if err := savePlace(ctx, tx, a); err != nil {
+				return 0, err
+			}
+			return id, tx.Commit()
+		case !errors.Is(err, sql.ErrNoRows):
+			return 0, fmt.Errorf("find attempt: %w", err)
+		}
+	}
+
+	res, err := tx.ExecContext(ctx, `
 		INSERT INTO attempts (session_id, item_type, item_id, stage, correct,
-		                      original_correct, user_answer, rubric_json, elapsed_ms)
-		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+		                      original_correct, user_answer, rubric_json, elapsed_ms, client_key)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 		WHERE EXISTS (SELECT 1 FROM sessions WHERE id = ? AND ended_at IS NULL)
 		  AND EXISTS (SELECT 1 FROM `+itemTables[a.ItemType]+` WHERE id = ?)`,
 		a.SessionID, a.ItemType, a.ItemID, a.Stage, a.Correct,
-		a.OriginalCorrect, a.UserAnswer, a.Rubric, a.ElapsedMS,
+		a.OriginalCorrect, a.UserAnswer, a.Rubric, a.ElapsedMS, key,
 		a.SessionID, a.ItemID)
 	if err != nil {
 		return 0, fmt.Errorf("record attempt: %w", err)
@@ -155,39 +215,41 @@ func (db *DB) RecordAttempt(ctx context.Context, a Attempt) (int64, error) {
 	} else if n == 0 {
 		// Nothing was written, so explaining why can safely take a second
 		// look: whatever it finds, the attempt was refused.
+		tx.Rollback()
 		return 0, db.whyNotRecorded(ctx, a)
 	}
-	return res.LastInsertId()
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	if err := savePlace(ctx, tx, a); err != nil {
+		return 0, err
+	}
+	return id, tx.Commit()
+}
+
+// savePlace writes the place that came with an attempt, if one did.
+func savePlace(ctx context.Context, tx *sql.Tx, a Attempt) error {
+	if len(a.Snapshot) == 0 {
+		return nil
+	}
+	_, err := saveSnapshot(ctx, tx, a.SessionID, a.Snapshot)
+	return err
 }
 
 // whyNotRecorded names the condition that kept an attempt out, as the
 // sentinel the API maps to a status code: a missing session or item is 404, a
 // closed session is 409.
 func (db *DB) whyNotRecorded(ctx context.Context, a Attempt) error {
-	var ended *string
-	switch err := db.QueryRowContext(ctx,
-		`SELECT ended_at FROM sessions WHERE id = ?`, a.SessionID).Scan(&ended); {
-	case errors.Is(err, sql.ErrNoRows):
-		return fmt.Errorf("session %d: %w", a.SessionID, ErrNotFound)
-	case err != nil:
+	if err := db.whyNotOpen(ctx, a.SessionID); err != nil {
 		return err
-	case ended != nil:
-		return fmt.Errorf("session %d: %w", a.SessionID, ErrSessionClosed)
 	}
 	return fmt.Errorf("%s %d: %w", a.ItemType, a.ItemID, ErrNotFound)
 }
 
-// SaveSnapshot overwrites the client's session state, so reloading the page
-// resumes at the same card.
-//
-// The snapshot is opaque JSON owned entirely by the frontend reducer. The
-// server deliberately does not interpret it: session flow is the client's
-// business, and parsing it here would mean two implementations of the same
-// state machine that could disagree.
-//
-// Snapshots are refused for ended sessions. There is nothing left to resume,
-// and accepting one would leave state behind that EndSession already cleared.
-func (db *DB) SaveSnapshot(ctx context.Context, sessionID int64, snapshot string) error {
+// whyNotOpen says what keeps a session from being written to, or nil if nothing
+// does.
+func (db *DB) whyNotOpen(ctx context.Context, sessionID int64) error {
 	var ended *string
 	switch err := db.QueryRowContext(ctx,
 		`SELECT ended_at FROM sessions WHERE id = ?`, sessionID).Scan(&ended); {
@@ -198,13 +260,45 @@ func (db *DB) SaveSnapshot(ctx context.Context, sessionID int64, snapshot string
 	case ended != nil:
 		return fmt.Errorf("session %d: %w", sessionID, ErrSessionClosed)
 	}
-
-	_, err := db.ExecContext(ctx,
-		`UPDATE sessions SET snapshot_json = ? WHERE id = ?`, snapshot, sessionID)
-	if err != nil {
-		return fmt.Errorf("save snapshot: %w", err)
-	}
 	return nil
+}
+
+// SaveSnapshot overwrites the client's session state, so reloading the page
+// resumes at the same card. A JSON null clears it: the run was given up for a
+// fresh start, and is not to be offered again.
+//
+// The snapshot is opaque JSON owned entirely by the frontend reducer. The
+// server deliberately does not interpret it: session flow is the client's
+// business, and parsing it here would mean two implementations of the same
+// state machine that could disagree.
+//
+// Snapshots are refused for ended sessions. There is nothing left to resume,
+// and accepting one would leave state behind that EndSession already cleared.
+func (db *DB) SaveSnapshot(ctx context.Context, sessionID int64, snapshot string) error {
+	saved, err := saveSnapshot(ctx, db, sessionID, []byte(snapshot))
+	if err != nil || saved {
+		return err
+	}
+	return db.whyNotOpen(ctx, sessionID)
+}
+
+// saveSnapshot reports whether the session was there and still open. One
+// statement, for the same reason as RecordAttempt: a session ended in another
+// tab between a check and the write would get its snapshot back.
+func saveSnapshot(ctx context.Context, q interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, sessionID int64, snapshot []byte) (bool, error) {
+	var value any
+	if !bytes.Equal(bytes.TrimSpace(snapshot), []byte("null")) {
+		value = string(snapshot)
+	}
+	res, err := q.ExecContext(ctx,
+		`UPDATE sessions SET snapshot_json = ? WHERE id = ? AND ended_at IS NULL`, value, sessionID)
+	if err != nil {
+		return false, fmt.Errorf("save snapshot: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // Snapshot returns the stored client state for a session, or "" if there is
@@ -224,16 +318,55 @@ func (db *DB) Snapshot(ctx context.Context, sessionID int64) (string, error) {
 	return *snapshot, nil
 }
 
-// OpenSession reports the most recently started session that has not ended, so
-// the app can offer to resume on startup. Returns 0 when there is none.
-func (db *DB) OpenSession(ctx context.Context) (int64, error) {
-	var id int64
-	err := db.QueryRowContext(ctx,
-		`SELECT id FROM sessions WHERE ended_at IS NULL ORDER BY started_at DESC, id DESC LIMIT 1`).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
+// ResumeFor is how long after its last answer a run can still be picked up.
+// Two weeks covers a missed week of class. Past that, "typed correctly" was too
+// long ago to call a word known, and half a run then with half now would share
+// one score.
+const ResumeFor = 14 * 24 * time.Hour
+
+// OpenRun is a run that was left part way, with the place to pick it up from.
+type OpenRun struct {
+	SessionID int64           `json:"sessionId"`
+	Mode      string          `json:"mode"`
+	Snapshot  json.RawMessage `json:"snapshot"`
+}
+
+// OpenRuns returns the runs that can be picked up, at most one per mode: those
+// of a chapter's modules, or, with chapterID nil, of practice for one skill
+// ("" for practice of whatever is weakest).
+//
+// Only the newest session of each mode is ever offered. A run is superseded by
+// any later one, finished or not, so runs left behind need no tidying up and
+// one from last month cannot surface after this week's was finished. They stay
+// open for good, and that is right: their answers count toward skills, weak
+// spots and the calendar like any others, while ending them would put a score
+// on part of a lesson, and "100%, clean run" on two cards.
+func (db *DB) OpenRuns(ctx context.Context, chapterID *int64, skill string) ([]OpenRun, error) {
+	since := time.Now().UTC().Add(-ResumeFor).Format("2006-01-02T15:04:05.000Z")
+	rows, err := db.QueryContext(ctx, `
+		SELECT s.id, s.mode, s.snapshot_json
+		FROM sessions s
+		WHERE s.id IN (SELECT MAX(id) FROM sessions WHERE chapter_id IS ? AND skill IS ? GROUP BY mode)
+		  AND s.ended_at IS NULL
+		  AND s.snapshot_json IS NOT NULL
+		  AND (SELECT MAX(created_at) FROM attempts WHERE session_id = s.id) >= ?
+		ORDER BY s.id`, chapterID, nullable(skill), since)
+	if err != nil {
+		return nil, fmt.Errorf("query open runs: %w", err)
 	}
-	return id, err
+	defer rows.Close()
+
+	runs := []OpenRun{}
+	for rows.Next() {
+		var r OpenRun
+		var snapshot string
+		if err := rows.Scan(&r.SessionID, &r.Mode, &snapshot); err != nil {
+			return nil, err
+		}
+		r.Snapshot = json.RawMessage(snapshot)
+		runs = append(runs, r)
+	}
+	return runs, rows.Err()
 }
 
 // sessionScoreSQL is a session's score: the mean over its items of how each one

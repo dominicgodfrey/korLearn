@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
 import { acceptedForms, spokenText } from "../answers";
@@ -11,7 +11,7 @@ import {
   type PracticeStep,
   type SkillMastery,
 } from "../api";
-import { SpeakButton, useSpeech } from "../components/Module";
+import { PickedUpNote, SpeakButton, useSpeech } from "../components/Module";
 import {
   BackLink,
   DocTitle,
@@ -23,12 +23,59 @@ import {
   secondaryButton,
   StepButton,
 } from "../components/Page";
-import { PromptExtras } from "../components/PromptExtras";
+import { canAsk, PromptExtras } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
 import { REASON_LABEL, STATUS_COLOR, STATUS_LABEL, pctText, statusText } from "../skillUi";
 import { isSecondClick, useStep } from "../step";
-import { langOf, useSession, useStopwatch } from "../study";
+import {
+  practiceCards,
+  practiceKey,
+  restorePractice,
+  type Mark,
+  type PracticeCard,
+  type PracticePlace,
+} from "../place";
+import { findRun, langOf, refreshProgress, useLine, useStopwatch, type Pickup } from "../study";
 import { Matching } from "./GrammarPage";
+
+/** A session to run: its steps, and the saved place it goes on from, if any. */
+interface Plan {
+  steps: PracticeStep[];
+  saved: Pickup<PracticePlace>["saved"];
+}
+
+/** The session left part way, its items read again, or a new one. */
+async function planSession(skill: string | undefined, audio: boolean): Promise<Plan> {
+  const saved = await findRun<PracticePlace>({ mode: "skill_practice", skill });
+  const kept = saved && restorePractice(saved.state, await liveItems(saved.state, audio));
+  if (kept) {
+    const state = placeOf(kept.steps, kept.marks);
+    return { steps: kept.steps, saved: { sessionId: saved.sessionId, state } };
+  }
+  return { steps: (await api.practice(skill, audio)).steps, saved: null };
+}
+
+/** What can drill each step of a saved session now; nothing, for a skill gone since. */
+function liveItems({ steps }: PracticePlace, audio: boolean): Promise<PracticeItem[][]> {
+  return Promise.all(
+    steps.map(async ({ skill }) => {
+      try {
+        return (await api.skillPractice(skill)).filter((i) => canAsk(i.payload, audio));
+      } catch (e) {
+        if (isNotFound(e)) return [];
+        throw e;
+      }
+    }),
+  );
+}
+
+function placeOf(steps: PracticeStep[], marks: Mark[]): PracticePlace {
+  return {
+    steps: steps.map(({ items: _, ...step }) => step),
+    items: practiceCards(steps).map(practiceKey),
+    marks,
+  };
+}
 
 /**
  * Targeted practice. Without ?skill= it drills the diagnosis: root causes
@@ -36,7 +83,8 @@ import { Matching } from "./GrammarPage";
  * on whether fixing the root helped. With ?skill= it drills toward that skill,
  * its shaky prerequisites first.
  *
- * Items come from every lesson, so the session belongs to no chapter.
+ * Items come from every lesson, so the session belongs to no chapter. One left
+ * part way is picked up at its next question, each skill's on its own.
  */
 export function PracticePage() {
   const [params] = useSearchParams();
@@ -52,7 +100,7 @@ export function PracticePage() {
   const speech = useSpeech();
   const plan = useQuery({
     queryKey: ["practice", skill ?? "", round, speech.available],
-    queryFn: () => api.practice(skill, speech.available),
+    queryFn: () => planSession(skill, speech.available),
     enabled: speech.known,
     // A plan is a snapshot of the diagnosis at the moment you start; it must
     // not re-plan under you as your answers change the estimates.
@@ -64,8 +112,10 @@ export function PracticePage() {
   const planKey = `${skill ?? ""}:${round}`;
   // The steps are kept as they were when it started, so audio coming or going
   // mid-run cannot shift the items under the one on screen.
-  const [run, setRun] = useState<{ key: string; steps: PracticeStep[] } | null>(null);
+  const [run, setRun] = useState<(Plan & { key: string }) | null>(null);
   const started = run?.key === planKey;
+  // A session picked up was started already, so it goes straight to its question.
+  if (!started && plan.data?.saved) setRun({ ...plan.data, key: planKey });
 
   if (isNotFound(plan.error)) {
     return (
@@ -96,13 +146,19 @@ export function PracticePage() {
         </>
       )}
       {started ? (
-        <Run key={planKey} steps={run.steps} onAgain={() => setAgain((n) => n + 1)} />
+        <Run
+          key={planKey}
+          steps={run.steps}
+          saved={run.saved}
+          skill={skill}
+          onAgain={() => setAgain((n) => n + 1)}
+        />
       ) : (
         plan.data && (
           <Intro
             steps={plan.data.steps}
             focused={!!skill}
-            onStart={() => setRun({ key: planKey, steps: plan.data.steps })}
+            onStart={() => setRun({ ...plan.data, key: planKey })}
           />
         )
       )}
@@ -197,19 +253,23 @@ function Intro({
   );
 }
 
-interface Card {
-  step: number;
-  item: PracticeItem;
-}
-
-function Run({ steps, onAgain }: { steps: PracticeStep[]; onAgain: () => void }) {
-  const cards = useMemo<Card[]>(
-    () => steps.flatMap((s, step) => s.items.map((item) => ({ step, item }))),
-    [steps],
+function Run({
+  steps,
+  saved,
+  skill,
+  onAgain,
+}: Plan & {
+  skill: string | undefined;
+  /** Shows a new session, once this one is finished or given up. */
+  onAgain: () => void;
+}) {
+  const run = useLine(
+    { mode: "skill_practice", skill },
+    { saved, restart: onAgain },
+    practiceCards(steps),
+    { keyOf: practiceKey, extra: { steps: placeOf(steps, []).steps } },
   );
-  const [i, setI] = useState(0);
-  const [results, setResults] = useState<boolean[]>([]);
-  const { record, finish, error } = useSession(null, "skill_practice");
+  const { items: cards, index: i, error } = run;
   const clock = useStopwatch();
 
   if (i >= cards.length) {
@@ -217,8 +277,8 @@ function Run({ steps, onAgain }: { steps: PracticeStep[]; onAgain: () => void })
       <Done
         steps={steps}
         cards={cards}
-        results={results}
-        finish={finish}
+        results={run.marks}
+        finish={run.finish}
         error={error}
         onAgain={onAgain}
       />
@@ -229,7 +289,7 @@ function Run({ steps, onAgain }: { steps: PracticeStep[]; onAgain: () => void })
   const s = steps[step]!;
 
   const answer = (correct: boolean, typed: string, graderSaid: boolean) => {
-    void record({
+    run.answer({
       itemType: item.itemType,
       itemId: item.itemId,
       stage: item.kind === "matching" ? "mc" : "typed",
@@ -238,9 +298,7 @@ function Run({ steps, onAgain }: { steps: PracticeStep[]; onAgain: () => void })
       userAnswer: typed,
       elapsedMs: clock.elapsed(),
     });
-    setResults((r) => [...r, correct]);
     clock.reset();
-    setI((n) => n + 1);
   };
 
   return (
@@ -262,6 +320,7 @@ function Run({ steps, onAgain }: { steps: PracticeStep[]; onAgain: () => void })
       </div>
       <p className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">
         {i + 1} of {cards.length}
+        <PickedUpNote run={run.pickedUp} />
       </p>
       <SaveError error={error} className="mt-3" />
       <StepTrack steps={steps} current={step} />
@@ -373,8 +432,8 @@ function Done({
   onAgain,
 }: {
   steps: PracticeStep[];
-  cards: Card[];
-  results: boolean[];
+  cards: PracticeCard[];
+  results: Mark[];
   finish: () => Promise<unknown>;
   error: unknown;
   onAgain: () => void;
@@ -390,8 +449,7 @@ function Done({
     let live = true;
     void (async () => {
       await finish();
-      // Everything but the plan itself, which must stay the one you just ran.
-      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "practice" });
+      await refreshProgress(qc);
       try {
         const m = await api.skills();
         if (live) setAfter(new Map(m.skills.map((s) => [s.id, s.mastery])));

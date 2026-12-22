@@ -92,6 +92,22 @@ func (s *Server) skillItems(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, items)
 }
 
+// skillPracticeItems returns every item that can drill a skill, ready to be
+// asked. A practice session picked up again is rebuilt from these: it was
+// planned from a diagnosis that has moved since, so the client keeps the plan
+// and reads what each item says now.
+func (s *Server) skillPracticeItems(w http.ResponseWriter, r *http.Request) {
+	if !s.requireSkill(w, r) {
+		return
+	}
+	items, err := s.db.SkillPracticeItems(r.Context(), r.PathValue("slug"))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read practice items", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
 // PracticeStep is one skill in a practice session, with the items chosen for
 // it.
 type PracticeStep struct {
