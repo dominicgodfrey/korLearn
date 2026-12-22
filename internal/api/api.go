@@ -91,8 +91,6 @@ func (s *Server) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/tts", s.speak)
 	mux.HandleFunc("POST /api/grade", s.grade)
 	mux.HandleFunc("GET /api/stats/chapters", s.chapterGrades)
-	mux.HandleFunc("GET /api/stats/weak", s.weakItems)
-	mux.HandleFunc("GET /api/stats/grammar", s.weakGrammar)
 	mux.HandleFunc("GET /api/stats/calendar", s.calendar)
 	mux.HandleFunc("GET /api/stats/can", s.can)
 	mux.HandleFunc("GET /api/chapters/{id}/trend", s.chapterTrend)

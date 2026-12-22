@@ -13,7 +13,6 @@ type fixture struct {
 	db       *store.DB
 	stats    *Stats
 	chapter  int64
-	question int64
 	vocab    []int64
 	t        *testing.T
 }
@@ -53,9 +52,6 @@ func newFixture(t *testing.T, words ...string) *fixture {
 	if err := db.QueryRow(`SELECT id FROM chapters`).Scan(&f.chapter); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.QueryRow(`SELECT id FROM passage_questions`).Scan(&f.question); err != nil {
-		t.Fatal(err)
-	}
 	rows, err := db.Query(`SELECT id FROM vocab ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)
@@ -93,30 +89,6 @@ func (f *fixture) session(items []int64, results []bool) *float64 {
 		f.t.Fatal(err)
 	}
 	return res.Score
-}
-
-// exerciseSession records one first-try verdict on the fixture's exercise and
-// closes the session.
-func (f *fixture) exerciseSession(correct bool) {
-	f.t.Helper()
-	ctx := context.Background()
-	var exerciseID int64
-	if err := f.db.QueryRow(`SELECT id FROM exercises`).Scan(&exerciseID); err != nil {
-		f.t.Fatal(err)
-	}
-	id, err := f.db.CreateSession(ctx, &f.chapter, store.ModeGrammar)
-	if err != nil {
-		f.t.Fatal(err)
-	}
-	if _, err := f.db.RecordAttempt(ctx, store.Attempt{
-		SessionID: id, ItemType: store.ItemExercise, ItemID: exerciseID,
-		Stage: store.StageTyped, Correct: correct, OriginalCorrect: correct,
-	}); err != nil {
-		f.t.Fatal(err)
-	}
-	if _, err := f.db.EndSession(ctx, id); err != nil {
-		f.t.Fatal(err)
-	}
 }
 
 func TestChapterGrades(t *testing.T) {
@@ -224,192 +196,6 @@ func TestChapterTrendIsChronological(t *testing.T) {
 	}
 }
 
-func TestWeakItemsRankWorstFirst(t *testing.T) {
-	f := newFixture(t, "하나", "둘", "셋")
-	// 하나 right every time, 둘 wrong every time.
-	f.session(f.vocab, []bool{true, false, true})
-	f.session(f.vocab, []bool{true, false, true})
-
-	// 셋 is missed once in three, so it ranks after 둘.
-	f.session(f.vocab, []bool{true, false, false})
-
-	items, err := f.stats.WeakItems(context.Background(), 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(items) != 2 {
-		t.Fatalf("got %d items, want 2 (하나 was never missed)", len(items))
-	}
-	if items[0].Label != "둘" || items[1].Label != "셋" {
-		t.Errorf("ranking = %q, %q; want 둘 then 셋", items[0].Label, items[1].Label)
-	}
-	if items[0].Accuracy != 0 {
-		t.Errorf("accuracy of 둘 = %v, want 0", items[0].Accuracy)
-	}
-	if items[0].Attempts != 3 {
-		t.Errorf("attempts = %d, want 3", items[0].Attempts)
-	}
-	if items[0].LastMissedAt == nil {
-		t.Error("lastMissedAt is nil for an always-missed item")
-	}
-}
-
-// An item answered right every time is not a weakness. Listing it would pad a
-// short "trouble spots" list with the user's strongest words.
-func TestWeakListsOmitItemsNeverMissed(t *testing.T) {
-	f := newFixture(t, "하나")
-	ctx := context.Background()
-	f.session(f.vocab, []bool{true})
-	f.exerciseSession(true)
-
-	items, err := f.stats.WeakItems(ctx, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(items) != 0 {
-		t.Errorf("weak items = %+v, want none: nothing was missed", items)
-	}
-
-	points, err := f.stats.WeakGrammarPoints(ctx, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(points) != 0 {
-		t.Errorf("weak grammar = %+v, want none: nothing was missed", points)
-	}
-}
-
-// Deleting a lesson file retires its chapter. Its words and grammar must leave
-// the weakness lists with it, even though the misses are still on record.
-func TestWeakListsExcludeRetiredChapters(t *testing.T) {
-	f := newFixture(t, "하나")
-	ctx := context.Background()
-	f.session(f.vocab, []bool{false})
-	f.exerciseSession(false)
-
-	// The chapter is retired directly, without touching its children, so this
-	// holds even if the loader ever stops cascading retirement.
-	if _, err := f.db.Exec(`UPDATE chapters SET retired_at = '2026-01-01T00:00:00.000Z'`); err != nil {
-		t.Fatal(err)
-	}
-
-	items, err := f.stats.WeakItems(ctx, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(items) != 0 {
-		t.Errorf("weak items = %+v, want none from a retired chapter", items)
-	}
-	points, err := f.stats.WeakGrammarPoints(ctx, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(points) != 0 {
-		t.Errorf("weak grammar = %+v, want none from a retired chapter", points)
-	}
-}
-
-// Re-drilling an item until it is right must not improve its weakness score,
-// exactly as it does not improve the session score.
-func TestWeakItemsUseFirstAttemptOnly(t *testing.T) {
-	f := newFixture(t, "하나")
-	ctx := context.Background()
-
-	id, err := f.db.CreateSession(ctx, &f.chapter, "vocab_flip")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, correct := range []bool{false, true, true, true} {
-		if _, err := f.db.RecordAttempt(ctx, store.Attempt{
-			SessionID: id, ItemType: store.ItemVocab, ItemID: f.vocab[0],
-			Stage: store.StageMC, Correct: correct, OriginalCorrect: correct,
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := f.db.EndSession(ctx, id); err != nil {
-		t.Fatal(err)
-	}
-
-	items, err := f.stats.WeakItems(ctx, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(items) != 1 {
-		t.Fatalf("got %d items, want 1", len(items))
-	}
-	if items[0].Accuracy != 0 {
-		t.Errorf("accuracy = %v, want 0 — only the first attempt counts", items[0].Accuracy)
-	}
-	if items[0].Attempts != 1 {
-		t.Errorf("attempts = %d, want 1 (one session, one first try)", items[0].Attempts)
-	}
-}
-
-// Weakness advice you cannot act on is worse than none.
-func TestWeakItemsExcludeRetiredContent(t *testing.T) {
-	f := newFixture(t, "하나", "둘")
-	f.session(f.vocab, []bool{true, false})
-
-	// 둘 is dropped from the lesson.
-	reduced := seed.Lesson{
-		SchemaVersion: seed.SchemaVersion,
-		Book:          "Fixture Book",
-		LessonNo:      1,
-		Position:      1,
-		Title:         "Fixture",
-		Vocab:         []seed.Vocab{{Korean: "하나", English: []string{"one"}, POS: "noun"}},
-	}
-	if err := f.db.LoadLessons(context.Background(), []seed.Lesson{reduced}); err != nil {
-		t.Fatal(err)
-	}
-
-	items, err := f.stats.WeakItems(context.Background(), 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, it := range items {
-		if it.Label == "둘" {
-			t.Error("retired content appears in the weakness ranking")
-		}
-	}
-}
-
-func TestWeakGrammarPoints(t *testing.T) {
-	f := newFixture(t, "하나")
-	ctx := context.Background()
-
-	var exerciseID int64
-	if err := f.db.QueryRow(`SELECT id FROM exercises`).Scan(&exerciseID); err != nil {
-		t.Fatal(err)
-	}
-
-	id, err := f.db.CreateSession(ctx, &f.chapter, "grammar")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.db.RecordAttempt(ctx, store.Attempt{
-		SessionID: id, ItemType: store.ItemExercise, ItemID: exerciseID,
-		Stage: store.StageTyped, Correct: false, OriginalCorrect: false,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.db.EndSession(ctx, id); err != nil {
-		t.Fatal(err)
-	}
-
-	points, err := f.stats.WeakGrammarPoints(ctx, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(points) != 1 {
-		t.Fatalf("got %d grammar points, want 1", len(points))
-	}
-	if points[0].Slug != "fx" || points[0].Accuracy != 0 {
-		t.Errorf("got %+v, want slug fx with accuracy 0", points[0])
-	}
-}
-
 func TestCalendar(t *testing.T) {
 	f := newFixture(t, "하나", "둘")
 	f.session(f.vocab, []bool{true, false})
@@ -474,49 +260,6 @@ func TestCalendarRangeFilter(t *testing.T) {
 	}
 	if len(days) != 0 {
 		t.Errorf("got %d days in an empty range, want 0", len(days))
-	}
-}
-
-// Comprehension attempts point at passage_questions, not at passages. Joining
-// the wrong table gives every one of them an empty label and a chapter id
-// borrowed from an unrelated passage, which is the kind of wrong that looks
-// plausible on screen.
-func TestWeakItemsLabelPassageQuestions(t *testing.T) {
-	f := newFixture(t, "하나")
-	ctx := context.Background()
-
-	id, err := f.db.CreateSession(ctx, &f.chapter, store.ModeComprehension)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.db.RecordAttempt(ctx, store.Attempt{
-		SessionID: id, ItemType: store.ItemPassageQuestion, ItemID: f.question,
-		Stage: store.StageTyped, Correct: false, OriginalCorrect: false,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.db.EndSession(ctx, id); err != nil {
-		t.Fatal(err)
-	}
-
-	items, err := f.stats.WeakItems(ctx, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var found *WeakItem
-	for i := range items {
-		if items[i].ItemType == store.ItemPassageQuestion {
-			found = &items[i]
-		}
-	}
-	if found == nil {
-		t.Fatal("the missed question is not in the weak list")
-	}
-	if found.Label != "질문이에요?" {
-		t.Errorf("label = %q, want the question text", found.Label)
-	}
-	if found.ChapterID != f.chapter {
-		t.Errorf("chapterId = %d, want %d", found.ChapterID, f.chapter)
 	}
 }
 
@@ -634,18 +377,6 @@ func TestMisspellingEveryWordReadsHalfEverywhere(t *testing.T) {
 	if d := days[0]; d.Items != 2 || d.Correct != 1 || d.Accuracy != *score || d.Attempts != 8 {
 		t.Errorf("day = %+v, want 8 answers on 2 items, half right", d)
 	}
-	weak, err := f.stats.WeakItems(ctx, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(weak) != 2 {
-		t.Fatalf("%d weak items, want both misspelled words", len(weak))
-	}
-	for _, w := range weak {
-		if w.Attempts != 2 || w.Correct != 1 || w.Accuracy != *score || w.LastMissedAt == nil {
-			t.Errorf("weak item = %+v, want 1 of 2", w)
-		}
-	}
 }
 
 // A day is scored like a session: each item counts the same, however many steps
@@ -680,8 +411,8 @@ func TestCalendarScoresLikeASession(t *testing.T) {
 	}
 }
 
-// A run left open has no score, but its misses were still misses.
-func TestUnfinishedRunCountsItsMissesNotItsScore(t *testing.T) {
+// A run left open has no score, whatever was answered in it.
+func TestUnfinishedRunHasNoScore(t *testing.T) {
 	f := newFixture(t, "하나")
 	ctx := context.Background()
 	f.learn(false)
@@ -692,12 +423,5 @@ func TestUnfinishedRunCountsItsMissesNotItsScore(t *testing.T) {
 	}
 	if grades[0].Sessions != 0 || grades[0].AverageScore != nil {
 		t.Errorf("grade = %+v, want none from an open session", grades[0])
-	}
-	weak, err := f.stats.WeakItems(ctx, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(weak) != 1 || weak[0].Correct != 1 || weak[0].Attempts != 2 {
-		t.Errorf("weak items = %+v, want the misspelled word at 1 of 2", weak)
 	}
 }

@@ -73,28 +73,6 @@ func TestChapterTrendEndpoint(t *testing.T) {
 	}
 }
 
-func TestWeakItemsEndpoint(t *testing.T) {
-	srv, _ := newTestServer(t)
-	completeSession(t, srv)
-
-	var items []stats.WeakItem
-	if code := get(t, srv, "/api/stats/weak", &items); code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", code)
-	}
-	// 하나 was answered right, so it is not a weakness and is not listed.
-	if len(items) != 1 {
-		t.Fatalf("got %d items, want 1", len(items))
-	}
-	if items[0].Label != "둘" || items[0].Accuracy != 0 {
-		t.Errorf("worst item = %+v, want 둘 at accuracy 0", items[0])
-	}
-
-	// A junk limit must not fail the dashboard.
-	if code := get(t, srv, "/api/stats/weak?limit=abc", nil); code != http.StatusOK {
-		t.Errorf("malformed limit status = %d, want 200", code)
-	}
-}
-
 func TestCalendarEndpoint(t *testing.T) {
 	srv, _ := newTestServer(t)
 	completeSession(t, srv)
@@ -115,7 +93,7 @@ func TestCalendarEndpoint(t *testing.T) {
 func TestStatsEmptyCollectionsAreArrays(t *testing.T) {
 	srv, _ := newTestServer(t)
 
-	for _, path := range []string{"/api/stats/weak", "/api/stats/grammar", "/api/stats/calendar"} {
+	for _, path := range []string{"/api/stats/calendar"} {
 		t.Run(path, func(t *testing.T) {
 			var raw json.RawMessage
 			if code := get(t, srv, path, &raw); code != http.StatusOK {
