@@ -1,0 +1,107 @@
+import { useSyncExternalStore } from "react";
+
+import { api } from "./api";
+
+/**
+ * Everything that makes a sound goes through here, so there is only ever one
+ * sound: starting another, or leaving the screen, stops the one playing.
+ */
+let stopCurrent: (() => void) | null = null;
+
+/** Stops whatever is playing. */
+export function stopAudio() {
+  stopCurrent?.();
+  stopCurrent = null;
+}
+
+const synth = (): SpeechSynthesis | undefined =>
+  typeof window === "undefined" ? undefined : window.speechSynthesis;
+
+const koreanVoice = () => synth()?.getVoices().find((v) => v.lang.toLowerCase().startsWith("ko"));
+
+// Browsers may list their voices a moment after the page loads. Until they
+// do, or this long has passed, whether one speaks Korean is unknown.
+const VOICE_WAIT_MS = 1000;
+let waited = false;
+
+function subscribe(onChange: () => void) {
+  const s = synth();
+  s?.addEventListener?.("voiceschanged", onChange);
+  const timer = waited
+    ? undefined
+    : window.setTimeout(() => {
+        waited = true;
+        onChange();
+      }, VOICE_WAIT_MS);
+  return () => {
+    s?.removeEventListener?.("voiceschanged", onChange);
+    window.clearTimeout(timer);
+  };
+}
+
+type VoiceState = "yes" | "no" | "unknown";
+
+function voiceState(): VoiceState {
+  const s = synth();
+  if (!s) return "no";
+  if (koreanVoice()) return "yes";
+  // A list with other voices in it has loaded; there is just no Korean one.
+  return waited || s.getVoices().length > 0 ? "no" : "unknown";
+}
+
+/**
+ * Whether the browser itself can speak Korean. Having speech synthesis is not
+ * enough: with no Korean voice installed it stays silent, or reads Hangul in
+ * an English voice, and reports success either way.
+ */
+export function useKoreanVoice(): VoiceState {
+  return useSyncExternalStore(subscribe, voiceState);
+}
+
+/**
+ * Plays Korean text: the server's clip when it can give one, otherwise the
+ * browser's own Korean voice. Resolves false when neither could speak.
+ *
+ * Pass `sidecar: false` when the health check already says the server has no
+ * audio, to skip a request that would only fail. The server itself remembers
+ * an unreachable sidecar and still serves its cached clips, so one failure
+ * here says nothing about the next word.
+ */
+export function speak(text: string, { sidecar = true }: { sidecar?: boolean } = {}): Promise<boolean> {
+  stopAudio();
+  const browser = () => {
+    const s = synth();
+    const voice = koreanVoice();
+    if (!s || !voice) return false;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "ko-KR";
+    u.rate = 0.85;
+    u.voice = voice;
+    s.cancel();
+    s.speak(u);
+    stopCurrent = () => s.cancel();
+    return true;
+  };
+  if (!sidecar) return Promise.resolve(browser());
+
+  return new Promise((resolve) => {
+    const audio = new Audio(api.ttsURL(text));
+    let settled = false;
+    const settle = (result: () => boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(result());
+    };
+    // Settled before pausing: stopping a clip that is still loading rejects
+    // its play(), which would otherwise start the browser voice in its place.
+    stopCurrent = () => {
+      settle(() => true);
+      audio.pause();
+    };
+    audio.onerror = () => settle(browser);
+    audio.play().then(
+      () => settle(() => true),
+      () => settle(browser),
+    );
+  });
+}

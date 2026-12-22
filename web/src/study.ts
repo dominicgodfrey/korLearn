@@ -2,50 +2,6 @@ import { useCallback, useRef, useState } from "react";
 
 import { api, ApiError, type AttemptInput, type SessionMode } from "./api";
 
-/**
- * Normalize a typed answer before comparing it.
- *
- * Unicode NFC first and always: Hangul has composed and decomposed forms that
- * look identical and compare unequal, and a Korean IME does not always agree
- * with a seed file about which to emit. Then the differences that are not
- * mistakes — surrounding space, doubled space, a trailing full stop the prompt
- * did not ask for.
- */
-export function normalize(text: string): string {
-  return text
-    .normalize("NFC")
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/[.!?﹒。．！？]+$/u, "")
-    .trim();
-}
-
-/** Whether a typed answer matches any accepted answer. */
-export function isCorrect(typed: string, accepted: string[]): boolean {
-  const got = normalize(typed);
-  return got !== "" && accepted.some((a) => normalize(a) === got);
-}
-
-/**
- * The forms a typed Korean answer may take. A seed entry like "은/는" lists
- * alternatives, and either one alone — or the pair as written — is right.
- */
-export function acceptedForms(korean: string): string[] {
-  const forms = [korean, ...korean.split("/")].map((f) => f.trim()).filter(Boolean);
-  // A part in parentheses is optional: "눈(이) 오다" accepts 눈이 오다 and
-  // 눈 오다, and "식사(하다)" accepts 식사하다 and 식사.
-  const expanded = forms.flatMap((f) =>
-    /\([^()]+\)/.test(f)
-      ? [
-          f,
-          f.replace(/\(([^()]+)\)/g, "$1"),
-          f.replace(/\([^()]+\)/g, "").replace(/\s+/g, " ").trim(),
-        ]
-      : [f],
-  );
-  return [...new Set(expanded.filter(Boolean))];
-}
-
 /** Whether a string contains Hangul, so it can be marked lang="ko". */
 export function hasHangul(text: string): boolean {
   return /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(text);
@@ -71,27 +27,6 @@ export function shuffle<T>(items: readonly T[]): T[] {
 }
 
 /**
- * Pick `count` wrong options for a multiple-choice question.
- *
- * `pool` must already be scoped to the unlocked lexicon — a distractor from a
- * later chapter teaches that chapter. Duplicates of the answer are removed
- * rather than merely skipped: two identical options make the question
- * unanswerable, and Korean glosses repeat across a chapter more than you would
- * expect ("student" and "college student" both gloss to something similar).
- */
-export function distractors(answer: string, pool: string[], count: number): string[] {
-  // Compared normalized, returned as written: "Mr." and "Mr" are the same
-  // option, but the one shown should keep its full stop.
-  const byKey = new Map<string, string>();
-  for (const option of pool) {
-    const key = normalize(option);
-    if (key !== "" && !byKey.has(key)) byKey.set(key, option);
-  }
-  byKey.delete(normalize(answer));
-  return shuffle([...byKey.values()]).slice(0, count);
-}
-
-/**
  * A study session, created lazily on the first attempt.
  *
  * Lazily on purpose: opening a module and backing out should leave nothing
@@ -114,11 +49,19 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
 
   const ensure = useCallback(() => {
     if (!starting.current) {
-      starting.current = api.startSession(chapterId, mode).then((r) => {
-        id.current = r.id;
-        setSessionId(r.id);
-        return r.id;
-      });
+      starting.current = api.startSession(chapterId, mode).then(
+        (r) => {
+          id.current = r.id;
+          setSessionId(r.id);
+          return r.id;
+        },
+        (e) => {
+          // Forget the failed start, so the next answer tries again instead of
+          // being lost to the same rejection for the rest of the run.
+          starting.current = null;
+          throw e;
+        },
+      );
     }
     return starting.current;
   }, [chapterId, mode]);

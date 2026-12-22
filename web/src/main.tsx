@@ -1,9 +1,16 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createBrowserRouter, RouterProvider } from "react-router";
+import {
+  createBrowserRouter,
+  Outlet,
+  RouterProvider,
+  ScrollRestoration,
+  useLocation,
+} from "react-router";
 
 import "./index.css";
+import { stopAudio } from "./audio";
 import { NotFoundPage, RouteErrorPage } from "./components/Page";
 import { healthQuery } from "./health";
 import { ChaptersPage } from "./pages/ChaptersPage";
@@ -24,6 +31,10 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
+      // The server is this same machine. By default a query waits for the
+      // network to come back, so losing Wi-Fi left every new screen on
+      // "Loading…" with the app running fine beside it.
+      networkMode: "always",
       // A missing chapter will still be missing a second later; only retry
       // what might be transient, so "not found" shows at once.
       retry: (failures, error) => !isNotFound(error) && failures < 1,
@@ -35,10 +46,24 @@ const queryClient = new QueryClient({
 // background services are up before the first screen that needs them.
 void queryClient.prefetchQuery(healthQuery);
 
+/** What every screen shares: a fresh start at the top, and silence. */
+function Screen() {
+  const { pathname } = useLocation();
+  // A passage still being read must not follow you to the next screen.
+  useEffect(() => stopAudio, [pathname]);
+  return (
+    <>
+      <ScrollRestoration />
+      <Outlet />
+    </>
+  );
+}
+
 // Every route sits under one pathless parent so a screen that throws, or an
 // address that matches nothing, still renders inside the app's own shell.
 const router = createBrowserRouter([
   {
+    element: <Screen />,
     errorElement: <RouteErrorPage />,
     children: [
       { path: "/", element: <ChaptersPage /> },

@@ -21,7 +21,7 @@ export function VocabListPage() {
     <ModuleFrame
       chapterId={chapterId}
       loading={isPending}
-      error={error}
+      error={data ? null : error}
       empty={data && data.length === 0 ? "This chapter has no vocabulary yet." : undefined}
     >
       <DocTitle page="Word list" />

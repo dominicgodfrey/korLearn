@@ -1,18 +1,18 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 
+import { spokenText } from "../answers";
 import { api, type Exercise, type GrammarPoint } from "../api";
-import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
+import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton, useSpeech } from "../components/Module";
 import {
   eyebrow,
   isChapterId,
   primaryButton,
-  secondaryButton,
-  textField,
 } from "../components/Page";
-import { PromptExtras } from "../components/PromptExtras";
-import { hasHangul, isCorrect, shuffle, useSession, useStopwatch } from "../study";
+import { canAsk, PromptExtras } from "../components/PromptExtras";
+import { TypedAnswer } from "../components/TypedAnswer";
+import { hasHangul, shuffle, useSession, useStopwatch } from "../study";
 
 /**
  * One step of the module: either a point's explanation and worked example, or
@@ -67,16 +67,20 @@ export function GrammarPage() {
     ],
   });
 
+  const speech = useSpeech();
   const steps = useMemo(
-    () => (grammar.data && exercises.data ? plan(grammar.data, exercises.data) : []),
-    [grammar.data, exercises.data],
+    () =>
+      grammar.data && exercises.data
+        ? plan(grammar.data, exercises.data.filter((e) => canAsk(e.payload, speech.available)))
+        : [],
+    [grammar.data, exercises.data, speech.available],
   );
 
   return (
     <ModuleFrame
       chapterId={chapterId}
-      loading={grammar.isPending || exercises.isPending}
-      error={grammar.error ?? exercises.error}
+      loading={grammar.isPending || exercises.isPending || !speech.known}
+      error={(!grammar.data && grammar.error) || (!exercises.data && exercises.error) || null}
       empty={
         grammar.data && exercises.data && steps.length === 0
           ? "This chapter has no grammar points or exercises yet."
@@ -88,7 +92,10 @@ export function GrammarPage() {
   );
 }
 
-function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
+function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }) {
+  // The plan as it stood at the start: audio coming or going mid-run must not
+  // shift the list under the question on screen.
+  const [steps] = useState(planned);
   const [index, setIndex] = useState(0);
   const [right, setRight] = useState(0);
   const [asked, setAsked] = useState(0);
@@ -146,6 +153,7 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
         <FillBlank
           key={step.exercise.id}
           exercise={step.exercise}
+          chapterId={chapterId}
           onDone={(correct, typed, graderSaid) =>
             answered(step.exercise, correct, typed, graderSaid)
           }
@@ -156,6 +164,7 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
 }
 
 function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
+  const spoken = spokenText(point.exampleKorean);
   return (
     <div>
       <p className={eyebrow}>Pattern</p>
@@ -172,7 +181,7 @@ function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
           <p lang="ko" className="text-xl">
             {point.exampleKorean}
           </p>
-          <SpeakButton text={point.exampleKorean} />
+          {spoken && <SpeakButton text={spoken} />}
         </div>
         <p className="mt-1 text-stone-600 dark:text-stone-400">{point.exampleEnglish}</p>
       </div>
@@ -185,7 +194,7 @@ function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
 }
 
 /**
- * Click a Korean item, then its meaning. A pair that is wrong flashes and
+ * Click an item, then its match on the other side, starting from either. A pair that is wrong flashes and
  * releases rather than sticking, and the exercise is scored correct only if it
  * was completed without a single wrong pair — otherwise "matching" would score
  * 100% for anyone willing to click every combination.
@@ -200,9 +209,12 @@ export function Matching({
   const pairs = exercise.payload?.pairs ?? [];
   const rights = useMemo(() => shuffle(pairs.map(([, r]) => r)), [pairs]);
 
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ side: "left" | "right"; text: string } | null>(null);
   const [matched, setMatched] = useState<Set<string>>(new Set());
-  const [wrong, setWrong] = useState<string | null>(null);
+  // The pair that did not match flashes briefly; the message about it stays
+  // until the next pick, long enough to read.
+  const [wrong, setWrong] = useState<{ left: string; right: string } | null>(null);
+  const [missed, setMissed] = useState(false);
   const [mistakes, setMistakes] = useState(0);
   const flash = useRef<number | undefined>(undefined);
 
@@ -210,21 +222,30 @@ export function Matching({
 
   const complete = matched.size === pairs.length && pairs.length > 0;
 
-  function choose(right: string) {
-    if (!picked) return;
-    const expected = pairs.find(([l]) => l === picked)?.[1];
-    if (expected === right) {
-      setMatched((m) => new Set(m).add(picked));
+  function choose(side: "left" | "right", text: string) {
+    setMissed(false);
+    if (!picked || picked.side === side) {
+      setPicked({ side, text });
+      return;
+    }
+    const left = side === "left" ? text : picked.text;
+    const right = side === "right" ? text : picked.text;
+    if (pairs.some(([l, r]) => l === left && r === right)) {
+      setMatched((m) => new Set(m).add(left));
       setPicked(null);
       setWrong(null);
       return;
     }
     setMistakes((n) => n + 1);
-    setWrong(right);
+    setMissed(true);
+    setWrong({ left, right });
     window.clearTimeout(flash.current);
     flash.current = window.setTimeout(() => setWrong(null), 500);
     setPicked(null);
   }
+
+  const isPicked = (side: "left" | "right", text: string) =>
+    picked?.side === side && picked.text === text;
 
   // Both columns share one look; only the language mark differs, so Korean
   // gets the Hangul font whichever side it is on.
@@ -264,14 +285,22 @@ export function Matching({
               <button
                 key={left}
                 type="button"
-                aria-pressed={picked === left}
+                aria-pressed={isPicked("left", left)}
                 // aria-disabled, not disabled: a matched item keeps focus
                 // instead of dropping it to the page.
                 aria-disabled={done || undefined}
                 onClick={() => {
-                  if (!done) setPicked(left);
+                  if (!done) choose("left", left);
                 }}
-                className={item(done ? "matched" : picked === left ? "picked" : "idle")}
+                className={item(
+                  done
+                    ? "matched"
+                    : isPicked("left", left)
+                      ? "picked"
+                      : wrong?.left === left
+                        ? "wrong"
+                        : "idle",
+                )}
               >
                 <span lang={hasHangul(left) ? "ko" : undefined}>{left}</span>
                 {done && tick}
@@ -286,11 +315,20 @@ export function Matching({
               <button
                 key={right}
                 type="button"
+                aria-pressed={isPicked("right", right)}
                 aria-disabled={done || undefined}
                 onClick={() => {
-                  if (!done) choose(right);
+                  if (!done) choose("right", right);
                 }}
-                className={item(done ? "matched" : wrong === right ? "wrong" : "idle")}
+                className={item(
+                  done
+                    ? "matched"
+                    : isPicked("right", right)
+                      ? "picked"
+                      : wrong?.right === right
+                        ? "wrong"
+                        : "idle",
+                )}
               >
                 <span lang={hasHangul(right) ? "ko" : undefined}>{right}</span>
                 {done && tick}
@@ -308,7 +346,7 @@ export function Matching({
               : `All matched, after ${mistakes} wrong ${mistakes === 1 ? "pick" : "picks"}.`}
           </p>
         ) : (
-          wrong !== null && (
+          missed && (
             <p className="text-sm text-red-700 dark:text-red-400">Not a match. Try again.</p>
           )
         )}
@@ -330,97 +368,35 @@ export function Matching({
 
 function FillBlank({
   exercise,
+  chapterId,
   onDone,
 }: {
   exercise: Exercise;
+  chapterId: number;
   onDone: (correct: boolean, typed: string, graderSaid: boolean) => void;
 }) {
-  const [typed, setTyped] = useState("");
-  const [verdict, setVerdict] = useState<boolean | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const labelId = useId();
-  const promptId = useId();
-
-  useEffect(() => input.current?.focus(), []);
-
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (verdict !== null) {
-          onDone(verdict, typed, verdict);
-          return;
-        }
-        // Read the field itself: with a Korean IME the last syllable may still
-        // be composing when Enter lands, and state can be one keystroke behind.
-        const value = input.current?.value ?? typed;
-        setTyped(value);
-        setVerdict(isCorrect(value, exercise.answer));
-      }}
-    >
-      <p id={labelId} className={eyebrow}>
-        Fill in the blank
-      </p>
-      <p
-        id={promptId}
-        lang={hasHangul(exercise.prompt) ? "ko" : undefined}
-        className="mt-2 text-2xl"
-      >
-        {exercise.prompt}
-      </p>
-      <PromptExtras payload={exercise.payload} chapterId={Number(useParams().id)} />
-
-      <input
-        ref={input}
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
-        readOnly={verdict !== null}
-        aria-labelledby={`${labelId} ${promptId}`}
-        lang="ko"
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        className={`${textField} mt-4 text-xl`}
-        placeholder="___"
-      />
-
-      <div role="status" className="mt-4">
-        {verdict !== null && (
-          <p className={verdict ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
-            {verdict ? (
-              "Correct."
-            ) : (
-              <>
-                Not quite. The answer is{" "}
-                <span lang="ko" className="text-stone-800 dark:text-stone-200">
-                  {exercise.answer.join(" / ")}
-                </span>
-              </>
-            )}
-          </p>
-        )}
-      </div>
-
-      {verdict === null ? (
-        <button type="submit" className={`${primaryButton} mt-4`}>
-          Check
-        </button>
-      ) : (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="submit" autoFocus className={primaryButton}>
-            Continue
-          </button>
-          {!verdict && (
-            <button
-              type="button"
-              onClick={() => onDone(true, typed, false)}
-              className={secondaryButton}
-            >
-              I was right
-            </button>
-          )}
-        </div>
-      )}
-    </form>
+    <TypedAnswer
+      label="Fill in the blank"
+      prompt={exercise.prompt}
+      accepted={exercise.answer}
+      extras={<PromptExtras payload={exercise.payload} chapterId={chapterId} />}
+      placeholder="___"
+      promptClass="mt-2 text-2xl"
+      inputClass="mt-4 text-xl"
+      onDone={onDone}
+      verdict={(correct) =>
+        correct ? (
+          "Correct."
+        ) : (
+          <>
+            Not quite. The answer is{" "}
+            <span lang="ko" className="text-stone-800 dark:text-stone-200">
+              {exercise.answer.join(" / ")}
+            </span>
+          </>
+        )
+      }
+    />
   );
 }

@@ -50,7 +50,7 @@ export function ChapterPage() {
       </Page>
     );
   }
-  if (chapter.error) {
+  if (!chapter.data) {
     return (
       <Page title="Something went wrong">
         <ErrorBox error={chapter.error} title="This chapter couldn't be loaded" />

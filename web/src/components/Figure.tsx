@@ -1,7 +1,9 @@
 import type { KeyboardEvent, ReactNode } from "react";
 
 import type { Figure as FigureSpec } from "../api";
-import { speak, useSpeech } from "./Module";
+import { spokenText } from "../answers";
+import { speak } from "../audio";
+import { useSpeech } from "./Module";
 
 /**
  * Draws one lesson figure. Every Korean label can be clicked to hear it, so a
@@ -185,7 +187,7 @@ function Table({ data }: { data: TableData }) {
                 <td key={j} className="px-3 py-1.5 align-top">
                   {HANGUL.test(cell) ? (
                     <Say
-                      text={cell.replace(/\[.*?\]|\(.*?\)/g, "").trim()}
+                      text={spokenText(cell)}
                       lang="ko"
                       className="-mx-1 px-1 text-left text-stone-900 dark:text-stone-100"
                     >

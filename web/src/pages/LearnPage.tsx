@@ -1,25 +1,17 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 
-import { api, type VocabItem } from "../api";
+import { acceptedForms, normalize, wrongOptions } from "../answers";
+import { api, type LexiconWord, type VocabItem } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import {
   eyebrow,
   isChapterId,
   primaryButton,
-  secondaryButton,
-  textField,
 } from "../components/Page";
-import {
-  acceptedForms,
-  distractors,
-  isCorrect,
-  normalize,
-  shuffle,
-  useSession,
-  useStopwatch,
-} from "../study";
+import { TypedAnswer } from "../components/TypedAnswer";
+import { shuffle, useSession, useStopwatch } from "../study";
 
 /** A word and the rung of the ladder it is currently on. */
 interface Card {
@@ -55,16 +47,8 @@ export function LearnPage() {
     ],
   });
 
-  // Every option a learner sees comes from the unlocked set. A distractor
-  // from a later chapter would teach that chapter. Memoized so a re-render
-  // never reshuffles the options of the question on screen.
-  const pool = useMemo(
-    () => (lexicon.data?.words ?? []).map((w) => w.english[0] ?? "").filter(Boolean),
-    [lexicon.data],
-  );
-
   const loading = vocab.isPending || lexicon.isPending;
-  const error = vocab.error ?? lexicon.error;
+  const error = (!vocab.data && vocab.error) || (!lexicon.data && lexicon.error) || null;
 
   return (
     <ModuleFrame
@@ -77,7 +61,7 @@ export function LearnPage() {
         <Ladder
           chapterId={chapterId}
           words={vocab.data}
-          pool={pool}
+          lexicon={lexicon.data.words}
         />
       )}
     </ModuleFrame>
@@ -87,11 +71,12 @@ export function LearnPage() {
 function Ladder({
   chapterId,
   words,
-  pool,
+  lexicon,
 }: {
   chapterId: number;
   words: VocabItem[];
-  pool: string[];
+  /** Everything taught up to this chapter, which is where wrong options come from. */
+  lexicon: LexiconWord[];
 }) {
   const [queue, setQueue] = useState<Card[]>(() =>
     shuffle(words).map((word) => ({ word, stage: "mc" as const })),
@@ -186,7 +171,7 @@ function Ladder({
         <MultipleChoice
           key={`${card.word.id}-mc-${answered}`}
           word={card.word}
-          pool={pool}
+          lexicon={lexicon}
           onAnswer={(correct, chosen) => next(card, correct, "mc", chosen, correct)}
         />
       ) : (
@@ -277,17 +262,17 @@ function Checkpoint({
 /** Recognition: the Korean word, four English meanings. */
 function MultipleChoice({
   word,
-  pool,
+  lexicon,
   onAnswer,
 }: {
   word: VocabItem;
-  pool: string[];
+  lexicon: LexiconWord[];
   onAnswer: (correct: boolean, chosen: string) => void;
 }) {
   const answer = word.english[0] ?? "";
-  const options = useMemo(
-    () => shuffle([answer, ...distractors(answer, pool, 3)]),
-    [answer, pool],
+  // Picked once per question, so a re-render never reshuffles what is on screen.
+  const [options] = useState(() =>
+    shuffle([answer, ...shuffle(wrongOptions(word, lexicon)).slice(0, 3)]),
   );
   const [chosen, setChosen] = useState<string | null>(null);
   const prompt = useRef<HTMLParagraphElement>(null);
@@ -393,92 +378,28 @@ function Typed({
   word: VocabItem;
   onAnswer: (correct: boolean, typed: string, graderSaid: boolean) => void;
 }) {
-  const [typed, setTyped] = useState("");
-  const [verdict, setVerdict] = useState<boolean | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const labelId = useId();
-  const promptId = useId();
-
-  useEffect(() => input.current?.focus(), []);
-
-  // "은/는" in the seed accepts 은, 는, or the pair as written.
-  const accepted = acceptedForms(word.korean);
-
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (verdict !== null) {
-          onAnswer(verdict, typed, verdict);
-          return;
-        }
-        // Read the field itself: with a Korean IME the last syllable may still
-        // be composing when Enter lands, and state can be one keystroke behind.
-        const value = input.current?.value ?? typed;
-        setTyped(value);
-        setVerdict(isCorrect(value, accepted));
-      }}
-    >
-      <p id={labelId} className={`${eyebrow} mb-1`}>
-        Type this in Korean
-      </p>
-      <p id={promptId} className="mb-5 text-3xl">
-        {word.english.join(", ")}
-      </p>
-
-      <input
-        ref={input}
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
-        readOnly={verdict !== null}
-        aria-labelledby={`${labelId} ${promptId}`}
-        lang="ko"
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        className={`${textField} text-2xl`}
-        placeholder="한국어"
-      />
-
-      <div role="status" className="mt-4">
-        {verdict !== null && (
-          <p className={verdict ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
-            {verdict ? "Correct: " : "Not quite. The answer is "}
-            <span lang="ko" className="text-stone-800 dark:text-stone-200">
-              {word.korean}
+    <TypedAnswer
+      label="Type this in Korean"
+      prompt={word.english.join(", ")}
+      accepted={acceptedForms(word.korean)}
+      placeholder="한국어"
+      promptClass="mt-1 mb-5 text-3xl"
+      inputClass="text-2xl"
+      onDone={onAnswer}
+      verdict={(correct) => (
+        <>
+          {correct ? "Correct: " : "Not quite. The answer is "}
+          <span lang="ko" className="text-stone-800 dark:text-stone-200">
+            {word.korean}
+          </span>
+          {word.notes && (
+            <span className="mt-1 block text-sm text-stone-500 dark:text-stone-400">
+              {word.notes}
             </span>
-            {word.notes && (
-              <span className="mt-1 block text-sm text-stone-500 dark:text-stone-400">
-                {word.notes}
-              </span>
-            )}
-          </p>
-        )}
-      </div>
-
-      {verdict === null ? (
-        <button type="submit" className={`${primaryButton} mt-4`}>
-          Check
-        </button>
-      ) : (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="submit" autoFocus className={primaryButton}>
-            Continue
-          </button>
-          {!verdict && (
-            // Deterministic matching cannot know that a different spacing or
-            // an equally valid form was right. The override is recorded as
-            // an override, so how often it is used stays visible.
-            <button
-              type="button"
-              onClick={() => onAnswer(true, typed, false)}
-              className={secondaryButton}
-            >
-              I was right
-            </button>
           )}
-        </div>
+        </>
       )}
-    </form>
+    />
   );
 }

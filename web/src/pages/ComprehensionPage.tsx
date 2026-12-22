@@ -12,7 +12,7 @@ import {
   textField,
 } from "../components/Page";
 import { useHealth } from "../health";
-import { useSession, useStopwatch } from "../study";
+import { langOf, useSession, useStopwatch } from "../study";
 
 interface Step {
   passage: Passage;
@@ -41,7 +41,7 @@ export function ComprehensionPage() {
     <ModuleFrame
       chapterId={chapterId}
       loading={isPending}
-      error={error}
+      error={data ? null : error}
       empty={data && steps.length === 0 ? "This chapter has no passages yet." : undefined}
     >
       {steps.length > 0 && <Run chapterId={chapterId} steps={steps} />}
@@ -214,7 +214,7 @@ function Question({
       <p id={labelId} className={eyebrow}>
         Answer in a full Korean sentence
       </p>
-      <p id={questionId} lang="ko" className="mt-2 text-xl">
+      <p id={questionId} lang={langOf(question.q)} className="mt-2 text-xl">
         {question.q}
       </p>
 
@@ -275,7 +275,7 @@ function Question({
             <p className="text-xs uppercase tracking-wide text-stone-600 dark:text-stone-400">
               Model answer
             </p>
-            <p lang="ko" className="mt-1 text-lg">
+            <p lang={langOf(question.reference)} className="mt-1 text-lg">
               {question.reference}
             </p>
           </div>

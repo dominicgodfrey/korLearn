@@ -357,7 +357,7 @@ as the other stats. The model is conjunctive: an item needs every skill it is ta
 correct answer is full evidence for each, and a miss is shared out in proportion to how weak each
 skill already looks (three passes, squared weakness). Recency halves an attempt's weight every 30
 days; flip and multiple choice count half. The estimate is a Beta(1,1) mean, so one lucky answer
-reads "shaky", not "solid". Buckets: untested (evidence < 1), weak (< 0.6), shaky (< 0.8), solid.
+reads "shaky", not "solid". Buckets: untested (evidence < 0.9, so one full answer counts until it has faded a little), weak (< 0.6), shaky (< 0.8), solid.
 
 **Diagnosis.** For each weak skill, look upstream through `requires`. Only the most upstream weak
 or shaky skills become findings ("root"), each listing the weak skills it likely explains. Untested

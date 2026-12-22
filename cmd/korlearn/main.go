@@ -313,7 +313,9 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 			return err
 		}
 		for _, p := range points {
-			texts = append(texts, p.ExampleKorean)
+			if spoken := spokenText(p.ExampleKorean); spoken != "" {
+				texts = append(texts, spoken)
+			}
 		}
 
 		passages, err := db.ChapterPassages(ctx, c.ID)
@@ -382,9 +384,26 @@ func exerciseTexts(e store.ExerciseItem) []string {
 	return out
 }
 
-// spokenCell matches the notes in a table cell that are shown and not read
-// aloud. Keep in step with spokenText in web/src/study.ts.
-var spokenCell = regexp.MustCompile(`\[.*?\]|\(.*?\)`)
+// spokenNote matches the notes in a label that are shown and not read aloud.
+var spokenNote = regexp.MustCompile(`\[.*?\]|\(.*?\)`)
+
+// spokenText is what a play button says for a label, or empty for one with
+// nothing to pronounce. It has to agree with spokenText in web/src/answers.ts,
+// or the clip prewarmed is not the clip asked for.
+func spokenText(label string) string {
+	if strings.ContainsAny(label, "+=") {
+		return ""
+	}
+	spoken := strings.Join(strings.Fields(spokenNote.ReplaceAllString(label, "")), " ")
+	if hangulText.MatchString(spoken) {
+		return spoken
+	}
+	// Only a pronunciation, like [으막]: read what it says.
+	if inside := strings.Trim(label, "[]() "); hangulText.MatchString(inside) {
+		return inside
+	}
+	return ""
+}
 
 // figureTexts is every Korean label a lesson's figures can play.
 func figureTexts(raw json.RawMessage) []string {
@@ -426,12 +445,7 @@ func figureTexts(raw json.RawMessage) []string {
 		case json.Unmarshal(f.Data.Rows, &table) == nil:
 			for _, row := range table {
 				for _, cell := range row {
-					spoken := strings.TrimSpace(spokenCell.ReplaceAllString(cell, ""))
-					if spoken == "" {
-						// Only a pronunciation, like [으막]: read what it says.
-						spoken = strings.Trim(cell, "[]() ")
-					}
-					add(spoken)
+					add(spokenText(cell))
 				}
 			}
 		}

@@ -20,7 +20,7 @@ import (
 
 const publicLesson = `{"schemaVersion":3,"book":"Public","lesson":1,"position":1,"title":"One","intro":"Intro.",
  "vocab":[{"korean":"하나","english":["one"],"pos":"number"}],
- "grammarPoints":[{"id":"g","title":"G","explanation":"","example":{"korean":"예문","english":"Example"}}],
+ "grammarPoints":[{"id":"g","title":"G","explanation":"","example":{"korean":"예문 [예문]","english":"Example"}}],
  "exercises":[
   {"kind":"fill_blank","grammarPoint":"g","prompt":"Listen","answer":["어"],"payload":{"speak":"어"}},
   {"kind":"fill_blank","grammarPoint":"g","prompt":"Sound","answer":["k"]}],

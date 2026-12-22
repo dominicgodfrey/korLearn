@@ -78,7 +78,8 @@ function layout(skills: Skill[]): { nodes: Placed[]; columns: number; height: nu
 
 /**
  * Fits the columns to the space there is: column gaps shrink first, then
- * nodes narrow, and only past that does the drawing scale down.
+ * nodes narrow, and past that the drawing scrolls sideways. It never scales:
+ * ten columns squeezed into a card left labels too small to read.
  */
 function fit(columns: number, avail: number): { nodeW: number; gap: number; width: number } {
   const inner = avail - PAD * 2;
@@ -148,6 +149,14 @@ export function SkillGraph({
   const chars = Math.floor((nodeW - 22) / 7.5);
   const at = useMemo(() => new Map(nodes.map((n) => [n.skill.id, n])), [nodes]);
 
+  // Bring the selected skill into the part of the drawing that shows.
+  const chosen = selected ? at.get(selected) : undefined;
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !chosen) return;
+    el.scrollLeft = chosen.x + nodeW / 2 - el.clientWidth / 2;
+  }, [box, chosen, nodeW]);
+
   const focus = hover ?? selected;
   const lit = useMemo(() => {
     if (!focus || !at.has(focus)) return null;
@@ -162,18 +171,17 @@ export function SkillGraph({
   );
 
   return (
-    <div ref={box}>
+    <div ref={box} className="overflow-x-auto">
       {skills.length === 0 && (
         <p className="px-1 py-6 text-sm text-stone-500 dark:text-stone-400">
           Nothing to draw in this view yet.
         </p>
       )}
-      {/* Laid out to the card's width (see fit); scales down only past that,
-          never up. */}
+      {/* Laid out to the card's width where it can be; see fit. */}
       {skills.length > 0 && (
         <svg
-          width="100%"
-          style={{ maxWidth: width }}
+          width={width}
+          height={height}
           viewBox={`0 0 ${width} ${height}`}
           role="group"
           aria-label="Skill graph. Prerequisites on the left, the skills built on them to the right."

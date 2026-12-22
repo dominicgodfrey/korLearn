@@ -27,7 +27,8 @@
       "title": "Y-vowels",
       "lesson": 1,
       "requires": [
-        "hg-basic-vowels"
+        "hg-basic-vowels",
+        "hg-silent-ieung"
       ],
       "summary": "ㅑ ㅕ ㅛ ㅠ.",
       "source": "Written for korLearn"
@@ -176,7 +177,9 @@
       "title": "Double finals",
       "lesson": 3,
       "requires": [
-        "hg-batchim"
+        "hg-batchim",
+        "hg-liaison",
+        "hg-sound-changes"
       ],
       "summary": "닭 → [닥], 앉다 → [안따].",
       "source": "Written for korLearn"

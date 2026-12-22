@@ -43,7 +43,7 @@ export function SkillsPage() {
         else next.set(key, value);
         return next;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
 
   const skills = useMemo(() => map.data?.skills ?? [], [map.data]);
@@ -75,10 +75,15 @@ export function SkillsPage() {
   // Choosing a skill from outside the graph opens its lineage: the tree of
   // what it rests on and what rests on it. Focus follows to the details
   // panel, since the list it was chosen from may be far down the page; a
-  // choice made in the graph leaves focus in the graph.
-  const [focusPanel, setFocusPanel] = useState(false);
+  // choice made in the graph leaves focus in the graph. Arriving on a link to
+  // a skill counts as choosing it.
+  const [focusPanel, setFocusPanel] = useState(focusParam !== null);
+  // Counts those choices, so picking the skill that is already open brings its
+  // panel back into view instead of doing nothing.
+  const [picks, setPicks] = useState(0);
   const focusLineage = (id: string) => {
     setFocusPanel(true);
+    setPicks((n) => n + 1);
     setParams(
       (p) => {
         const next = new URLSearchParams(p);
@@ -86,7 +91,7 @@ export function SkillsPage() {
         next.set("view", "lineage");
         return next;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
   };
   const roots = useMemo(
@@ -180,7 +185,7 @@ export function SkillsPage() {
               </div>
               {selected !== null && byId.has(selected) && (
                 <SkillPanel
-                  key={selected}
+                  key={`${selected}:${picks}`}
                   skill={byId.get(selected)!}
                   all={skills}
                   onFocus={focusLineage}
@@ -304,7 +309,9 @@ function StartHere({
               <div className="mt-1 flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
                 <Dot status={f.skill.status} />
                 {f.kind === "probe"
-                  ? "Never practiced"
+                  ? f.skill.attempts === 0
+                    ? "Never practiced"
+                    : STATUS_LABEL.untested
                   : `${statusText(f.skill)} over ${f.skill.attempts} answer${f.skill.attempts === 1 ? "" : "s"}`}
               </div>
               <p className="mt-3 flex-1 text-sm text-stone-600 dark:text-stone-300">
@@ -606,11 +613,11 @@ function AllSkills({
   selected: string | null;
   onFocus: (id: string) => void;
 }) {
-  const groups: { label: string; skills: Skill[] }[] = [];
+  // By chapter rather than by label: every book has a Lesson 1.
+  const groups: { chapterId: number | null; label: string; skills: Skill[] }[] = [];
   for (const s of skills) {
-    const label = lessonLabel(s);
-    let g = groups.find((x) => x.label === label);
-    if (!g) groups.push((g = { label, skills: [] }));
+    let g = groups.find((x) => x.chapterId === s.chapterId);
+    if (!g) groups.push((g = { chapterId: s.chapterId, label: lessonLabel(s), skills: [] }));
     g.skills.push(s);
   }
   return (
@@ -618,9 +625,9 @@ function AllSkills({
       <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
         All skills
       </h2>
-      <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-12 gap-y-8 md:grid-cols-2">
         {groups.map((g) => (
-          <div key={g.label}>
+          <div key={g.chapterId ?? "none"}>
             <h3 className="mb-1.5 text-sm font-medium text-stone-700 dark:text-stone-300">{g.label}</h3>
             <ul className="divide-y divide-stone-100 dark:divide-stone-800/70">
               {g.skills.map((s) => (

@@ -29,7 +29,7 @@ export function FlashcardsPage() {
     <ModuleFrame
       chapterId={chapterId}
       loading={isPending}
-      error={error}
+      error={data ? null : error}
       empty={data && data.length === 0 ? "This chapter has no vocabulary yet." : undefined}
     >
       {!direction && (
@@ -218,7 +218,8 @@ function Deck({
       </p>
 
       {flipped ? (
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex items-center gap-2">
+          <SpeakButton text={card.korean} />
           <button
             type="button"
             onClick={() => answer(false)}
@@ -233,7 +234,8 @@ function Deck({
         </div>
       ) : (
         <p className="mt-4 flex items-center justify-center gap-1 text-sm text-stone-500 dark:text-stone-400">
-          <SpeakButton text={card.korean} />
+          {/* English first asks for the Korean, so hearing it waits for the flip. */}
+          {direction === "ko-en" && <SpeakButton text={card.korean} />}
           Grade yourself after flipping.
         </p>
       )}

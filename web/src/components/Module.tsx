@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { api, isNotFound, type StudyMode } from "../api";
+import { speak, useKoreanVoice } from "../audio";
 import { useHealth } from "../health";
 import { MODULES } from "../modules";
 import {
@@ -86,16 +87,20 @@ export function ModuleDone({
 }) {
   const [result, setResult] = useState<{ score: number | null } | null | undefined>(undefined);
   const primary = useRef<HTMLAnchorElement>(null);
+  const qc = useQueryClient();
 
   useEffect(() => {
     let live = true;
     void finish().then((r) => {
       if (live) setResult(r);
+      // A chapter page opened before the session was closed read it as still
+      // open, so anything already showing progress reads it again.
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "practice" });
     });
     return () => {
       live = false;
     };
-  }, [finish]);
+  }, [finish, qc]);
 
   // Land on the next step, so finishing one module and starting the next is
   // Enter, Enter from the keyboard.
@@ -230,60 +235,6 @@ export function ModuleFrame({
   return <Page>{children}</Page>;
 }
 
-// How long a failed sidecar play is remembered, and when the last one was.
-// See speak.
-const SIDECAR_RETRY_MS = 30_000;
-let sidecarFailedAt = -Infinity;
-
-/** Whether this browser has speech synthesis at all. */
-export function browserCanSpeak(): boolean {
-  return typeof window !== "undefined" && "speechSynthesis" in window;
-}
-
-/**
- * Plays Korean text: the TTS sidecar when it is up, otherwise the browser's
- * own Korean voice. Resolves false when neither could speak.
- *
- * Pass `sidecar: false` when the health check already says the sidecar is
- * down, to skip a request that would only fail. A play that fails is
- * remembered for a while too, so a page of clickable words does not wait on
- * the same dead request every time; after that the sidecar gets another try,
- * in case it was started mid-session.
- */
-export function speak(text: string, { sidecar = true }: { sidecar?: boolean } = {}): Promise<boolean> {
-  const browser = () => {
-    if (!browserCanSpeak()) return false;
-    const synth = window.speechSynthesis;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "ko-KR";
-    u.rate = 0.85;
-    const voice = synth.getVoices().find((v) => v.lang.startsWith("ko"));
-    if (voice) u.voice = voice;
-    synth.cancel();
-    synth.speak(u);
-    return true;
-  };
-  if (!sidecar || Date.now() - sidecarFailedAt < SIDECAR_RETRY_MS) {
-    return Promise.resolve(browser());
-  }
-  return new Promise((resolve) => {
-    const audio = new Audio(api.ttsURL(text));
-    let settled = false;
-    const fallback = () => {
-      if (settled) return;
-      settled = true;
-      sidecarFailedAt = Date.now();
-      resolve(browser());
-    };
-    audio.onerror = fallback;
-    audio.play().then(() => {
-      if (settled) return;
-      settled = true;
-      resolve(true);
-    }, fallback);
-  });
-}
-
 /**
  * Whether Korean can be played at all, and through what. `known` is false
  * until the health check answers, so speaker buttons do not appear and then
@@ -291,10 +242,11 @@ export function speak(text: string, { sidecar = true }: { sidecar?: boolean } = 
  */
 export function useSpeech() {
   const health = useHealth();
+  const voice = useKoreanVoice();
   return {
-    known: health.known,
+    known: health.known && (health.tts || voice !== "unknown"),
     sidecar: health.tts,
-    available: health.tts || browserCanSpeak(),
+    available: health.tts || voice === "yes",
   };
 }
 
@@ -324,6 +276,9 @@ export function SpeakButton({
       type="button"
       aria-disabled={failed || undefined}
       title={failed ? "Audio unavailable" : undefined}
+      // A click plays the sound and leaves focus where it was: in the field
+      // being typed into, or on the card Space is about to flip.
+      onMouseDown={(e) => e.preventDefault()}
       onClick={(e) => {
         e.stopPropagation();
         if (failed) return;

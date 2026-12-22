@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { acceptedForms, spokenText } from "../answers";
 import {
   api,
   isNotFound,
@@ -10,21 +11,20 @@ import {
   type PracticeStep,
   type SkillMastery,
 } from "../api";
-import { SpeakButton } from "../components/Module";
+import { SpeakButton, useSpeech } from "../components/Module";
 import {
   BackLink,
   DocTitle,
   ErrorBox,
-  eyebrow,
   Loading,
   Page,
   primaryButton,
   secondaryButton,
-  textField,
 } from "../components/Page";
-import { PromptExtras } from "../components/PromptExtras";
+import { canAsk, PromptExtras } from "../components/PromptExtras";
+import { TypedAnswer } from "../components/TypedAnswer";
 import { REASON_LABEL, STATUS_COLOR, STATUS_LABEL, pctText, statusText } from "../skillUi";
-import { isCorrect, langOf, useSession, useStopwatch } from "../study";
+import { langOf, useSession, useStopwatch } from "../study";
 import { Matching } from "./GrammarPage";
 
 /**
@@ -52,8 +52,17 @@ export function PracticePage() {
   // Which plan was started, so a new ?skill= or a new round shows its intro
   // instead of carrying "started" over and dropping into a session unseen.
   const planKey = `${skill ?? ""}:${round}`;
-  const [startedFor, setStartedFor] = useState<string | null>(null);
-  const started = startedFor === planKey;
+  // The steps are kept as they were when it started, so audio coming or going
+  // mid-run cannot shift the items under the one on screen.
+  const [run, setRun] = useState<{ key: string; steps: PracticeStep[] } | null>(null);
+  const started = run?.key === planKey;
+
+  const speech = useSpeech();
+  const steps = useMemo(
+    () => (plan.data ? askable(plan.data.steps, speech.available, !!skill) : []),
+    [plan.data, speech.available, skill],
+  );
+  const pending = plan.isPending || !speech.known;
 
   if (isNotFound(plan.error)) {
     return (
@@ -71,7 +80,7 @@ export function PracticePage() {
 
   return (
     <Page>
-      {plan.isPending && (
+      {pending && !plan.error && (
         <>
           <DocTitle page="Practice" />
           <Loading what="your practice session" />
@@ -84,17 +93,31 @@ export function PracticePage() {
         </>
       )}
       {plan.data &&
+        !pending &&
         (started ? (
           <Run
             key={planKey}
-            steps={plan.data.steps}
+            steps={run.steps}
             onAgain={() => setRound((r) => r + 1)}
           />
         ) : (
-          <Intro steps={plan.data.steps} focused={!!skill} onStart={() => setStartedFor(planKey)} />
+          <Intro steps={steps} focused={!!skill} onStart={() => setRun({ key: planKey, steps })} />
         ))}
     </Page>
   );
+}
+
+/**
+ * The plan without what cannot be asked just now. When that empties the skill
+ * this session is for, there is no session: its prerequisites alone would be
+ * practice for something else under this skill's name.
+ */
+function askable(steps: PracticeStep[], audio: boolean, focused: boolean): PracticeStep[] {
+  const kept = steps
+    .map((s) => ({ ...s, items: s.items.filter((it) => canAsk(it.payload, audio)) }))
+    .filter((s) => s.items.length > 0);
+  if (focused && kept.at(-1)?.skill !== steps.at(-1)?.skill) return [];
+  return kept;
 }
 
 function StatusDot({ status, size = 8 }: { status: SkillMastery["status"]; size?: number }) {
@@ -154,19 +177,19 @@ function Intro({
 
       <ol className="mt-6 divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
         {steps.map((s, i) => (
-          <li key={s.skill} className="flex items-center gap-4 px-5 py-3.5">
+          <li key={s.skill} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 sm:flex-nowrap">
             <span className="w-5 text-xs tabular-nums text-stone-500 dark:text-stone-400">
               {i + 1}
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-xs text-stone-500 dark:text-stone-400">
                 {REASON_LABEL[s.reason] ?? s.reason}
               </p>
-              <p lang={langOf(s.title)} className="truncate font-medium">
+              <p lang={langOf(s.title)} className="font-medium sm:truncate">
                 {s.title}
               </p>
             </div>
-            <span className="ml-auto flex shrink-0 items-center gap-2 text-sm text-stone-500 dark:text-stone-400">
+            <span className="order-last flex w-full shrink-0 items-center gap-2 pl-9 text-sm sm:order-none sm:w-auto sm:pl-0 text-stone-500 dark:text-stone-400">
               <StatusDot status={s.mastery.status} />
               {statusText(s.mastery)}
             </span>
@@ -312,98 +335,39 @@ function Typed({
   item: PracticeItem;
   onDone: (correct: boolean, typed: string, graderSaid: boolean) => void;
 }) {
-  const [typed, setTyped] = useState("");
-  const [verdict, setVerdict] = useState<boolean | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const labelId = useId();
-  const promptId = useId();
-  useEffect(() => input.current?.focus(), []);
   const recall = item.kind === "recall";
-
+  const spoken = item.answer[0] ? spokenText(item.answer[0]) : "";
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (verdict !== null) {
-          onDone(verdict, typed, verdict);
-          return;
-        }
-        // Read the field itself: with a Korean IME the last syllable may still
-        // be composing when Enter lands, and state can be one keystroke behind.
-        const value = input.current?.value ?? typed;
-        setTyped(value);
-        setVerdict(isCorrect(value, item.answer));
-      }}
-    >
-      <p id={labelId} className={eyebrow}>
-        {recall ? "Say it in Korean" : "Fill in the blank"}
-      </p>
-      <p id={promptId} lang={langOf(item.prompt)} className="mt-2 text-2xl leading-snug">
-        {item.prompt}
-      </p>
-      <PromptExtras payload={item.payload} chapterId={item.chapterId} />
-
-      <input
-        ref={input}
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
-        readOnly={verdict !== null}
-        aria-labelledby={`${labelId} ${promptId}`}
-        lang="ko"
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        className={`${textField} mt-5 text-xl`}
-        placeholder={recall ? "한국어로" : "___"}
-      />
-
-      <div role="status" className="mt-4">
-        {verdict !== null && (
-          <p
-            className={
-              verdict ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"
-            }
-          >
-            {verdict ? (
-              "Correct."
-            ) : (
-              <>
-                Not quite. The answer is{" "}
-                <span lang="ko" className="text-stone-800 dark:text-stone-200">
-                  {item.answer.join(" / ")}
-                </span>
-              </>
-            )}
-            {item.answer[0] && (
-              <span className="ml-2 inline-block align-middle">
-                <SpeakButton text={item.answer[0]} />
+    <TypedAnswer
+      label={recall ? "Say it in Korean" : "Fill in the blank"}
+      prompt={item.prompt}
+      // A word is answered as Learn accepts it, in any form its entry stands for.
+      accepted={recall ? item.answer.flatMap(acceptedForms) : item.answer}
+      extras={<PromptExtras payload={item.payload} chapterId={item.chapterId} />}
+      placeholder={recall ? "한국어로" : "___"}
+      promptClass="mt-2 text-2xl leading-snug"
+      inputClass="mt-5 text-xl"
+      onDone={onDone}
+      verdict={(correct) => (
+        <>
+          {correct ? (
+            "Correct."
+          ) : (
+            <>
+              Not quite. The answer is{" "}
+              <span lang="ko" className="text-stone-800 dark:text-stone-200">
+                {item.answer.join(" / ")}
               </span>
-            )}
-          </p>
-        )}
-      </div>
-
-      {verdict === null ? (
-        <button type="submit" className={`${primaryButton} mt-4`}>
-          Check
-        </button>
-      ) : (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="submit" autoFocus className={primaryButton}>
-            Continue
-          </button>
-          {!verdict && (
-            <button
-              type="button"
-              onClick={() => onDone(true, typed, false)}
-              className={secondaryButton}
-            >
-              I was right
-            </button>
+            </>
           )}
-        </div>
+          {spoken && (
+            <span className="ml-2 inline-block align-middle">
+              <SpeakButton text={spoken} />
+            </span>
+          )}
+        </>
       )}
-    </form>
+    />
   );
 }
 
@@ -475,6 +439,7 @@ function Done({
           const mine = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.step === step);
           const ok = mine.filter(({ i }) => results[i]).length;
           const now = after?.get(s.skill);
+          const before = s.mastery.status !== "untested";
           const delta = now ? Math.round((now.mastery - s.mastery.mastery) * 100) : 0;
           return (
             <li key={s.skill} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5">
@@ -496,20 +461,24 @@ function Done({
               <span className="w-44 shrink-0 text-right text-sm tabular-nums">
                 {now ? (
                   <>
+                    {/* A skill with nothing behind it has no figure to start
+                        from; the 50% it is held at is only an assumption. */}
                     <span className="text-stone-500 dark:text-stone-400">
-                      {pctText(s.mastery.mastery)} →{" "}
+                      {before ? pctText(s.mastery.mastery) : STATUS_LABEL.untested} →{" "}
                     </span>
                     <span className="font-medium">{pctText(now.mastery)}</span>
-                    <span
-                      className={
-                        delta >= 0
-                          ? "ml-2 text-green-700 dark:text-green-400"
-                          : "ml-2 text-red-700 dark:text-red-400"
-                      }
-                    >
-                      {delta >= 0 ? "+" : "−"}
-                      {Math.abs(delta)}
-                    </span>
+                    {before && delta !== 0 && (
+                      <span
+                        className={
+                          delta > 0
+                            ? "ml-2 text-green-700 dark:text-green-400"
+                            : "ml-2 text-red-700 dark:text-red-400"
+                        }
+                      >
+                        {delta > 0 ? "+" : "−"}
+                        {Math.abs(delta)}
+                      </span>
+                    )}
                     <span className="ml-2 text-xs text-stone-500 dark:text-stone-400">
                       {STATUS_LABEL[now.status]}
                     </span>

@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import type { CalendarDay, TrendPoint } from "../api";
 
 /**
@@ -54,6 +56,19 @@ export function isoDay(date: Date): string {
 }
 
 /**
+ * The first day a heatmap of this many weeks draws: the Sunday at or before
+ * the window opens, so every column is a full week and the rows line up with
+ * weekdays.
+ */
+export function heatmapStart(weeks: number, end = new Date()): Date {
+  const start = new Date(end);
+  start.setHours(12, 0, 0, 0);
+  start.setDate(start.getDate() - (weeks * 7 - 1));
+  start.setDate(start.getDate() - start.getDay());
+  return start;
+}
+
+/**
  * Contribution-style heatmap of practice days.
  *
  * Weeks run down each column, the way the familiar version does, so a streak
@@ -63,12 +78,16 @@ export function isoDay(date: Date): string {
 export function Heatmap({ days, weeks = 26 }: { days: CalendarDay[]; weeks?: number }) {
   const byDay = new Map(days.map((d) => [d.day, d]));
 
-  // Start on the Sunday at or before the first day of the window, so every
-  // column is a full week and the rows line up with weekdays.
   const end = new Date();
   end.setHours(12, 0, 0, 0);
-  const start = new Date(end.getTime() - (weeks * 7 - 1) * DAY_MS);
-  start.setDate(start.getDate() - start.getDay());
+  const start = heatmapStart(weeks, end);
+
+  // On a narrow screen the grid scrolls. Open on this week, not on the one
+  // half a year ago.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (box.current) box.current.scrollLeft = box.current.scrollWidth;
+  }, []);
 
   const columns: Date[][] = [];
   for (let cursor = new Date(start); cursor <= end; ) {
@@ -88,7 +107,7 @@ export function Heatmap({ days, weeks = 26 }: { days: CalendarDay[]; weeks?: num
       : `Practiced on ${practiced} ${practiced === 1 ? "day" : "days"} in the last ${weeks} weeks, ${answers} ${answers === 1 ? "answer" : "answers"} in all.`;
 
   return (
-    <div className="overflow-x-auto">
+    <div ref={box} className="overflow-x-auto">
       {/* One picture with one description: two hundred cells read one by
           one would say nothing a sentence does not. */}
       <div role="img" aria-label={summary} className="flex w-max gap-[3px]">

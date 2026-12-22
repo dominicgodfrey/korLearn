@@ -3,14 +3,16 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { api, type CalendarDay, type WeakItem } from "../api";
-import { Heatmap, isoDay, pct } from "../components/Charts";
+import { Heatmap, heatmapStart, isoDay, pct } from "../components/Charts";
 import { ErrorBox, Loading, Page } from "../components/Page";
 import { hasHangul } from "../study";
 
 const WEEKS = 26;
 
 export function DashboardPage() {
-  const from = isoDay(new Date(Date.now() - WEEKS * 7 * 24 * 60 * 60 * 1000));
+  // From the first square the heatmap draws, so no square claims "no practice"
+  // for a day that was never asked about.
+  const from = isoDay(heatmapStart(WEEKS));
 
   const [grades, calendar, weak, grammar] = useQueries({
     queries: [
@@ -30,7 +32,12 @@ export function DashboardPage() {
   // A fresh database: say where to start instead of leaving a wall of zeros
   // to explain itself.
   const first = grades.data?.[0];
-  const fresh = grades.data !== undefined && grades.data.every((g) => g.sessions === 0);
+  // Practice rounds and unfinished runs close no chapter session but are on the
+  // calendar, so both have to be empty.
+  const fresh =
+    grades.data !== undefined &&
+    calendar.data?.length === 0 &&
+    grades.data.every((g) => g.sessions === 0);
 
   return (
     <Page title="Progress">

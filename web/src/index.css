@@ -32,3 +32,11 @@ html {
     }
   }
 }
+
+/* Korean breaks lines between words, as English does. Browsers default to
+   breaking between any two syllables, which splits 한국어 across lines. A
+   single word too long for its box may still break. */
+html {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}

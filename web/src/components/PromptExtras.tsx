@@ -6,6 +6,15 @@ import { SpeakButton, useSpeech } from "./Module";
 import { isChapterId, Loading } from "./Page";
 
 /**
+ * Whether an exercise can be asked at all. A listening drill nobody can hear
+ * is a blank with no clue: leaving it unanswered would score as a miss and
+ * mark the skill weak, so without audio it is left out of the run.
+ */
+export function canAsk(payload: ExercisePayload | null | undefined, audio: boolean): boolean {
+  return audio || !payload?.speak;
+}
+
+/**
  * What an exercise shows besides its prompt: a sound to listen to (dictation,
  * letter recognition) and the figure it is answered from (a map for location
  * questions, a family tree for kinship). Renders nothing for plain drills.

@@ -50,11 +50,11 @@ export function Page({
     <div className="min-h-screen bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       {title !== undefined && <DocTitle page={title} />}
       <header className="border-b border-stone-200 dark:border-stone-800">
-        <div className="mx-auto flex max-w-6xl items-baseline gap-5 px-6 py-4">
+        <div className="mx-auto flex max-w-6xl items-baseline gap-4 px-6 sm:gap-5 py-4">
           <Link to="/" className="text-lg font-semibold tracking-tight">
             korLearn
           </Link>
-          <nav aria-label="Main" className="ml-auto flex gap-5 text-sm">
+          <nav aria-label="Main" className="ml-auto flex gap-3 text-sm sm:gap-5">
             <NavLink to="/" end className={navClass}>
               Lessons
             </NavLink>

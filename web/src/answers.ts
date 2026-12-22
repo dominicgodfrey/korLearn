@@ -1,0 +1,120 @@
+/**
+ * Comparing typed Korean with what a lesson accepts, and deciding what part of
+ * a written label is read aloud. No imports, so `npm test` can run it as is.
+ */
+
+/**
+ * Normalize a typed answer before comparing it.
+ *
+ * Unicode NFC first and always: Hangul has composed and decomposed forms that
+ * look identical and compare unequal, and a Korean IME does not always agree
+ * with a seed file about which to emit. Then the differences that are not
+ * mistakes — surrounding space, doubled space, trailing punctuation the prompt
+ * did not ask for, brackets copied from a pronunciation, a capital letter.
+ */
+export function normalize(text: string): string {
+  return text
+    .normalize("NFC")
+    .trim()
+    .replace(/^\[(.*)\]$/u, "$1")
+    .replace(/\s+/g, " ")
+    .replace(/[.!?,﹒。．！？，]+$/u, "")
+    .trim()
+    .toLowerCase();
+}
+
+/** Whether a typed answer matches any accepted answer. */
+export function isCorrect(typed: string, accepted: string[]): boolean {
+  const got = normalize(typed);
+  return got !== "" && accepted.some((a) => normalize(a) === got);
+}
+
+/**
+ * The forms a typed Korean answer may take, the written one first.
+ *
+ * Dictionary entries are written in shorthand. "은/는" lists alternatives, and
+ * either one is right. The slash joins only the parts around it, so
+ * "주다/드리다" inside "갖다 주다/드리다" swaps the last word and leaves the
+ * first, and 어/아 swaps one syllable wherever it stands. A part in
+ * parentheses is optional: "눈(이) 오다" is 눈이 오다 or 눈 오다. A leading ~
+ * marks an ending and never has to be typed.
+ */
+export function acceptedForms(korean: string): string[] {
+  let forms = [korean.replace(/\s+/g, " ").trim()];
+  if (/어\/아/.test(korean)) {
+    forms = forms.flatMap((f) => [f.replace(/어\/아/g, "어"), f.replace(/어\/아/g, "아")]);
+  }
+  forms = forms.flatMap((f) =>
+    f.split(" ").reduce<string[]>(
+      (heads, word) =>
+        word.split("/").filter(Boolean).flatMap((w) => heads.map((h) => (h ? `${h} ${w}` : w))),
+      [""],
+    ),
+  );
+  // The 으 of an ending carries the final consonant after it: ~(으)ㄹ is ~을.
+  forms = forms.map((f) =>
+    f.replace(/\(으\)([ㄴㄹㅁㅂ])/g, (_, c: string) => `(${EU_WITH_FINAL[c]}|${c})`),
+  );
+  forms = forms.flatMap((f) => {
+    const m = /\((.)\|(.)\)/.exec(f);
+    return m ? [f.replace(m[0], m[1]!), f.replace(m[0], m[2]!)] : [f];
+  });
+  forms = forms.flatMap((f) => [
+    f.replace(/\(([^()]*)\)/g, "$1"),
+    f.replace(/\([^()]*\)/g, "").replace(/\s+/g, " ").trim(),
+  ]);
+  forms = forms.flatMap((f) => [f, f.replace(/^~/, "")]);
+  return [...new Set([korean, ...forms].filter(Boolean))];
+}
+
+const EU_WITH_FINAL: Record<string, string> = { ㄴ: "은", ㄹ: "을", ㅁ: "음", ㅂ: "읍" };
+
+/** A gloss without its parenthesised hint: "yes (polite)" is "yes". */
+function bareGloss(gloss: string): string {
+  return normalize(gloss.replace(/\([^()]*\)/g, " "));
+}
+
+interface Glossed {
+  korean: string;
+  english: string[];
+}
+
+/**
+ * The wrong options a multiple-choice question about `word` may offer: first
+ * glosses from `lexicon`, which must already be scoped to what has been
+ * taught, because a distractor from a later chapter teaches that chapter.
+ *
+ * Nothing that would also be right gets in. That is every sense of the same
+ * Korean ("tooth" when 이 is being asked as "two"), and any gloss that says
+ * the same thing with a different hint ("yes (polite)" beside "yes"). Repeats
+ * are merged too: two identical options make a question unanswerable.
+ */
+export function wrongOptions(word: Glossed, lexicon: readonly Glossed[]): string[] {
+  const right = new Set(word.english.map(bareGloss));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const other of lexicon) {
+    const option = other.english[0] ?? "";
+    const key = bareGloss(option);
+    if (key === "" || other.korean === word.korean || right.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(option);
+  }
+  return out;
+}
+
+const SYLLABLE = /[가-힣]/;
+
+/**
+ * What to read aloud for a label that is shown with notes in it. "한국어
+ * [한구거]" is one word and how it sounds, so only the word is spoken; a label
+ * that is nothing but a pronunciation, like "[으막]", is read as it says.
+ * Empty when there is nothing to pronounce, as in the sum "ㅇ + ㅏ = 아".
+ */
+export function spokenText(label: string): string {
+  if (label.includes("+") || label.includes("=")) return "";
+  const spoken = label.replace(/\[.*?\]|\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+  if (SYLLABLE.test(spoken)) return spoken;
+  const inside = label.replace(/^[[(\s]+|[\])\s]+$/g, "");
+  return SYLLABLE.test(inside) ? inside : "";
+}
