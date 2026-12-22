@@ -317,3 +317,27 @@ func TestStatusJustAfterAnswering(t *testing.T) {
 		}
 	}
 }
+
+// One right answer reads "shaky" only because it is one answer. It must not be
+// named as the reason something built on it keeps failing.
+func TestDiagnoseDoesNotBlameASkillWithNoMisses(t *testing.T) {
+	g := FromStored([]Skill{
+		{ID: "base", Kind: KindGrammar, Title: "Base"},
+		{ID: "top", Kind: KindGrammar, Title: "Top", Requires: []string{"base"}},
+	}, map[string]int{})
+	now := time.Now()
+	base, top := ItemRef{"exercise", 1}, ItemRef{"exercise", 2}
+	tags := map[ItemRef][]string{base: {"base"}, top: {"top"}}
+	at := func(r ItemRef, ok bool) Attempt {
+		return Attempt{ItemType: r.Type, ItemID: r.ID, Stage: "typed", Correct: ok, At: now.Add(-time.Hour)}
+	}
+	misses := []Attempt{at(top, false), at(top, false), at(top, false)}
+	f := Diagnose(g, Mastery(append(misses, at(base, true)), tags, now))
+	if len(f) != 1 || f[0].Skill.Skill != "top" {
+		t.Errorf("findings = %+v, want only top", f)
+	}
+	f = Diagnose(g, Mastery(append(misses, at(base, true), at(base, false)), tags, now))
+	if len(f) == 0 || f[0].Skill.Skill != "base" {
+		t.Errorf("findings = %+v, want base once it has a miss", f)
+	}
+}

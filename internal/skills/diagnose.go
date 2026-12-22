@@ -27,8 +27,18 @@ type Finding struct {
 	Score float64 `json:"score"`
 }
 
+// suspect reports whether a skill could be what is going wrong. One that is
+// shaky only because it has been tried once or twice is not: every answer so
+// far was right, and calling it the root cause of someone else's misses would
+// be blaming it for being new.
 func suspect(e Estimate) bool {
-	return e.Status == StatusWeak || e.Status == StatusShaky
+	return e.Status == StatusWeak || (e.Status == StatusShaky && missed(e))
+}
+
+// missed reports whether any answer behind the estimate was wrong. With none,
+// the estimate is exactly (n+1)/(n+2) for n answers' worth of evidence.
+func missed(e Estimate) bool {
+	return e.Mastery < (e.Evidence+1)/(e.Evidence+2)-1e-9
 }
 
 // Diagnose turns mastery estimates into a short, ordered list of what to work

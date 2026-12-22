@@ -306,6 +306,10 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 		}
 		for _, v := range vocab {
 			texts = append(texts, v.Korean)
+			// Practice reads an entry like 비(가) 오다 without its brackets.
+			if spoken := spokenText(v.Korean); spoken != "" {
+				texts = append(texts, spoken)
+			}
 		}
 
 		points, err := db.ChapterGrammar(ctx, c.ID)
@@ -474,7 +478,10 @@ func loadContent(ctx context.Context, db *store.DB, paths []string) (int, error)
 		// Each directory has to hold something. An empty private pack beside
 		// a good public one would otherwise start normally with every private
 		// lesson gone.
-		if own, err := seed.LoadDir(fsys); err == nil && len(own) == 0 {
+		// A directory of nothing but skill maps is fine.
+		own, lessonErr := seed.LoadDir(fsys)
+		maps, mapErr := skills.LoadDirs(fsys)
+		if lessonErr == nil && mapErr == nil && len(own) == 0 && len(maps) == 0 {
 			return 0, fmt.Errorf("content directory %s contains no lessons: pass -content with the path to the lesson files", path)
 		}
 		fsyss = append(fsyss, fsys)
@@ -485,6 +492,9 @@ func loadContent(ctx context.Context, db *store.DB, paths []string) (int, error)
 		// Bad content is fatal. Starting anyway would serve a curriculum that
 		// silently disagrees with the files on disk.
 		return 0, err
+	}
+	if len(lessons) == 0 {
+		return 0, fmt.Errorf("content directory %s contains no lessons: pass -content with the path to the lesson files", strings.Join(paths, ", "))
 	}
 	list, err := skills.LoadDirs(fsyss...)
 	if err != nil {

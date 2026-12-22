@@ -3,6 +3,7 @@ package api
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"net/http"
 	"slices"
 	"time"
@@ -137,6 +138,10 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 		return st.Reason == skills.ReasonTarget || st.Reason == skills.ReasonRoot
 	}
 
+	// ?audio=0 is a browser with no way to play Korean. A listening drill there
+	// is a blank with no clue, so it must not use up a place in the session.
+	audio := r.URL.Query().Get("audio") != "0"
+
 	// Items are chosen in two passes, though the steps keep their order. The
 	// skills a session is for choose first: foundations share whatever is
 	// left, so a long chain of prerequisites can never crowd the target out
@@ -152,7 +157,7 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		items = slices.DeleteFunc(items, func(p store.PracticeItem) bool {
-			return used[skills.ItemRef{Type: p.ItemType, ID: p.ItemID}]
+			return used[skills.ItemRef{Type: p.ItemType, ID: p.ItemID}] || (!audio && isListening(p))
 		})
 		picked[i] = pickItems(items, max(min(n, itemsMax-total), 0))
 		for _, p := range picked[i] {
@@ -196,6 +201,14 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 		out.Steps = append(out.Steps, PracticeStep{Step: st, Title: sk.Title, Mastery: e, Items: picked[i]})
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// isListening reports whether an item is answered from a sound.
+func isListening(p store.PracticeItem) bool {
+	var payload struct {
+		Speak string `json:"speak"`
+	}
+	return len(p.Payload) > 0 && json.Unmarshal(p.Payload, &payload) == nil && payload.Speak != ""
 }
 
 // pickItems prefers, in order: items that tested this skill first, items last

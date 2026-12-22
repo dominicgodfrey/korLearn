@@ -365,8 +365,12 @@ export const api = {
   skills: () => get<SkillMap>("/api/skills"),
   skillHistory: (slug: string) =>
     get<MasteryPoint[]>(`/api/skills/${encodeURIComponent(slug)}/history`),
-  practice: (skill?: string) =>
-    get<Practice>(skill ? `/api/practice?skill=${encodeURIComponent(skill)}` : "/api/practice"),
+  practice: (skill: string | undefined, audio: boolean) => {
+    const q = new URLSearchParams();
+    if (skill) q.set("skill", skill);
+    if (!audio) q.set("audio", "0");
+    return get<Practice>(`/api/practice?${q}`);
+  },
   skillItems: (slug: string) => get<SkillItem[]>(`/api/skills/${encodeURIComponent(slug)}/items`),
   calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
 

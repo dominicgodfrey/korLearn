@@ -40,7 +40,12 @@ export function isCorrect(typed: string, accepted: string[]): boolean {
  * marks an ending and never has to be typed.
  */
 export function acceptedForms(korean: string): string[] {
-  let forms = [korean.replace(/\s+/g, " ").trim()];
+  const entry = korean.replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ").trim();
+  let forms = [entry];
+  // Two whole phrases, as in "안녕히 가세요/안녕히 계세요", rather than two
+  // endings to one phrase.
+  const sides = entry.split("/");
+  if (sides.length > 1 && sides.every((s) => s.includes(" "))) forms = sides;
   if (/어\/아/.test(korean)) {
     forms = forms.flatMap((f) => [f.replace(/어\/아/g, "어"), f.replace(/어\/아/g, "아")]);
   }

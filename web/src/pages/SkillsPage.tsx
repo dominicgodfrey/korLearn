@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigationType, useSearchParams } from "react-router";
 
 import { api, type Finding, type Skill, type SkillItem, type SkillStatus } from "../api";
 import { MasteryChart } from "../components/MasteryChart";
@@ -76,8 +76,10 @@ export function SkillsPage() {
   // what it rests on and what rests on it. Focus follows to the details
   // panel, since the list it was chosen from may be far down the page; a
   // choice made in the graph leaves focus in the graph. Arriving on a link to
-  // a skill counts as choosing it.
-  const [focusPanel, setFocusPanel] = useState(focusParam !== null);
+  // a skill counts as choosing it; coming back to one does not, or it would
+  // override the place on the page being restored.
+  const navigation = useNavigationType();
+  const [focusPanel, setFocusPanel] = useState(focusParam !== null && navigation !== "POP");
   // Counts those choices, so picking the skill that is already open brings its
   // panel back into view instead of doing nothing.
   const [picks, setPicks] = useState(0);

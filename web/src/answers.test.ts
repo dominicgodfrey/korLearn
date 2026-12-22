@@ -28,6 +28,13 @@ test("alternatives swap only what the slash joins", () => {
   assert.ok(accepts("~(으)ㄹ게요", "을게요"));
 });
 
+test("whole phrases on both sides of a slash", () => {
+  for (const typed of ["안녕히 가세요", "안녕히 계세요"]) {
+    assert.ok(accepts("안녕히 가세요/안녕히 계세요", typed), typed);
+  }
+  assert.ok(accepts("주다 / 드리다", "드리다"));
+});
+
 test("a part in parentheses is optional", () => {
   for (const typed of ["눈이 오다", "눈 오다", "눈(이) 오다"]) assert.ok(accepts("눈(이) 오다", typed), typed);
   for (const typed of ["식사하다", "식사"]) assert.ok(accepts("식사(하다)", typed), typed);

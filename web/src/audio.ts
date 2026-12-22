@@ -45,8 +45,8 @@ function voiceState(): VoiceState {
   const s = synth();
   if (!s) return "no";
   if (koreanVoice()) return "yes";
-  // A list with other voices in it has loaded; there is just no Korean one.
-  return waited || s.getVoices().length > 0 ? "no" : "unknown";
+  // Even a list with other voices in it may still be filling up.
+  return waited ? "no" : "unknown";
 }
 
 /**

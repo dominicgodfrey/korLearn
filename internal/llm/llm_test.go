@@ -306,6 +306,15 @@ func TestDroppedClaimMatchesWholeStems(t *testing.T) {
 			t.Errorf("%s corrected to %s kept score %d", answer, corrected, got.Score)
 		}
 	}
+	// A slip or a joined word in the correction does not make the claim wrong.
+	kept := Request{Answer: "1과는 인사예요. 생일 파티예요.", ContentWords: []string{"인사", "파티"}}
+	if got := demoteOnDroppedClaim(kept, Rubric{Score: 3, Corrected: "1과는 인사에요. 생일파티예요."}); got.Score != 3 {
+		t.Errorf("a right answer was demoted to %d: %v", got.Score, got.VocabIssues)
+	}
+	wrong := Request{Answer: "1과는 영어에요.", ContentWords: []string{"영어"}}
+	if got := demoteOnDroppedClaim(wrong, Rubric{Score: 3, Corrected: "1과는 인사예요."}); got.Score != 0 {
+		t.Errorf("a wrong answer with a misspelled ending kept score %d", got.Score)
+	}
 	if got := demoteOnPolarityFlip("아뇨, 학생이에요.", Rubric{Score: 2, Corrected: "네, 학생이에요."}); got.Score != 0 {
 		t.Errorf("아뇨 against 네 kept score %d", got.Score)
 	}

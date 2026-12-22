@@ -65,7 +65,7 @@ type Client struct {
 // GradeTimeout is how long a learner waits before marking the answer
 // themselves. Long enough for a cold model to load and reply; without it, a
 // wedged Ollama held the question for the transport timeout times three.
-const GradeTimeout = 60 * time.Second
+const GradeTimeout = 90 * time.Second
 
 func New(baseURL, model string) *Client {
 	return &Client{
@@ -306,7 +306,9 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 		if len([]rune(word)) < 2 {
 			continue
 		}
-		if claims(req.Answer, word) && !claims(r.Corrected, word) {
+		// The correction only has to contain the word: it may join two words
+		// or misspell an ending, and neither takes the claim back.
+		if claims(req.Answer, word) && !strings.Contains(r.Corrected, word) {
 			dropped = append(dropped, word)
 		}
 	}
@@ -324,12 +326,11 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 // claims reports whether text uses word as a word: at the start of a token,
 // where Korean puts the stem, rather than anywhere inside one.
 //
-// A noun followed directly by 에요 is not counted. The copula there is 이에요
-// or 예요, so 아이에요 is a misspelled 아니에요 far more often than it is a
-// claim about a child.
+// 아이에요 is the one exception: it is a misspelled 아니에요 far more often
+// than it is a claim about a child, whose copula would be 예요.
 func claims(text, word string) bool {
 	for _, tok := range lexicon.Tokens(text) {
-		if rest, ok := strings.CutPrefix(tok, word); ok && !strings.HasPrefix(rest, "에요") {
+		if rest, ok := strings.CutPrefix(tok, word); ok && !(word == "아이" && strings.HasPrefix(rest, "에요")) {
 			return true
 		}
 	}

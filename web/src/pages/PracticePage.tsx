@@ -21,7 +21,7 @@ import {
   primaryButton,
   secondaryButton,
 } from "../components/Page";
-import { canAsk, PromptExtras } from "../components/PromptExtras";
+import { PromptExtras } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
 import { REASON_LABEL, STATUS_COLOR, STATUS_LABEL, pctText, statusText } from "../skillUi";
 import { langOf, useSession, useStopwatch } from "../study";
@@ -41,9 +41,13 @@ export function PracticePage() {
   // Each round is its own plan: "Another round" asks for a fresh one rather
   // than replaying the snapshot just finished.
   const [round, setRound] = useState(0);
+  // Planned knowing whether anything can be heard, so listening drills never
+  // take the place of items that can be asked.
+  const speech = useSpeech();
   const plan = useQuery({
-    queryKey: ["practice", skill ?? "", round],
-    queryFn: () => api.practice(skill),
+    queryKey: ["practice", skill ?? "", round, speech.available],
+    queryFn: () => api.practice(skill, speech.available),
+    enabled: speech.known,
     // A plan is a snapshot of the diagnosis at the moment you start; it must
     // not re-plan under you as your answers change the estimates.
     staleTime: Infinity,
@@ -56,13 +60,6 @@ export function PracticePage() {
   // mid-run cannot shift the items under the one on screen.
   const [run, setRun] = useState<{ key: string; steps: PracticeStep[] } | null>(null);
   const started = run?.key === planKey;
-
-  const speech = useSpeech();
-  const steps = useMemo(
-    () => (plan.data ? askable(plan.data.steps, speech.available, !!skill) : []),
-    [plan.data, speech.available, skill],
-  );
-  const pending = plan.isPending || !speech.known;
 
   if (isNotFound(plan.error)) {
     return (
@@ -80,44 +77,31 @@ export function PracticePage() {
 
   return (
     <Page>
-      {pending && !plan.error && (
+      {!started && plan.isPending && (
         <>
           <DocTitle page="Practice" />
           <Loading what="your practice session" />
         </>
       )}
-      {plan.error && (
+      {!started && plan.error && (
         <>
           <DocTitle page="Practice" />
           <ErrorBox error={plan.error} title="Your practice session couldn't be planned" />
         </>
       )}
-      {plan.data &&
-        !pending &&
-        (started ? (
-          <Run
-            key={planKey}
-            steps={run.steps}
-            onAgain={() => setRound((r) => r + 1)}
+      {started ? (
+        <Run key={planKey} steps={run.steps} onAgain={() => setRound((r) => r + 1)} />
+      ) : (
+        plan.data && (
+          <Intro
+            steps={plan.data.steps}
+            focused={!!skill}
+            onStart={() => setRun({ key: planKey, steps: plan.data.steps })}
           />
-        ) : (
-          <Intro steps={steps} focused={!!skill} onStart={() => setRun({ key: planKey, steps })} />
-        ))}
+        )
+      )}
     </Page>
   );
-}
-
-/**
- * The plan without what cannot be asked just now. When that empties the skill
- * this session is for, there is no session: its prerequisites alone would be
- * practice for something else under this skill's name.
- */
-function askable(steps: PracticeStep[], audio: boolean, focused: boolean): PracticeStep[] {
-  const kept = steps
-    .map((s) => ({ ...s, items: s.items.filter((it) => canAsk(it.payload, audio)) }))
-    .filter((s) => s.items.length > 0);
-  if (focused && kept.at(-1)?.skill !== steps.at(-1)?.skill) return [];
-  return kept;
 }
 
 function StatusDot({ status, size = 8 }: { status: SkillMastery["status"]; size?: number }) {

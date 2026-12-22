@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -204,5 +205,42 @@ func TestPracticeWithNothingToDrill(t *testing.T) {
 	get(t, srv, "/api/practice?skill=read", &p)
 	if len(p.Steps) != 0 {
 		t.Errorf("steps = %+v, want none", p.Steps)
+	}
+}
+
+func TestPracticeWithoutAudioSkipsListening(t *testing.T) {
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	l := seed.Lesson{SchemaVersion: seed.SchemaVersion, Book: "B", LessonNo: 1, Position: 1, Title: "T", Intro: "I"}
+	for i := range 6 {
+		l.Exercises = append(l.Exercises, seed.Exercise{Kind: seed.KindFillBlank, Skills: []string{"s"},
+			Prompt: fmt.Sprint("Listen ", i), Answer: []string{"가"}, Payload: json.RawMessage(`{"speak":"가"}`)})
+	}
+	l.Exercises = append(l.Exercises, seed.Exercise{Kind: seed.KindFillBlank, Skills: []string{"s"}, Prompt: "Read", Answer: []string{"가"}})
+	g, err := skills.Resolve([]seed.Lesson{l}, []skills.Skill{{ID: "s", Kind: skills.KindGrammar, Title: "S", Book: "B", Lesson: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := db.LoadLessons(ctx, []seed.Lesson{l}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.LoadSkills(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(New(db, nil, nil).Routes())
+	defer srv.Close()
+
+	var p Practice
+	get(t, srv, "/api/practice?skill=s&audio=0", &p)
+	if len(p.Steps) != 1 || len(p.Steps[0].Items) != 1 || p.Steps[0].Items[0].Prompt != "Read" {
+		t.Errorf("without audio: %+v, want only the item that needs none", p.Steps)
+	}
+	get(t, srv, "/api/practice?skill=s", &p)
+	if len(p.Steps) != 1 || len(p.Steps[0].Items) != itemsForFocus {
+		t.Errorf("with audio: %+v", p.Steps)
 	}
 }
