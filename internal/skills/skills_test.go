@@ -398,3 +398,20 @@ func TestBothStepsOfAWordAreEvidence(t *testing.T) {
 		t.Errorf("got %+v, want 0.5 right out of 1.5", e)
 	}
 }
+
+// The plain counts are what the screens read out, so a miss shared between
+// skills is a whole miss for each of them.
+func TestMissesArePlainCounts(t *testing.T) {
+	tags := map[ItemRef][]string{{ItemExercise, 1}: {"a", "b"}, {ItemExercise, 2}: {"b"}}
+	est := Mastery([]Attempt{
+		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: false, At: now},
+		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: true, At: now},
+		{ItemType: ItemExercise, ItemID: 2, Stage: "typed", Correct: false, At: now},
+	}, tags, now)
+	if a := est["a"]; a.Misses != 1 || a.Attempts != 2 {
+		t.Errorf("a missed %d of %d, want 1 of 2", a.Misses, a.Attempts)
+	}
+	if b := est["b"]; b.Misses != 2 || b.Attempts != 3 {
+		t.Errorf("b missed %d of %d, want 2 of 3", b.Misses, b.Attempts)
+	}
+}

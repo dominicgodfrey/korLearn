@@ -43,11 +43,12 @@ type Estimate struct {
 	// "never practiced".
 	Evidence float64 `json:"evidence"`
 	// Attempts is the plain count of attempts on items tagged with the skill.
-	Attempts int        `json:"attempts"`
-	Status   string     `json:"status"`
-	LastAt   *time.Time `json:"lastAt"`
-	// missed is whether any answer behind the estimate was wrong.
-	missed bool
+	Attempts int `json:"attempts"`
+	// Misses is how many of those were wrong, whichever skill was to blame. A
+	// plain count like Attempts, so the two can be read out as "missed 4 of 6".
+	Misses int        `json:"misses"`
+	Status string     `json:"status"`
+	LastAt *time.Time `json:"lastAt"`
 	// typed is the mastery the typed answers give on their own.
 	typed float64
 }
@@ -131,7 +132,7 @@ func pass(attempts []Attempt, tags map[ItemRef][]string, now time.Time, prior ma
 		succ, n float64
 		// The part of succ and n that came from typed answers.
 		typedSucc, typedN float64
-		count             int
+		count, misses     int
 		last              time.Time
 	}
 	accs := map[string]*acc{}
@@ -158,6 +159,9 @@ func pass(attempts []Attempt, tags map[ItemRef][]string, now time.Time, prior ma
 		for _, id := range ids {
 			a := get(id)
 			a.count++
+			if !at.Correct {
+				a.misses++
+			}
 			if at.At.After(a.last) {
 				a.last = at.At
 			}
@@ -209,7 +213,7 @@ func pass(attempts []Attempt, tags map[ItemRef][]string, now time.Time, prior ma
 			Mastery:  posterior(a.succ, a.n),
 			Evidence: a.n,
 			Attempts: a.count,
-			missed:   a.n-a.succ > 1e-9,
+			Misses:   a.misses,
 			typed:    posterior(a.typedSucc, a.typedN),
 		}
 		if !a.last.IsZero() {

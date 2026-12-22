@@ -127,3 +127,19 @@ func TestStatsEmptyCollectionsAreArrays(t *testing.T) {
 		})
 	}
 }
+
+func TestCanEndpoint(t *testing.T) {
+	srv, _ := newTestServer(t)
+	completeSession(t, srv)
+
+	var can stats.Can
+	if code := get(t, srv, "/api/stats/can", &can); code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", code)
+	}
+	if len(can.Read) != 1 || can.Read[0].Text != "하나" || !can.Read[0].New {
+		t.Errorf("read = %+v, want the one word got right, new today", can.Read)
+	}
+	if can.Write == nil || can.Say == nil || can.Hear == nil {
+		t.Errorf("an empty list came back as null: %+v", can)
+	}
+}
