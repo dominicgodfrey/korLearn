@@ -35,7 +35,10 @@ so the UI can be developed before real content exists. Point `-content` at
 ```
 src/
   api.ts            fetch helpers + types mirroring the Go structs
-  modules.ts        the five study modules, in flow order
+  modules.ts        the study modules, in flow order
+  sayable.ts        what listen and repeat has you say, and what is recorded
+  recorder.ts       one take from the microphone, kept in memory
+  audio.ts          every sound the app makes, one at a time
   place.ts          where a run stands, and picking it up in a changed lesson
   writer.ts         sends one run's answers and places, in order
   study.ts          the hooks a run is built on: useRun, useLine, usePickup
@@ -53,24 +56,37 @@ drift, `tsc` catches it at the call site.
 
 ## What exists
 
-The chapter list, the chapter page, and four of the five study modules. Only
-conversation is still marked "Coming soon".
+The chapter list, the chapter page, and every study module but conversation,
+which is still marked "Coming soon".
 
 ```
 /                            chapter list
 /progress                    dashboard: grades, heatmap, trouble spots
 /chapters/:id                chapter hub: intro, counts, module tiles
 /chapters/:id/words          the word list (reference — records nothing)
+/chapters/:id/listen         hear a sound and pick it out (Hangul lessons)
 /chapters/:id/flashcards     flip, in whichever direction you choose
 /chapters/:id/learn          multiple choice, then typed, until every word sticks
 /chapters/:id/grammar        per point: example, then matching, then fill-in-blank
+/chapters/:id/speak          hear it, say it from memory, compare, mark yourself
 /chapters/:id/comprehension  passage, typed answers, graded by the local model
 ```
 
 Both background services are optional and degrade rather than block. The app
 asks `/api/health` once up front. With no Ollama running, comprehension falls
 back to marking your own answer against the model answer and says so once. With
-no TTS sidecar and no cached audio, play buttons are not shown at all.
+no TTS sidecar and no cached audio, play buttons are not shown at all, unless
+the browser has a Korean voice of its own. The two modules that are all sound
+(`needsVoice` in `modules.ts`) then say so and are not offered as the next step.
+
+## Recording
+
+`recorder.ts` holds the microphone for one take: until the button is pressed
+again, the voice stops, or eight seconds pass. The clip is a `Blob` that
+`SpeakPage.tsx` plays back and lets go of when the item changes. Nothing sends
+or stores it, and it must stay that way: the screen says so. Browsers offer the
+microphone only on `localhost` or over https, so on a LAN address, as after a
+refusal, the page asks you to say it aloud and compare from memory.
 
 ## Typing Korean
 

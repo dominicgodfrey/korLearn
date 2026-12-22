@@ -23,6 +23,7 @@ import {
   secondaryButton,
   StepButton,
 } from "../components/Page";
+import { Pick } from "../components/Pick";
 import { canAsk, PromptExtras } from "../components/PromptExtras";
 import { missLead, TypedAnswer } from "../components/TypedAnswer";
 import { REASON_LABEL, STATUS_COLOR, STATUS_LABEL, pctText, statusText } from "../skillUi";
@@ -292,7 +293,7 @@ function Run({
     run.answer({
       itemType: item.itemType,
       itemId: item.itemId,
-      stage: item.kind === "matching" ? "mc" : "typed",
+      stage: item.kind === "matching" || item.kind === "pick" ? "mc" : "typed",
       correct,
       originalCorrect: graderSaid,
       userAnswer: typed,
@@ -335,6 +336,8 @@ function Run({
         </div>
         {item.kind === "matching" ? (
           <Matching key={i} exercise={asExercise(item)} onDone={(ok) => answer(ok, "", ok)} />
+        ) : item.kind === "pick" ? (
+          <Pick key={i} question={item} onDone={(ok, picked) => answer(ok, picked, ok)} />
         ) : (
           <Typed key={i} item={item} onDone={answer} />
         )}

@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 import { isRouteErrorResponse, Link, NavLink, useRouteError } from "react-router";
 
 import { isSecondClick, useStep } from "../step";
@@ -77,6 +77,23 @@ export function Mixed({ children }: { children: string }) {
         part
       ),
     );
+}
+
+/**
+ * The Korean a screen is about, as large as fits. A syllable is one em wide
+ * and anything else in it, a space or a letter, about half that.
+ */
+export function BigKorean({ children, className = "" }: { children: string; className?: string }) {
+  const ems = [...children].reduce((n, c) => n + (/[\u3130-\u318f\uac00-\ud7af]/.test(c) ? 1 : 0.55), 0);
+  return (
+    <span
+      lang="ko"
+      style={{ "--ems": ems } as CSSProperties}
+      className={`text-fit block font-medium tracking-tight ${className}`}
+    >
+      {children}
+    </span>
+  );
 }
 
 /**

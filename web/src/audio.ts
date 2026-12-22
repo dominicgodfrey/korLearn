@@ -14,6 +14,19 @@ export function stopAudio() {
   stopCurrent = null;
 }
 
+/** Passes on that a sound finished, unless it was stopped or replaced first. */
+function ended(stop: () => void, onEnd?: () => void) {
+  if (stopCurrent !== stop) return;
+  stopCurrent = null;
+  onEnd?.();
+}
+
+/**
+ * Whether a sound may start by itself. Browsers keep a page quiet until it has
+ * been pressed once, so right after a reload the play button has to be used.
+ */
+export const mayAutoplay = () => navigator.userActivation?.hasBeenActive ?? false;
+
 const synth = (): SpeechSynthesis | undefined =>
   typeof window === "undefined" ? undefined : window.speechSynthesis;
 
@@ -58,34 +71,56 @@ export function useKoreanVoice(): VoiceState {
   return useSyncExternalStore(subscribe, voiceState);
 }
 
+/** How fast a slower replay is, against the usual speed. */
+const SLOW = 0.6;
+
 /**
  * Plays Korean text: the server's clip when it can give one, otherwise the
  * browser's own Korean voice. Resolves false when neither could speak.
+ *
+ * `slow` is for hearing it again more slowly, at the same pitch. `onEnd` is
+ * called when it has been heard to the end, and not when it is cut short.
  *
  * Pass `sidecar: false` when the health check already says the server has no
  * audio, to skip a request that would only fail. The server itself remembers
  * an unreachable sidecar and still serves its cached clips, so one failure
  * here says nothing about the next word.
  */
-export function speak(text: string, { sidecar = true }: { sidecar?: boolean } = {}): Promise<boolean> {
+export function speak(
+  text: string,
+  {
+    sidecar = true,
+    slow = false,
+    onEnd,
+  }: { sidecar?: boolean; slow?: boolean; onEnd?: () => void } = {},
+): Promise<boolean> {
   stopAudio();
   const browser = () => {
+    const stop = () => synth()?.cancel();
     const s = synth();
     const voice = koreanVoice();
     if (!s || !voice) return false;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "ko-KR";
-    u.rate = 0.85;
-    u.voice = voice;
-    s.cancel();
-    s.speak(u);
-    stopCurrent = () => s.cancel();
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ko-KR";
+      u.rate = 0.85 * (slow ? SLOW : 1);
+      u.voice = voice;
+      u.onend = () => ended(stop, onEnd);
+      s.cancel();
+      s.speak(u);
+    } catch {
+      // A sound can start by itself as a question opens, so a browser that
+      // refuses must not take the question down with it.
+      return false;
+    }
+    stopCurrent = stop;
     return true;
   };
   if (!sidecar) return Promise.resolve(browser());
 
   return new Promise((resolve) => {
     const audio = new Audio(api.ttsURL(text));
+    if (slow) audio.playbackRate = SLOW;
     let settled = false;
     const settle = (result: () => boolean) => {
       if (settled) return;
@@ -94,14 +129,30 @@ export function speak(text: string, { sidecar = true }: { sidecar?: boolean } = 
     };
     // Settled before pausing: stopping a clip that is still loading rejects
     // its play(), which would otherwise start the browser voice in its place.
-    stopCurrent = () => {
+    const stop = () => {
       settle(() => true);
       audio.pause();
     };
+    stopCurrent = stop;
+    audio.onended = () => ended(stop, onEnd);
     audio.onerror = () => settle(browser);
     audio.play().then(
       () => settle(() => true),
       () => settle(browser),
     );
   });
+}
+
+/** Plays a recording made on this page. Resolves false if it cannot be played. */
+export function playClip(url: string, onEnd?: () => void): Promise<boolean> {
+  stopAudio();
+  const audio = new Audio(url);
+  const stop = () => audio.pause();
+  stopCurrent = stop;
+  audio.onended = () => ended(stop, onEnd);
+  return audio.play().then(
+    () => true,
+    // Stopped before it began is not a failure.
+    () => stopCurrent !== stop,
+  );
 }

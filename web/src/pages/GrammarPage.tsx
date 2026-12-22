@@ -6,6 +6,7 @@ import { spokenText } from "../answers";
 import { api, type Exercise, type GrammarPoint } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton, useSpeech } from "../components/Module";
 import { eyebrow, isChapterId, Mixed, StepButton } from "../components/Page";
+import { byEar, Pick } from "../components/Pick";
 import { canAsk, PromptExtras } from "../components/PromptExtras";
 import { missLead, TypedAnswer } from "../components/TypedAnswer";
 import type { Key, Line } from "../place";
@@ -24,7 +25,8 @@ const stepKey = (step: Step): Key =>
   step.kind === "teach" ? `teach:${step.point.id}` : `exercise:${step.exercise.id}`;
 
 /**
- * Order within a point: the example first, then matching, then fill-in-blank.
+ * Order within a point: the example first, then matching and picking, then
+ * fill-in-blank. What is told apart by ear is left to its own step.
  * Recognition before production — clicking a pair is a cheaper way to find out
  * you have not understood the pattern than typing a wrong ending.
  */
@@ -34,7 +36,7 @@ function plan(points: GrammarPoint[], exercises: Exercise[]): Step[] {
 
   for (const point of points) {
     steps.push({ kind: "teach", point });
-    for (const kind of ["matching", "fill_blank"] as const) {
+    for (const kind of ["matching", "pick", "fill_blank"] as const) {
       for (const e of exercises) {
         if (e.grammarPointSlug === point.slug && e.kind === kind) {
           steps.push({ kind: "exercise", exercise: e });
@@ -71,7 +73,10 @@ export function GrammarPage() {
   const steps = useMemo(
     () =>
       grammar.data && exercises.data
-        ? plan(grammar.data, exercises.data.filter((e) => canAsk(e.payload, speech.available)))
+        ? plan(
+            grammar.data,
+            exercises.data.filter((e) => canAsk(e.payload, speech.available) && !byEar(e)),
+          )
         : [],
     [grammar.data, exercises.data, speech.available],
   );
@@ -122,9 +127,10 @@ function Run({
     run.answer({
       itemType: "exercise",
       itemId: exercise.id,
-      // Matching is recognition, typing an ending is production. Recording
-      // which rung it was keeps first-try accuracy comparable per stage.
-      stage: exercise.kind === "matching" ? "mc" : "typed",
+      // Matching and picking are recognition, typing an ending is production.
+      // Recording which rung it was keeps first-try accuracy comparable per
+      // stage.
+      stage: exercise.kind === "fill_blank" ? "typed" : "mc",
       correct,
       originalCorrect: graderSaid,
       userAnswer: typed,
@@ -165,6 +171,12 @@ function Run({
           key={step.exercise.id}
           exercise={step.exercise}
           onDone={(correct) => answered(step.exercise, correct, "", correct)}
+        />
+      ) : step.exercise.kind === "pick" ? (
+        <Pick
+          key={step.exercise.id}
+          question={step.exercise}
+          onDone={(correct, picked) => answered(step.exercise, correct, picked, correct)}
         />
       ) : (
         <FillBlank

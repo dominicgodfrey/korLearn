@@ -5,9 +5,9 @@ import { api, isNotFound, type ChapterDetail, type ModuleProgress } from "../api
 import { Sparkline } from "../components/Charts";
 import { Figure } from "../components/Figure";
 import { LessonSkills } from "../components/LessonSkills";
-import { MODULE_ROUTES, useSpeech } from "../components/Module";
+import { canOffer, MODULE_ROUTES, useSpeech } from "../components/Module";
 import { DocTitle, ErrorBox, isChapterId, Loading, Mixed, NotFound, Page } from "../components/Page";
-import { MODULES, type ModuleSpec } from "../modules";
+import { listed, type ModuleSpec } from "../modules";
 import type { Progress } from "../place";
 import { useLessonPlaces } from "../study";
 
@@ -66,11 +66,8 @@ export function ChapterPage() {
   const byMode = new Map(c.progress.map((p) => [p.mode, p]));
   // The first module not yet done that can actually be opened. One with no
   // screen yet (conversation) is never suggested.
-  const next = MODULES.find(
-    (m) =>
-      MODULE_ROUTES[m.mode] !== undefined &&
-      m.requires(c.counts) &&
-      (byMode.get(m.mode)?.sessions ?? 0) === 0,
+  const next = listed(c.counts).find(
+    (m) => canOffer(m, c.counts, speech) && (byMode.get(m.mode)?.sessions ?? 0) === 0,
   );
 
   // Words carried forward from earlier chapters. Shown because it is the one
@@ -153,10 +150,12 @@ export function ChapterPage() {
       </div>
 
       <ul className="space-y-2">
-        {MODULES.map((m) => (
+        {listed(c.counts).map((m, i) => (
           <ModuleTile
             key={m.mode}
             spec={m}
+            step={i + 1}
+            silent={m.needsVoice === true && speech.known && !speech.available}
             chapter={c}
             progress={byMode.get(m.mode)}
             left={places?.get(m.mode)}
@@ -180,12 +179,18 @@ function count(n: number, noun: string) {
 
 function ModuleTile({
   spec,
+  step,
+  silent,
   chapter,
   progress,
   left,
   suggested,
 }: {
   spec: ModuleSpec;
+  /** Its place in this lesson's list. */
+  step: number;
+  /** It is all sound, and nothing here can speak Korean. */
+  silent: boolean;
   chapter: ChapterDetail;
   progress: ModuleProgress | undefined;
   /** How far a run was left, when opening the module picks it up. */
@@ -195,7 +200,7 @@ function ModuleTile({
   const route = MODULE_ROUTES[spec.mode];
   const available = spec.requires(chapter.counts);
   const done = (progress?.sessions ?? 0) > 0;
-  const playable = available && route !== undefined;
+  const playable = available && route !== undefined && !silent;
 
   // A clean run: some completed session of this module got every item right
   // first try. Compared with a tolerance rather than to 1 exactly, because the
@@ -209,11 +214,11 @@ function ModuleTile({
         {perfect ? (
           <span className="text-sm text-good">
             <span aria-hidden="true">✓</span>
-            <span className="sr-only">Step {spec.step}, completed perfectly:</span>
+            <span className="sr-only">Step {step}, completed perfectly:</span>
           </span>
         ) : (
           <span className="text-xs tabular-nums text-quiet">
-            {spec.step}
+            {step}
           </span>
         )}
         <span
@@ -248,7 +253,7 @@ function ModuleTile({
         )}
         {!playable && (
           <span className="ml-auto shrink-0 text-xs text-quiet">
-            {route === undefined ? "Coming soon" : spec.missing}
+            {route === undefined ? "Coming soon" : silent ? "No Korean voice right now" : spec.missing}
           </span>
         )}
       </div>

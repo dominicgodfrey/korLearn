@@ -22,7 +22,7 @@ honest long-term progress behind it.
 | Chapter order | Single global `position` integer across all books; "unlocked" = `position <= current` |
 | Progression | Strictly linear. Selecting chapter N *asserts* chapters 1..N−1 are known — there is no per-chapter completion flag to keep in sync |
 | Deployment | Single-user localhost. SQLite, no auth, no user table |
-| Learning flow | Five modules in a fixed recommended order: intro → vocab → grammar → comprehension → conversation. The order is a suggestion the UI chains for you, not a lock |
+| Learning flow | Modules in a fixed recommended order: intro → letters by ear (Hangul lessons) → vocab → grammar → listen and repeat → comprehension → conversation. The order is a suggestion the UI chains for you, not a lock |
 | Navigation | Every module is directly launchable from the chapter page at any time. Nothing is gated behind finishing the one before it |
 | Lexicon scope | Every module, in every chapter, draws only on vocab and grammar at `position <= current`. Enforced by a validator, not by trusting the prompt |
 | Korean input | Flashcards: flip only (direction chosen by the user). Vocab learn: riplet's two-stage MC→typed. Matching: click. Fill-in-blank + passages + conversation: typed Hangul (the OS IME, or the app's own keys) |
@@ -38,15 +38,17 @@ honest long-term progress behind it.
 
 ## Learning flow
 
-A chapter is five modules. The chapter page lists all five and can launch any of them directly;
+A chapter is a short row of modules. The chapter page lists them and can launch any of them directly;
 finishing one offers "next" and walks you down the list. That is the only difference between the
 guided path and free navigation — there is no unlock logic between modules, and no module is a
 prerequisite for another.
 
 ```
 Chapter page ──┬─ 0. Intro          (read, English)
+               ├─    Letters by ear hear a sound, pick it out (Hangul lessons only)
                ├─ 1. Vocab          table → flashcards → learn
                ├─ 2. Grammar        per point: example → matching → fill-in-blank
+               ├─    Listen, repeat hear → say from memory → compare with yourself
                ├─ 3. Comprehension  passage → typed full-sentence answers
                └─ 4. Conversation   live back-and-forth
                      └── each module ends with → [next module] or → [chapter page]
@@ -57,6 +59,13 @@ school vocabulary", "transportation and giving directions", "sino-Korean numbers
 and what you should be able to do by the end. English on purpose: this is the one place the goal
 matters more than the immersion. Authored as `intro` in the seed file. Read-only, records no
 attempts, is not scored.
+
+**Letters by ear.** Added 2026-12, for the Hangul lessons. It opens on the lesson's chart, to press and
+hear, and then plays one sound at a time with two to four close choices: 어 or 오, 가, 카 or 까. After a
+wrong pick the choices become play buttons, so the two that were confused can be heard side by side.
+It comes first because it is what the words are made of. The pairs are authored (`pick` exercises that
+carry a sound), ordered easy to hard, and a test keeps out any two that sound the same: 낫 and 낮, 개
+and 게. `stage = 'mc'`.
 
 **1. Vocab.** Three stages in one module:
 - *Table.* Every word in the chapter as `English | Korean`, with a TTS button per row. Reference,
@@ -73,6 +82,18 @@ recognition), then fill-in-blank (typed Hangul, deterministic grading). One exam
 deliberate constraint — the seed schema carries a single `example` per point, so a chapter cannot
 quietly turn into a grammar textbook.
 
+**Listen and repeat.** Added 2026-12. About ten things to say: each pattern's example, a sentence at a
+time, then useful words (the rule for which is `sayings` in `web/src/sayable.ts`). For each: hear it and
+say it while seeing it; say it from the English alone; then hear the voice and yourself one after the
+other, and mark it. There is no pronunciation score, ever, for the reason given under Phase 3. The
+recording stays in the page's memory, is never sent or stored, and goes when the next item comes; the
+microphone is asked for by each take and released after it. Without one, everything works by saying it
+aloud. "Can't speak now" leaves the run open and marks nothing. Marks are `stage = 'spoken'` on the
+word, or on the grammar point itself (`item_type = 'grammar_point'`), which is tagged with its skill.
+They weigh as much as a flashcard and can never make a skill solid, and the session gets no score: a
+percentage of your own opinions is not a grade. Both modules need a Korean voice. Without one they say
+so and the flow goes past them.
+
 **3. Comprehension.** A passage from the chapter plus free-response questions answered in full
 Korean sentences, graded by the LLM on grammar and spelling as well as understanding. **Coverage
 rule: every vocab word and every grammar point in the chapter must appear at least once across
@@ -86,7 +107,7 @@ whatever the model finds easy.
 ### Sessions and progress
 
 Each module run is one row in `sessions` with `mode` in
-`vocab_flip | vocab_learn | grammar | comprehension | conversation`. The guided chain is client-side
+`listen | vocab_flip | vocab_learn | grammar | speak | comprehension | conversation`. The guided chain is client-side
 routing between them, not a server-side workflow: there is no "flow" entity, no resumable
 multi-module state, and a chapter's grade stays what it already is — an aggregate over `attempts`.
 
