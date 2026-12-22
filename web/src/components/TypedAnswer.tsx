@@ -6,7 +6,7 @@ import { speak } from "../audio";
 import { slipOf, type Slip } from "../mistakes";
 import { isSecondClick } from "../step";
 import { DontKnowButton, useKoreanField, type Field } from "./KoreanField";
-import { useSpeech } from "./Module";
+import { useSpeech } from "../speech";
 import { Dock, mainButton, Mixed, quietButton, Stage, StepButton } from "./Page";
 import { fit, isLong, shownAnswer, Verdict, VerdictWords, type Outcome } from "./Verdict";
 

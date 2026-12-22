@@ -7,13 +7,8 @@ import { api, DONT_KNOW, type Passage, type PassageQuestion, type Rubric } from 
 import { speak } from "../audio";
 import { Icon } from "../components/Icon";
 import { DontKnowButton, useKoreanField, type Field } from "../components/KoreanField";
-import {
-  ModuleDone,
-  ModuleFrame,
-  ModuleHeader,
-  SpeakButton,
-  useSpeech,
-} from "../components/Module";
+import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
+import { useSpeech } from "../speech";
 import {
   Dock,
   isChapterId,

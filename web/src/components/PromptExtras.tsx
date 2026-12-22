@@ -5,7 +5,7 @@ import { api, type ExercisePayload } from "../api";
 import { speak, stopAudio } from "../audio";
 import { Figure } from "./Figure";
 import { Icon, PLAY } from "./Icon";
-import { useSpeech } from "./Module";
+import { useSpeech } from "../speech";
 import { isChapterId, Loading, quietButton } from "./Page";
 
 /**

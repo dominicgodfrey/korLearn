@@ -10,7 +10,8 @@ import {
   type PracticeItem,
   type PracticeStep,
 } from "../api";
-import { ModuleHeader, useSpeech } from "../components/Module";
+import { ModuleHeader } from "../components/Module";
+import { useSpeech } from "../speech";
 import {
   Dock,
   ErrorBox,

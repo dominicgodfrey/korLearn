@@ -35,7 +35,9 @@ so the UI can be developed before real content exists. Point `-content` at
 ```
 src/
   api.ts            fetch helpers + types mirroring the Go structs
-  modules.ts        the study modules, in flow order
+  modules.ts        the steps of a lesson, in order, and their addresses
+  lesson.ts         a lesson's title, what is left in it, and what comes next
+  today.ts          what one sitting holds, in a sentence
   sayable.ts        what listen and repeat has you say, and what is recorded
   recorder.ts       one take from the microphone, kept in memory
   audio.ts          every sound the app makes, one at a time
@@ -57,14 +59,16 @@ drift, `tsc` catches it at the call site.
 
 ## What exists
 
-The chapter list, the chapter page, and every study module but conversation,
-which is still marked "Coming soon".
+Today, the lessons, review, and every step listed in `modules.ts`. Conversation
+has no screen yet, so it is not listed.
 
 ```
-/                            chapter list
+/                            Today: the words due, then the next step of the lesson
+/review                      those words, typed; ?short for at most eight
+/lessons                     the lessons, by book, and how far each is done
 /progress                    dashboard: grades, heatmap, trouble spots
-/chapters/:id                chapter hub: intro, counts, module tiles
-/chapters/:id/words          the word list (reference — records nothing)
+/chapters/:id                one lesson: its steps, then its charts to look things up in
+/chapters/:id/words          the word list (reference, records nothing)
 /chapters/:id/listen         hear a sound and pick it out (Hangul lessons)
 /chapters/:id/flashcards     flip, in whichever direction you choose
 /chapters/:id/learn          pick, build from tiles, then type, until every word sticks
@@ -88,6 +92,10 @@ again, the voice stops, or eight seconds pass. The clip is a `Blob` that
 or stores it, and it must stay that way: the screen says so. Browsers offer the
 microphone only on `localhost` or over https, so on a LAN address, as after a
 refusal, the page asks you to say it aloud and compare from memory.
+
+To add a step, add it to `modules.ts` and give its route a screen in `main.tsx`.
+The lesson page, Today and the finish screens follow. `useUpNext` in `study.ts` is
+how a screen asks what comes next; none works it out for itself.
 
 ## Typing Korean
 
@@ -153,6 +161,8 @@ one with its own shape, as Learn has.
 
 - A place holds ids and results, never wording. Opened in a lesson that has
   changed since, it drops what is gone and adds what is new at the end.
+- A review also keeps the words it has already asked, though they are no longer
+  due, so it is picked up with `/api/review?words=`.
 - Change the shape of a place and raise `VERSION` in `place.ts`; runs saved
   before then start fresh.
 - Only the newest session of a module is offered, and only within two weeks of

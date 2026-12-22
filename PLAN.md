@@ -28,7 +28,7 @@ honest long-term progress behind it.
 | Korean input | Flashcards: flip only (direction chosen by the user). Vocab learn: MC → syllable tiles → typed. Matching: click. Fill-in-blank + passages + conversation: typed Hangul (the OS IME, or the app's own keys) |
 | Exercises | Authored core in seed files; LLM generates *extra* drills on demand |
 | Session state | Client reducer (riplet's design, rewritten in TS). Server is an append-only event log |
-| Review | User always picks what to study. Weakness scoring feeds a dashboard + an on-demand "trouble spots" playlist — never silently reorders a session |
+| Review | Words come back on days 1, 3, 7, 16 and 35 after they are first typed right (see *Today and review*). Today offers what is due before the next step; anything else can still be picked instead. Weakness scoring feeds a dashboard + an on-demand "trouble spots" playlist — never silently reorders a session |
 | Free-text grading | LLM returns structured rubric JSON + corrected sentence. Feedback in English, corrections in Korean. Manual override retained |
 | Grades | Per chapter: **average score across sessions over time** + **best score ever** |
 | TTS | `GET /api/tts` with disk cache, MeloTTS sidecar (**not** Kokoro — see below) |
@@ -38,8 +38,9 @@ honest long-term progress behind it.
 
 ## Learning flow
 
-A chapter is a short row of modules. The chapter page lists them and can launch any of them directly;
-finishing one offers "next" and walks you down the list. That is the only difference between the
+A chapter is a short row of modules. The chapter page lists the ones that have a screen and something to do in
+that chapter, and can launch any of them directly; finishing one offers "next" and walks you down the
+list, then on to the next chapter. That is the only difference between the
 guided path and free navigation — there is no unlock logic between modules, and no module is a
 prerequisite for another.
 
@@ -116,6 +117,29 @@ multi-module state, and a chapter's grade stays what it already is — an aggreg
 The chapter page uses it for checkmarks and to decide which module "continue" points at. The intro
 is exempt — reading it records nothing, so it is never marked done.
 
+### Today and review
+
+Added 2026-12. The app opens on Today: one sitting, one button. The sitting is the words due back,
+then the next step of the lesson you are in. "Just 5 minutes" is at most eight of the words due and
+ends there.
+
+**What is next** has one owner, `web/src/lesson.ts`, which Today, the lesson page and the finish
+screens all ask. It is the next step of the lesson most recently studied, or of the first lesson
+after it with a step left. It never looks back: being in lesson N says that 1..N−1 are known. Which
+steps there are is the list in `web/src/modules.ts`; the server only reports what each lesson has and
+what is done (`GET /api/chapters`) and where you were last (`GET /api/today`).
+
+**When a word is due** is worked out from `attempts` by `internal/review`, with nothing stored. Its
+package comment is the full rule. In short: typing a word right, on any try, puts it in review; after
+that only first tries count. Right on or after the due day, it rests longer; early, nothing changes,
+so cramming never raises a word; missed in any way, it starts again tomorrow. Recognizing a word never
+raises it, but failing to does count as a miss. Days are local days.
+
+`GET /api/review` returns at most 20 words, the most overdue first. `/review` asks them typed, from
+the English, and asks a missed one once more at the end, unscored by the first-try rule.
+
+No time estimate is shown. `attempts.elapsed_ms` could give one from a learner's own pace later.
+
 ## Environment facts (verified on this machine)
 
 - **RTX 5060 Ti, 16GB VRAM**; Ryzen 7 7700X; 31GB RAM. Enough to hold EXAONE (~5GB Q4) +
@@ -158,6 +182,7 @@ korLearn/
 │   ├── seed/                   # seed file parsing, load-on-startup
 │   ├── lint/                   # lexicon warnings + comprehension coverage check
 │   ├── lexicon/                # the unlocked set: one owner, every caller agrees
+│   ├── review/                 # when each word is due back, from attempt history
 │   ├── store/                  # SQLite (modernc.org/sqlite — pure Go, no cgo on Windows)
 │   ├── api/                    # net/http handlers (Go 1.22 routing patterns)
 │   ├── tts/                    # cache-through synth
@@ -412,8 +437,8 @@ day), and `GET /api/practice[?skill=]` (a practice plan).
   skill's own items, then last-missed, then never-tried, then oldest. Sessions run in mode
   `skill_practice`; the first screen says in a sentence what comes first and why, and the end
   screen shows how many of each skill were right and offers another round if any were missed.
-- *Lessons.* The lesson list opens with the single most useful fix ("next up"). Each lesson shows
-  its skills with status and the earlier skills it rests on, weakest first.
+- *Lessons.* Before a lesson, its page names the weakest earlier skill it rests on, when one is weak,
+  with a link to practice it. Nothing is said when nothing is weak.
 
 Status colours are the reserved good / warning / critical palette and always sit beside a text
 label.

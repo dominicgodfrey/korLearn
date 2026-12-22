@@ -5,15 +5,8 @@ import { useParams } from "react-router";
 import { api } from "../api";
 import { mayAutoplay, playClip, speak, stopAudio } from "../audio";
 import { Icon, PLAY } from "../components/Icon";
-import {
-  ModuleDone,
-  ModuleFrame,
-  ModuleHeader,
-  NextStep,
-  NO_VOICE,
-  SpeakButton,
-  useSpeech,
-} from "../components/Module";
+import { ModuleDone, ModuleFrame, ModuleHeader, LessonLinks, NO_VOICE, SpeakButton } from "../components/Module";
+import { useSpeech } from "../speech";
 import { BigKorean, Dock, isChapterId, quietButton, Stage, StepButton } from "../components/Page";
 import type { Line } from "../place";
 import { canRecord, startTake, type Take } from "../recorder";
@@ -135,7 +128,9 @@ function Run({
               : "Nothing is counted against you. This will be here when you can speak."}
           </p>
         </Stage>
-        <NextStep chapterId={chapterId} mode="speak" />
+        <Dock>
+          <LessonLinks here={{ lessonId: chapterId, mode: "speak" }} />
+        </Dock>
       </>
     );
   }
@@ -156,7 +151,7 @@ function Run({
         userAnswer: "",
         elapsedMs: watch.elapsed(),
       },
-      got,
+      { mark: got },
     );
     watch.reset();
   }

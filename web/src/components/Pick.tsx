@@ -5,7 +5,7 @@ import type { Exercise } from "../api";
 import { mayAutoplay, speak, stopAudio } from "../audio";
 import { langOf } from "../study";
 import { Icon, PLAY } from "./Icon";
-import { useSpeech } from "./Module";
+import { useSpeech } from "../speech";
 import { Dock, Mixed, quietButton, Stage, StepButton } from "./Page";
 
 /**

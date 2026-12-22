@@ -25,3 +25,6 @@ export function Icon({ d, size = 20, className = "" }: { d: string; size?: numbe
 
 /** The one sign for "play this". */
 export const PLAY = "M7.5 4.5v15l12-7.5z";
+export const CHECK = "m5 12.5 4.5 4.5L19 7.5";
+export const DOWN = "m6 9.5 6 6 6-6";
+export const RIGHT = "m9.5 6 6 6-6 6";

@@ -4,7 +4,8 @@ import { useParams } from "react-router";
 
 import { api, type Exercise, type Figure as FigureSpec } from "../api";
 import { Figure } from "../components/Figure";
-import { ModuleDone, ModuleFrame, ModuleHeader, NO_VOICE, useSpeech } from "../components/Module";
+import { ModuleDone, ModuleFrame, ModuleHeader, NO_VOICE } from "../components/Module";
+import { useSpeech } from "../speech";
 import { Dock, isChapterId, Stage, StepButton } from "../components/Page";
 import { byEar, Pick } from "../components/Pick";
 import type { Key, Line } from "../place";

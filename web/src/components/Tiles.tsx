@@ -7,7 +7,7 @@ import { isTouchFirst } from "../koreanKeys";
 import { isSecondClick } from "../step";
 import { unspaced } from "../tiles";
 import { DontKnowButton } from "./KoreanField";
-import { useSpeech } from "./Module";
+import { useSpeech } from "../speech";
 import { Dock, mainButton, Stage, StepButton } from "./Page";
 import { fit, Verdict, VerdictWords, type Outcome } from "./Verdict";
 

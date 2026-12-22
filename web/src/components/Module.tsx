@@ -1,13 +1,13 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import { api, isNotFound, type ChapterCounts, type StudyMode } from "../api";
-import { speak, useKoreanVoice } from "../audio";
-import { useHealth } from "../health";
-import { MODULES, type ModuleSpec } from "../modules";
+import { isNotFound, type StudyMode } from "../api";
+import { speak } from "../audio";
+import { stepPath, titleParts, type Here } from "../lesson";
+import { useSpeech } from "../speech";
 import { isSecondClick, useStep } from "../step";
-import { refreshProgress, type PickedUp } from "../study";
+import { refreshProgress, useUpNext, type PickedUp } from "../study";
 import {
   Dock,
   DocTitle,
@@ -103,7 +103,7 @@ export function PickedUpNote({ run }: { run: PickedUp }) {
 }
 
 /**
- * The end of a module: the score, and the next step in the flow.
+ * The end of a run: the score, and what comes next.
  *
  * Ending the session happens here rather than on the last card so that the
  * score shown is the one the server computed and stored. Two definitions of a
@@ -113,12 +113,16 @@ export function PickedUpNote({ run }: { run: PickedUp }) {
 export function ModuleDone({
   chapterId,
   mode,
+  ends = false,
   finish,
   summary,
   error,
 }: {
-  chapterId: number;
-  mode: StudyMode;
+  /** Left out for a run that is of no one lesson: it goes on to the lesson you are in. */
+  chapterId?: number;
+  /** The sitting was to be this run and no more, so nothing is suggested after it. */
+  ends?: boolean;
+  mode: StudyMode | "review";
   finish: () => Promise<{ score: number | null } | null>;
   summary?: ReactNode;
   error?: unknown;
@@ -161,77 +165,72 @@ export function ModuleDone({
         {summary && <div className="mt-3 text-quiet">{summary}</div>}
         <SaveError error={error} className="mt-3" />
       </Stage>
-      <NextStep chapterId={chapterId} mode={mode} />
+      <Dock>
+        {ends ? (
+          <MainLink to="/" name="Done" />
+        ) : mode === "review" || chapterId === undefined ? (
+          <NextLinks back={{ to: "/", name: "Back to Today" }} />
+        ) : (
+          <LessonLinks here={{ lessonId: chapterId, mode }} />
+        )}
+      </Dock>
     </>
   );
 }
 
 /**
- * The way on from a module: the next one that can be run here, or the lesson.
- * It takes focus, so finishing one module and starting the next is Enter,
- * Enter from the keyboard.
+ * The way on from a finished run, and the way back. The last step of a lesson
+ * leads to the next lesson's own page, which says what that one is for.
  */
-export function NextStep({ chapterId, mode }: { chapterId: number; mode: StudyMode }) {
-  const step = useStep<HTMLAnchorElement>({ top: true });
-  const speech = useSpeech();
-  // Read from the cache the chapter page already filled, so this costs no
-  // request; until it is known, any module with a screen is assumed to apply.
-  const counts = useQuery({
-    queryKey: ["chapter", chapterId],
-    queryFn: () => api.chapter(chapterId),
-  }).data?.counts;
-  // Conversation has no screen yet, so the last real module ends with the way
-  // back rather than a dead link.
-  const index = MODULES.findIndex((m) => m.mode === mode);
-  const next = MODULES.slice(index + 1).find((m) => canOffer(m, counts, speech));
+function NextLinks({ here, back }: { here?: Here; back: { to: string; name: string } }) {
+  const { next, error } = useUpNext(here);
+  if (next === undefined && !error) return null;
+  const same = !here || next?.lesson.id === here.lessonId;
+  const on = next && {
+    to: same ? stepPath(next) : `/chapters/${next.lesson.id}`,
+    name: same ? `Next: ${next.spec.name}` : `Next lesson: ${titleParts(next.lesson.title).english}`,
+  };
   return (
-    <Dock>
-      <Link
-        {...step}
-        onClick={(e) => isSecondClick(e) && e.preventDefault()}
-        to={`/chapters/${chapterId}${next ? `/${MODULE_ROUTES[next.mode]}` : ""}`}
-        className={mainButton}
-      >
-        {next ? `Next: ${next.name}` : "Back to lesson"}
-      </Link>
-      {next && (
-        <Link to={`/chapters/${chapterId}`} className={quietButton}>
-          Back to lesson
+    <>
+      <MainLink {...(on ?? back)} />
+      {on && (
+        <Link to={back.to} className={quietButton}>
+          {back.name}
         </Link>
       )}
-    </Dock>
+    </>
   );
 }
 
 /**
- * Whether a module can be offered as what to do next: it has a screen, the
- * chapter has something for it, and if it is all sound, it can be heard.
- */
-export function canOffer(
-  m: ModuleSpec,
-  counts: ChapterCounts | undefined,
-  speech: { known: boolean; available: boolean },
-): boolean {
-  return (
-    MODULE_ROUTES[m.mode] !== undefined &&
-    (!counts || m.requires(counts)) &&
-    !(m.needsVoice && speech.known && !speech.available)
-  );
-}
-
 /** What a module that is all sound says where nothing can speak Korean. */
 export const NO_VOICE =
   "This step needs a Korean voice, and there isn\u2019t one here right now. The rest of the lesson works without it.";
 
-/** Route segment for each module. Conversation has no screen yet. */
-export const MODULE_ROUTES: Partial<Record<StudyMode, string>> = {
-  listen: "listen",
-  vocab_flip: "flashcards",
-  vocab_learn: "learn",
-  grammar: "grammar",
-  speak: "speak",
-  comprehension: "comprehension",
-};
+/** The way on from a step of a lesson, whether it was finished or left for later. */
+export function LessonLinks({ here }: { here: Here }) {
+  return (
+    <NextLinks here={here} back={{ to: `/chapters/${here.lessonId}`, name: "Back to lesson" }} />
+  );
+}
+
+/**
+ * The main button of a finish screen, focused as it appears, so finishing one
+ * run and starting the next is Enter, Enter from the keyboard.
+ */
+function MainLink({ to, name }: { to: string; name: string }) {
+  const step = useStep<HTMLAnchorElement>({ top: true });
+  return (
+    <Link
+      {...step}
+      onClick={(e) => isSecondClick(e) && e.preventDefault()}
+      to={to}
+      className={mainButton}
+    >
+      {name}
+    </Link>
+  );
+}
 
 /**
  * Wraps a module screen so the not-found, empty and loading cases are
@@ -286,21 +285,6 @@ export function ModuleFrame({
     );
   }
   return <Sitting wide={wide}>{children}</Sitting>;
-}
-
-/**
- * Whether Korean can be played at all, and through what. `known` is false
- * until the health check answers, so speaker buttons do not appear and then
- * vanish.
- */
-export function useSpeech() {
-  const health = useHealth();
-  const voice = useKoreanVoice();
-  return {
-    known: health.known && (health.tts || voice !== "unknown"),
-    sidecar: health.tts,
-    available: health.tts || voice === "yes",
-  };
 }
 
 /**

@@ -20,12 +20,49 @@ type Chapter struct {
 	Title      string  `json:"title"`
 	DeadlineAt *string `json:"deadlineAt"`
 	VocabCount int     `json:"vocabCount"`
+	// Counts and Progress are what there is to do in the chapter and what has
+	// been done. What to do next is worked out from the two of them, over the
+	// whole list as much as over one chapter.
+	Counts   ChapterCounts    `json:"counts"`
+	Progress []ModuleProgress `json:"progress"`
+}
+
+// ChapterCounts is what each module has to work with. A zero here is why a
+// module is not offered rather than opening onto an empty screen.
+type ChapterCounts struct {
+	Vocab   int `json:"vocab"`
+	Grammar int `json:"grammar"`
+	// Exercises is what the grammar step asks and ByEar what the listen step
+	// does; no exercise is in both.
+	Exercises int `json:"exercises"`
+	ByEar     int `json:"byEar"`
+	Passages  int `json:"passages"`
+}
+
+const chapterColumns = `
+	c.id, c.book, c.lesson_no, c.position, c.title, c.deadline_at,
+	(SELECT count(*) FROM vocab          x WHERE x.chapter_id = c.id AND x.retired_at IS NULL),
+	(SELECT count(*) FROM grammar_points x WHERE x.chapter_id = c.id AND x.retired_at IS NULL),
+	(SELECT count(*) FROM exercises      x WHERE x.chapter_id = c.id AND x.retired_at IS NULL AND NOT ` + byEarSQL + `),
+	(SELECT count(*) FROM exercises      x WHERE x.chapter_id = c.id AND x.retired_at IS NULL AND ` + byEarSQL + `),
+	(SELECT count(*) FROM passages       x WHERE x.chapter_id = c.id AND x.retired_at IS NULL)`
+
+// scanChapter reads chapterColumns and then whatever else was selected. The
+// progress is a query of its own.
+func scanChapter(row interface{ Scan(...any) error }, c *Chapter, more ...any) error {
+	err := row.Scan(append([]any{&c.ID, &c.Book, &c.LessonNo, &c.Position, &c.Title, &c.DeadlineAt,
+		&c.Counts.Vocab, &c.Counts.Grammar, &c.Counts.Exercises, &c.Counts.ByEar, &c.Counts.Passages}, more...)...)
+	c.VocabCount = c.Counts.Vocab
+	return err
 }
 
 func (db *DB) Chapters(ctx context.Context) ([]Chapter, error) {
+	progress, err := db.moduleProgress(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := db.QueryContext(ctx, `
-		SELECT c.id, c.book, c.lesson_no, c.position, c.title, c.deadline_at,
-		       (SELECT count(*) FROM vocab v WHERE v.chapter_id = c.id AND v.retired_at IS NULL)
+		SELECT `+chapterColumns+`
 		FROM chapters c
 		WHERE c.retired_at IS NULL
 		ORDER BY c.position`)
@@ -37,9 +74,10 @@ func (db *DB) Chapters(ctx context.Context) ([]Chapter, error) {
 	chapters := []Chapter{}
 	for rows.Next() {
 		var c Chapter
-		if err := rows.Scan(&c.ID, &c.Book, &c.LessonNo, &c.Position, &c.Title, &c.DeadlineAt, &c.VocabCount); err != nil {
+		if err := scanChapter(rows, &c); err != nil {
 			return nil, err
 		}
+		c.Progress = everyModule(progress[c.ID])
 		chapters = append(chapters, c)
 	}
 	return chapters, rows.Err()
@@ -59,14 +97,44 @@ type VocabItem struct {
 }
 
 func (db *DB) ChapterVocab(ctx context.Context, chapterID int64) ([]VocabItem, error) {
+	return db.vocab(ctx, `v.chapter_id = ?`, chapterID)
+}
+
+// Words returns the live words among ids, in the order asked for. One that has
+// left the content since is left out.
+func (db *DB) Words(ctx context.Context, ids []int64) ([]VocabItem, error) {
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	found, err := db.vocab(ctx, `v.id IN (SELECT value FROM json_each(?))`, string(list))
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]VocabItem, len(found))
+	for _, v := range found {
+		byID[v.ID] = v
+	}
+	words := make([]VocabItem, 0, len(found))
+	for _, id := range ids {
+		if v, ok := byID[id]; ok {
+			words = append(words, v)
+			delete(byID, id)
+		}
+	}
+	return words, nil
+}
+
+func (db *DB) vocab(ctx context.Context, where string, arg any) ([]VocabItem, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT id, korean, english_json, pos, speech_level, irregular, notes,
+		SELECT v.id, v.korean, v.english_json, v.pos, v.speech_level, v.irregular, v.notes,
 		       EXISTS (SELECT 1 FROM attempts a
-		               WHERE a.item_type = 'vocab' AND a.item_id = vocab.id
+		               WHERE a.item_type = 'vocab' AND a.item_id = v.id
 		                 AND a.stage = 'typed' AND a.correct = 1)
-		FROM vocab
-		WHERE chapter_id = ? AND retired_at IS NULL
-		ORDER BY ord, id`, chapterID)
+		FROM vocab v
+		JOIN chapters c ON c.id = v.chapter_id
+		WHERE `+where+` AND v.retired_at IS NULL AND c.retired_at IS NULL
+		ORDER BY v.ord, v.id`, arg)
 	if err != nil {
 		return nil, fmt.Errorf("query vocab: %w", err)
 	}
@@ -273,65 +341,62 @@ type ModuleProgress struct {
 	BestScore   *float64 `json:"bestScore"`
 }
 
-// ChapterProgress reports every module of a chapter, including the ones never
-// run. Absent modes are returned as zeroes rather than omitted: the chapter
-// page renders one tile per module either way, and making the caller reconcile
-// a partial list is how a new module silently stops appearing.
+// ChapterProgress reports every module of a chapter. See everyModule.
 func (db *DB) ChapterProgress(ctx context.Context, chapterID int64) ([]ModuleProgress, error) {
+	progress, err := db.moduleProgress(ctx, &chapterID)
+	if err != nil {
+		return nil, err
+	}
+	return everyModule(progress[chapterID]), nil
+}
+
+// moduleProgress reads the modules finished at least once, by chapter and mode:
+// one chapter's, or with nil all of them.
+func (db *DB) moduleProgress(ctx context.Context, chapterID *int64) (map[int64]map[string]ModuleProgress, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT mode, count(*), max(ended_at), max(score)
+		SELECT chapter_id, mode, count(*), max(ended_at), max(score)
 		FROM sessions
-		WHERE chapter_id = ? AND ended_at IS NOT NULL
-		GROUP BY mode`, chapterID)
+		WHERE chapter_id = COALESCE(?, chapter_id) AND ended_at IS NOT NULL
+		GROUP BY chapter_id, mode`, chapterID)
 	if err != nil {
 		return nil, fmt.Errorf("query chapter progress: %w", err)
 	}
 	defer rows.Close()
 
-	byMode := map[string]ModuleProgress{}
+	out := map[int64]map[string]ModuleProgress{}
 	for rows.Next() {
+		var chapter int64
 		var p ModuleProgress
-		if err := rows.Scan(&p.Mode, &p.Sessions, &p.LastEndedAt, &p.BestScore); err != nil {
+		if err := rows.Scan(&chapter, &p.Mode, &p.Sessions, &p.LastEndedAt, &p.BestScore); err != nil {
 			return nil, err
 		}
-		byMode[p.Mode] = p
+		if out[chapter] == nil {
+			out[chapter] = map[string]ModuleProgress{}
+		}
+		out[chapter][p.Mode] = p
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
+	return out, rows.Err()
+}
 
+// everyModule lists a chapter's progress in flow order, the modules never run
+// included. Those are zeroes rather than omitted: making the caller reconcile a
+// partial list is how a new module silently stops appearing.
+func everyModule(done map[string]ModuleProgress) []ModuleProgress {
 	progress := make([]ModuleProgress, 0, len(StudyModes))
 	for _, mode := range StudyModes {
-		p, ok := byMode[mode]
-		if !ok {
-			p = ModuleProgress{Mode: mode}
-		}
+		p := done[mode]
+		p.Mode = mode
 		progress = append(progress, p)
 	}
-	return progress, nil
+	return progress
 }
 
 // ChapterDetail is everything the chapter page needs in one request: the
-// heading, the English intro, how much of each module there is to do, and how
-// much of it has been done.
+// chapter, the English intro and the figures.
 type ChapterDetail struct {
 	Chapter
-	Intro    string           `json:"intro"`
-	Figures  json.RawMessage  `json:"figures"`
-	Counts   ChapterCounts    `json:"counts"`
-	Progress []ModuleProgress `json:"progress"`
-}
-
-// ChapterCounts is what each module has to work with. A zero here is why a
-// tile renders as unavailable rather than opening onto an empty screen.
-type ChapterCounts struct {
-	Vocab   int `json:"vocab"`
-	Grammar int `json:"grammar"`
-	// Exercises is what the grammar step asks and ByEar what the listen step
-	// does; no exercise is in both.
-	Exercises int `json:"exercises"`
-	ByEar     int `json:"byEar"`
-	Passages  int `json:"passages"`
+	Intro   string          `json:"intro"`
+	Figures json.RawMessage `json:"figures"`
 }
 
 // byEarSQL is seed's Exercise.ByEar for a row of exercises. CASE keeps the
@@ -342,24 +407,16 @@ const byEarSQL = `CASE WHEN kind = 'pick' AND payload_json <> '' THEN COALESCE(j
 func (db *DB) ChapterByID(ctx context.Context, chapterID int64) (ChapterDetail, error) {
 	var d ChapterDetail
 	var figures string
-	err := db.QueryRowContext(ctx, `
-		SELECT c.id, c.book, c.lesson_no, c.position, c.title, c.intro, c.figures, c.deadline_at,
-		       (SELECT count(*) FROM vocab          x WHERE x.chapter_id = c.id AND x.retired_at IS NULL),
-		       (SELECT count(*) FROM grammar_points x WHERE x.chapter_id = c.id AND x.retired_at IS NULL),
-		       (SELECT count(*) FROM exercises      x WHERE x.chapter_id = c.id AND x.retired_at IS NULL AND NOT `+byEarSQL+`),
-		       (SELECT count(*) FROM exercises      x WHERE x.chapter_id = c.id AND x.retired_at IS NULL AND `+byEarSQL+`),
-		       (SELECT count(*) FROM passages       x WHERE x.chapter_id = c.id AND x.retired_at IS NULL)
+	err := scanChapter(db.QueryRowContext(ctx, `
+		SELECT `+chapterColumns+`, c.intro, c.figures
 		FROM chapters c
-		WHERE c.id = ? AND c.retired_at IS NULL`, chapterID,
-	).Scan(&d.ID, &d.Book, &d.LessonNo, &d.Position, &d.Title, &d.Intro, &figures, &d.DeadlineAt,
-		&d.Counts.Vocab, &d.Counts.Grammar, &d.Counts.Exercises, &d.Counts.ByEar, &d.Counts.Passages)
+		WHERE c.id = ? AND c.retired_at IS NULL`, chapterID), &d.Chapter, &d.Intro, &figures)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ChapterDetail{}, fmt.Errorf("chapter %d: %w", chapterID, ErrNotFound)
 	}
 	if err != nil {
 		return ChapterDetail{}, fmt.Errorf("query chapter %d: %w", chapterID, err)
 	}
-	d.VocabCount = d.Counts.Vocab
 	d.Figures = json.RawMessage(figures)
 
 	d.Progress, err = db.ChapterProgress(ctx, chapterID)

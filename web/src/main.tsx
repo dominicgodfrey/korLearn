@@ -14,6 +14,8 @@ import { stopAudio } from "./audio";
 import { NotFoundPage, RouteErrorPage } from "./components/Page";
 import { healthQuery } from "./health";
 import { ChaptersPage } from "./pages/ChaptersPage";
+import { TodayPage } from "./pages/TodayPage";
+import { ReviewPage } from "./pages/ReviewPage";
 import { isNotFound } from "./api";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ChapterPage } from "./pages/ChapterPage";
@@ -97,11 +99,12 @@ const router = createBrowserRouter([
     element: <Screen />,
     errorElement: <RouteErrorPage />,
     children: [
-      { path: "/", element: <ChaptersPage /> },
+      { path: "/", element: <TodayPage /> },
       { path: "/lessons", element: <ChaptersPage /> },
       { path: "/progress", element: <DashboardPage /> },
       { path: "/skills", element: <SkillsPage /> },
       { path: "/practice", element: <PracticePage /> },
+      { path: "/review", element: <ReviewPage /> },
       { path: "/chapters/:id", element: <ChapterPage /> },
       { path: "/chapters/:id/words", element: <VocabListPage /> },
       { path: "/chapters/:id/listen", element: <ListenPage /> },

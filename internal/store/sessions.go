@@ -73,8 +73,8 @@ const (
 	ModeSpeak         = "speak"
 	ModeComprehension = "comprehension"
 	ModeConversation  = "conversation"
-	// ModeReview is the comprehensive cross-chapter quiz, the one mode that
-	// runs with a null chapter_id.
+	// ModeReview is the words due back, whatever chapters they came from, so it
+	// runs with a null chapter_id. See internal/review.
 	ModeReview = "review"
 )
 

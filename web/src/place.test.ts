@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { OpenRun, PracticeItem, PracticeStep, SkillMastery } from "./api.ts";
+import type { OpenRun, PracticeItem, PracticeStep, SkillMastery, VocabItem } from "./api.ts";
 import {
   climb,
   dismissCheckpoint,
@@ -15,12 +15,16 @@ import {
   restoreLadder,
   restoreLine,
   restorePractice,
+  reviewCards,
+  reviewKey,
+  reviewWords,
   startLadder,
   unpack,
   type Ladder,
   type Line,
   type PracticePlace,
   type Steps,
+  type ReviewPlace,
 } from "./place.ts";
 
 /** What comes back from the server is what JSON makes of what was sent. */
@@ -222,4 +226,24 @@ test("a practice session keeps its plan and reads its items again", () => {
   assert.deepEqual(got.marks, [true, false]);
 
   assert.equal(restorePractice(saved, [[], [], []]), null);
+});
+
+test("a review comes back with the missed words still at the end", () => {
+  const word = (id: number) => ({ id }) as VocabItem;
+  // 5 and 6 were missed, and 5 has been asked again.
+  const saved: ReviewPlace = stored({
+    short: false,
+    items: [5, 7, 6, "5:again", "6:again"],
+    marks: [false, true, false, true],
+  });
+  assert.deepEqual(reviewWords(saved), [5, 7, 6]);
+
+  const back = restoreLine(saved, reviewCards(saved, [5, 7, 6].map(word)), reviewKey)!;
+  assert.deepEqual(back.items.map(reviewKey), saved.items);
+  assert.deepEqual(back.marks, saved.marks);
+
+  // 5 has left its lesson: both times it was asked go with it.
+  const less = restoreLine(saved, reviewCards(saved, [7, 6].map(word)), reviewKey)!;
+  assert.deepEqual(less.items.map(reviewKey), [7, 6, "6:again"]);
+  assert.deepEqual(less.marks, [true, false]);
 });

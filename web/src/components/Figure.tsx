@@ -3,15 +3,16 @@ import type { KeyboardEvent, ReactNode } from "react";
 import type { Figure as FigureSpec } from "../api";
 import { spokenText } from "../answers";
 import { speak } from "../audio";
-import { useSpeech } from "./Module";
+import { useSpeech } from "../speech";
 import { hasHangul } from "../study";
 import { Mixed } from "./Page";
 
 /**
- * Draws one lesson figure. Every Korean label can be tapped to hear it, so a
- * chart doubles as a pronunciation reference. `compact` leaves out the title,
- * where a question or a heading beside it already says what it is. Kinds are
- * fixed in seed.go; anything unknown renders nothing rather than a broken box.
+ * Draws one lesson figure. Every Korean label can be clicked to hear it, so a
+ * chart doubles as a pronunciation reference. Kinds are fixed in seed.go;
+ * anything unknown renders nothing rather than a broken box. Its title is for
+ * whatever opens it; `compact` is for beside a question, where only the drawing
+ * is wanted.
  */
 export function Figure({ figure, compact = false }: { figure: FigureSpec; compact?: boolean }) {
   const body = (() => {
@@ -41,16 +42,9 @@ export function Figure({ figure, compact = false }: { figure: FigureSpec; compac
   if (!body) return null;
   return (
     <figure className="w-full text-left">
-      {!compact && (
-        <figcaption className="mb-3">
-          <p className="text-lg font-semibold">
-            <Mixed>{figure.title}</Mixed>
-          </p>
-          {figure.caption && (
-            <p className="mt-0.5 text-quiet">
-              <Mixed>{figure.caption}</Mixed>
-            </p>
-          )}
+      {!compact && figure.caption && (
+        <figcaption className="mb-3 text-quiet">
+          <Mixed>{figure.caption}</Mixed>
         </figcaption>
       )}
       {body}

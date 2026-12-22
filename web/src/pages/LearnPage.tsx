@@ -8,7 +8,7 @@ import { Choices } from "../components/Choices";
 import { ModuleDone, ModuleFrame, ModuleHeader } from "../components/Module";
 import { Dock, isChapterId, Stage, StepButton } from "../components/Page";
 import { Tiles } from "../components/Tiles";
-import { TypedAnswer } from "../components/TypedAnswer";
+import { TypeWord } from "../components/TypeWord";
 import {
   climb,
   dismissCheckpoint,
@@ -168,15 +168,7 @@ function Ladder({
       ) : stage === "tiles" ? (
         <Built key={answered} word={word} lexicon={lexicon} onAnswer={next} />
       ) : (
-        <TypedAnswer
-          key={answered}
-          label="Type this in Korean"
-          prompt={word.english.join(", ")}
-          accepted={acceptedForms(word.korean)}
-          note={word.notes}
-          words={taughtForms}
-          onDone={next}
-        />
+        <TypeWord key={answered} word={word} words={taughtForms} onDone={next} />
       )}
     </>
   );

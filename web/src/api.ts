@@ -15,8 +15,8 @@ export const STUDY_MODES = [
 
 export type StudyMode = (typeof STUDY_MODES)[number];
 
-/** Every session mode: the chapter modules, plus cross-chapter skill practice. */
-export type SessionMode = StudyMode | "skill_practice";
+/** Every session mode: the chapter modules, plus practice and review, which span chapters. */
+export type SessionMode = StudyMode | "skill_practice" | "review";
 
 export interface Chapter {
   id: number;
@@ -26,6 +26,8 @@ export interface Chapter {
   title: string;
   deadlineAt: string | null;
   vocabCount: number;
+  counts: ChapterCounts;
+  progress: ModuleProgress[];
 }
 
 export interface ModuleProgress {
@@ -69,8 +71,6 @@ export interface ExercisePayload {
 export interface ChapterDetail extends Chapter {
   intro: string;
   figures: Figure[];
-  counts: ChapterCounts;
-  progress: ModuleProgress[];
 }
 
 export interface LexiconWord {
@@ -150,13 +150,6 @@ export interface ChapterGrade {
   bestScore: number | null;
   lastStudiedAt: string | null;
   deadlineAt: string | null;
-}
-
-export interface TrendPoint {
-  sessionId: number;
-  mode: StudyMode;
-  endedAt: string;
-  score: number;
 }
 
 export interface WeakItem {
@@ -335,6 +328,17 @@ export interface Practice {
   steps: PracticeStep[];
 }
 
+/** What is due today. What comes next in the lesson is worked out in lesson.ts. */
+export interface Today {
+  /** Words due, and how many of them the next review asks. */
+  due: number;
+  review: number;
+  /** The first day after today with words due, YYYY-MM-DD. */
+  nextDue: string | null;
+  /** The lesson most recently studied. */
+  lessonId: number | null;
+}
+
 /**
  * A failed request. The server answers errors as `{error: string}`, so the
  * message is worth keeping; the status is kept too, so a caller can tell "no
@@ -407,7 +411,6 @@ export const api = {
   passages: (id: number) => get<Passage[]>(`/api/chapters/${id}/passages`),
 
   chapterGrades: () => get<ChapterGrade[]>("/api/stats/chapters"),
-  chapterTrend: (id: number) => get<TrendPoint[]>(`/api/chapters/${id}/trend`),
   weakItems: (limit = 10) => get<WeakItem[]>(`/api/stats/weak?limit=${limit}`),
   weakGrammar: (limit = 10) => get<WeakGrammarPoint[]>(`/api/stats/grammar?limit=${limit}`),
   skills: () => get<SkillMap>("/api/skills"),
@@ -423,6 +426,10 @@ export const api = {
   skillPractice: (slug: string) =>
     get<PracticeItem[]>(`/api/skills/${encodeURIComponent(slug)}/practice`),
   skillItems: (slug: string) => get<SkillItem[]>(`/api/skills/${encodeURIComponent(slug)}/items`),
+  today: () => get<Today>("/api/today"),
+  /** The words due for review, or the ones named, due or not. */
+  review: (words?: number[]) =>
+    get<VocabItem[]>(`/api/review${words ? `?words=${words.join(",")}` : ""}`),
   calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
 
   /**

@@ -4,7 +4,8 @@ import { useParams } from "react-router";
 
 import { spokenText } from "../answers";
 import { api, type Exercise, type GrammarPoint } from "../api";
-import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton, useSpeech } from "../components/Module";
+import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
+import { useSpeech } from "../speech";
 import { Dock, isChapterId, Mixed, PatternTitle, Stage, StepButton } from "../components/Page";
 import { byEar, Pick } from "../components/Pick";
 import { canAsk, PromptExtras } from "../components/PromptExtras";

@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode } from "react";
-import { isRouteErrorResponse, Link, NavLink, useRouteError } from "react-router";
+import { isRouteErrorResponse, Link, useLocation, useRouteError } from "react-router";
 
 import { titleParts } from "../explain";
 import { isSecondClick, useStep } from "../step";
@@ -127,13 +127,14 @@ export function PatternTitle({ title }: { title: string }) {
 /** The small uppercase label above a prompt, a section or a card. */
 export const eyebrow = "text-xs uppercase tracking-wide text-quiet";
 
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center px-3 ${isActive ? "font-semibold text-ink" : "text-quiet hover:text-ink"}`;
+const navClass = (here: boolean) =>
+  `flex min-h-11 items-center px-3 ${here ? "font-semibold text-ink" : "text-quiet hover:text-ink"}`;
 
+/** The three places to be, each with the addresses that belong to it. */
 const NAV = [
-  { to: "/", name: "Today", end: true },
-  { to: "/lessons", name: "Lessons", end: false },
-  { to: "/progress", name: "Progress", end: false },
+  { to: "/", name: "Today", under: [] },
+  { to: "/lessons", name: "Lessons", under: ["/chapters/"] },
+  { to: "/progress", name: "Progress", under: [] },
 ];
 
 /**
@@ -150,6 +151,7 @@ export function Page({
   children: ReactNode;
   wide?: boolean;
 }) {
+  const { pathname } = useLocation();
   return (
     <div className="flex min-h-dvh flex-col">
       {title !== undefined && <DocTitle page={title} />}
@@ -158,17 +160,16 @@ export function Page({
           aria-label="Main"
           className="flex h-14 items-center justify-center gap-3 sm:h-[4.5rem]"
         >
-          {NAV.map(({ to, name, end }) => (
-            <NavLink key={to} to={to} end={end} className={navClass}>
-              {({ isActive }) => (
-                <span
-                  className={`border-b-2 py-1 ${isActive ? "border-ink" : "border-transparent"}`}
-                >
+          {NAV.map(({ to, name, under }) => {
+            const here = pathname === to || under.some((u) => pathname.startsWith(u));
+            return (
+              <Link key={to} to={to} aria-current={here ? "page" : undefined} className={navClass(here)}>
+                <span className={`border-b-2 py-1 ${here ? "border-ink" : "border-transparent"}`}>
                   {name}
                 </span>
-              )}
-            </NavLink>
-          ))}
+              </Link>
+            );
+          })}
         </nav>
       </header>
       <main
@@ -222,12 +223,19 @@ export function Stage({
  * What to press, always in the same place: the bottom edge on a phone, where a
  * thumb is, and right under the question on a computer, where the eye is.
  */
-export function Dock({ children }: { children: ReactNode }) {
+export function Dock({
+  onPage = false,
+  children,
+}: {
+  /** On a Page rather than in a run: past its bottom padding, and after whatever follows. */
+  onPage?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div
       data-dock
       // --covered is how much of the screen a phone's own keyboard is over.
-      className="sticky bottom-[var(--covered,0px)] mt-auto flex flex-col items-center gap-2 bg-paper pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:static sm:mb-16 sm:mt-8"
+      className={`sticky bottom-[var(--covered,0px)] mt-auto flex flex-col items-center gap-2 bg-paper pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:static sm:mt-8 ${onPage ? "max-sm:order-last max-sm:-mb-12" : "sm:mb-16"}`}
     >
       {children}
     </div>
