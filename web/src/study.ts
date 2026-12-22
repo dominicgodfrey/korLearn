@@ -1,6 +1,19 @@
-import { useCallback, useRef, useState } from "react";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo, useRef, useState } from "react";
 
-import { api, ApiError, type AttemptInput, type SessionMode } from "./api";
+import { api, ApiError, isNotFound, type RunScope } from "./api";
+import {
+  pack,
+  pickRun,
+  progressByMode,
+  restoreLine,
+  type Key,
+  type Line,
+  type Mark,
+  type Progress,
+  type Saved,
+} from "./place";
+import { Writer, type AnswerInput, type Server } from "./writer";
 
 /** Whether a string contains Hangul, so it can be marked lang="ko". */
 export function hasHangul(text: string): boolean {
@@ -27,119 +40,234 @@ export function shuffle<T>(items: readonly T[]): T[] {
 }
 
 /**
- * A study session, created lazily on the first attempt.
- *
- * Lazily on purpose: opening a module and backing out should leave nothing
- * behind, and a session created on mount would sit in the database forever as
- * an open session the resume prompt keeps offering.
- */
-export function useSession(chapterId: number | null, mode: SessionMode) {
-  const [sessionId, setSessionId] = useState<number | null>(null);
-  // An answer the server refused is lost for good. One it could not take, being
-  // stopped or busy, is held and sent again until it goes through.
-  const [lost, setLost] = useState<unknown>(null);
-  const [waiting, setWaiting] = useState<unknown>(null);
-  // Refs as well as state: two attempts recorded in the same tick would both
-  // read a null id from a stale closure and each create a session.
-  const starting = useRef<Promise<number> | null>(null);
-  const id = useRef<number | null>(null);
-
-  // Every write goes on the end of this chain, so attempts reach the server in
-  // the order they were made and the last one has landed before the session
-  // ends. Firing them in parallel loses the final answer to a race with
-  // endSession, and scrambles the row ids that MIN(id) reads as "first try".
-  const chain = useRef<Promise<unknown>>(Promise.resolve());
-
-  const persist = useCallback(async <T,>(send: () => Promise<T>): Promise<T> => {
-    for (let tries = 0; ; tries++) {
-      try {
-        const result = await send();
-        setWaiting(null);
-        return result;
-      } catch (e) {
-        if (!mayPass(e)) {
-          setWaiting(null);
-          throw e;
-        }
-        setWaiting(e);
-        await new Promise((r) => setTimeout(r, Math.min(500 * 2 ** tries, 4000)));
-      }
-    }
-  }, []);
-
-  const ensure = useCallback(() => {
-    if (!starting.current) {
-      starting.current = api.startSession(chapterId, mode).then(
-        (r) => {
-          id.current = r.id;
-          setSessionId(r.id);
-          return r.id;
-        },
-        (e) => {
-          // Forget the failed start, so the next answer tries again instead of
-          // being lost to the same rejection for the rest of the run.
-          starting.current = null;
-          throw e;
-        },
-      );
-    }
-    return starting.current;
-  }, [chapterId, mode]);
-
-  const record = useCallback(
-    (attempt: Omit<AttemptInput, "sessionId">) => {
-      chain.current = chain.current
-        .then(() =>
-          // Held at the head of the chain while it is retried, so the answers
-          // after it wait and the order, and with it "first try", stays true.
-          persist(async () => {
-            const sid = await ensure();
-            await api.recordAttempt({ ...attempt, sessionId: sid });
-          }),
-        )
-        // A lost attempt must not interrupt studying, and must not poison the
-        // chain for the answers after it. It is reported on the done screen.
-        .catch((e) => setLost(e));
-      return chain.current;
-    },
-    [ensure, persist],
-  );
-
-  // Ending is idempotent: the done screen may ask twice (StrictMode runs its
-  // effect twice in development), and a second endSession would be refused
-  // with 409 and reported as a failure of a session that ended fine.
-  const finishing = useRef<Promise<{ score: number | null } | null> | null>(null);
-
-  const finish = useCallback(() => {
-    if (!finishing.current) {
-      finishing.current = (async () => {
-        await chain.current;
-        const sid = id.current;
-        if (sid === null) return null;
-        try {
-          return await persist(() => api.endSession(sid));
-        } catch (e) {
-          // Already ended means the answers are saved; only the score is not
-          // in hand. That is a success, not something to show in red.
-          if (e instanceof ApiError && e.status === 409) return { score: null };
-          setLost(e);
-          return null;
-        }
-      })();
-    }
-    return finishing.current;
-  }, [persist]);
-
-  return { sessionId, record, finish, error: lost ?? waiting };
-}
-
-/**
  * Whether a failed request may work if it is simply sent again: the server was
  * not there to answer (a TypeError from fetch), or it answered that the fault
  * was its own. Anything else would be refused the same way every time.
  */
 function mayPass(e: unknown): boolean {
   return e instanceof TypeError || (e instanceof ApiError && e.status >= 500);
+}
+
+const isEnded = (e: unknown) => e instanceof ApiError && e.status === 409;
+
+/**
+ * Writers with something not saved yet, on screen or already left. The page
+ * closing hands over what they hold, and a place is not read while an answer
+ * that moves it is still on its way.
+ */
+const unsaved = new Set<Writer>();
+window.addEventListener("pagehide", () => unsaved.forEach((w) => w.flush()));
+
+/** Waits for answers on their way, though not for a server that is down. */
+async function saved(): Promise<void> {
+  const writes = Promise.all([...unsaved].map((w) => w.settled()));
+  await Promise.race([writes, new Promise((r) => setTimeout(r, 1000))]);
+}
+
+/** Finds the run left part way in a module or in practice, if there is one. */
+export async function findRun<S>(scope: RunScope): Promise<Saved<S> | null> {
+  await saved();
+  const found = pickRun<S>(await api.openRuns(scope), scope.mode);
+  if (!found) return null;
+  if ("resume" in found) return found.resume;
+  // The page closed on the last answer, before the session could end. It is a
+  // finished run, so it gets its score and the next one starts fresh.
+  await api.endSession(found.end).catch((e) => {
+    if (!isEnded(e) && !isNotFound(e)) throw e;
+  });
+  return null;
+}
+
+/** How far each module of a lesson was left, for those that can be continued. */
+export function useLessonPlaces(chapterId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["places", chapterId],
+    queryFn: async () => {
+      await saved();
+      return progressByMode(await api.openRuns({ chapterId }));
+    },
+    enabled,
+    // Never shown from memory: the run it describes may have just moved on.
+    gcTime: 0,
+  }).data;
+}
+
+/**
+ * After a run is closed: a page opened before then read it as still open, so
+ * anything showing progress reads it again. Not what the run on screen was
+ * opened from, which must stay as it was while its score is shown.
+ */
+export function refreshProgress(qc: QueryClient) {
+  return qc.invalidateQueries({
+    predicate: ({ queryKey: [kind] }) => kind !== "practice" && kind !== "pickup",
+  });
+}
+
+/** What a module screen needs to pick up its run: pass it to useRun. */
+export interface Pickup<S> {
+  saved: Saved<S> | null;
+  /** Shows the run from its beginning. Key the run on `round` to make it so. */
+  restart: () => void;
+}
+
+/** The run a lesson's module was left in. Wait for it before showing the run. */
+export function usePickup<S>(scope: RunScope, enabled: boolean) {
+  const qc = useQueryClient();
+  const queryKey = ["pickup", scope.mode, scope.chapterId];
+  const [round, setRound] = useState(0);
+  const { data, isPending, error } = useQuery({
+    queryKey,
+    queryFn: () => findRun<S>(scope),
+    enabled,
+    // Read once as the screen opens. The run keeps its own place after that.
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  return {
+    saved: data ?? null,
+    isPending,
+    error: data === undefined ? error : null,
+    round,
+    restart: () => {
+      qc.setQueryData(queryKey, null);
+      setRound((n) => n + 1);
+    },
+  };
+}
+
+/** For a screen's header: whether the run was picked up, and the way out of it. */
+export interface PickedUp {
+  resumed: boolean;
+  /** Something has been done since, so it need not be said any more. */
+  moved: boolean;
+  startOver: () => void;
+}
+
+/**
+ * A run: its place, and a study session that every answer and move is saved to
+ * as it happens. Leaving at any point, by any door, loses nothing but what was
+ * being typed.
+ *
+ * `first` gives the place to open at, and with it the session to go on in, or
+ * null for a new one. A new session is created by the first answer: opening a
+ * module and backing out should leave nothing behind.
+ */
+export function useRun<S>(
+  scope: RunScope,
+  first: () => { place: S; sessionId: number | null },
+  progress: (place: S) => Progress,
+  restart: () => void,
+) {
+  const [{ place: opened, sessionId }] = useState(first);
+  const [place, setPlace] = useState(opened);
+  const [moved, setMoved] = useState(false);
+  // An answer the server refused is lost for good. One it could not take, being
+  // stopped or busy, is held and sent again until it goes through.
+  const [lost, setLost] = useState<unknown>(null);
+  const [waiting, setWaiting] = useState<unknown>(null);
+
+  const [writer] = useState(() => {
+    const server: Server = {
+      start: async () => (await api.startSession(scope)).id,
+      attempt: api.recordAttempt,
+      place: api.savePlace,
+      end: api.endSession,
+      mayPass,
+      isEnded,
+    };
+    return new Writer(server, sessionId, { waiting: setWaiting, lost: setLost });
+  });
+
+  const track = () => {
+    unsaved.add(writer);
+    const writes = writer.settled();
+    void writes.then(() => writer.settled() === writes && unsaved.delete(writer));
+  };
+
+  const go = (next: S, answer?: AnswerInput) => {
+    setPlace(next);
+    setMoved(true);
+    const snapshot = pack(next, progress(next));
+    if (answer) writer.record(answer, snapshot);
+    else writer.move(snapshot);
+    track();
+  };
+
+  return {
+    place,
+    /** Records an answer and moves to the place it leads to. */
+    answer: (answer: AnswerInput, next: S) => go(next, answer),
+    /** Moves on from something that asked nothing. */
+    move: (next: S) => go(next),
+    finish: useCallback(() => writer.finish(), [writer]),
+    error: lost ?? waiting,
+    pickedUp: {
+      resumed: sessionId !== null,
+      moved,
+      // The old session is left open but never offered again: its answers
+      // still count, and part of a run earns no score. See OpenRuns in Go.
+      startOver: () => {
+        writer.move(null);
+        track();
+        restart();
+      },
+    } satisfies PickedUp,
+  };
+}
+
+/**
+ * A run down a list, each item once: every module but Learn vocabulary, and
+ * practice. `extra` is whatever else the screen needs to open the run again.
+ *
+ * The list is settled when the run opens. Audio coming or going, or a lesson
+ * reloaded, must not shift it under the question on screen.
+ */
+export function useLine<T, X extends object>(
+  scope: RunScope,
+  { saved, restart }: Pickup<Line & X>,
+  live: readonly T[],
+  {
+    keyOf,
+    extra,
+    arrange = (items) => items.slice(),
+  }: {
+    keyOf: (item: T) => Key;
+    extra: X;
+    /** The order for a new run. As the lesson has it, unless said otherwise. */
+    arrange?: (items: readonly T[]) => T[];
+  },
+) {
+  const [start] = useState(() => {
+    const kept = saved && restoreLine(saved.state, live, keyOf);
+    if (kept) return { ...kept, sessionId: saved.sessionId };
+    return { items: arrange(live), marks: [] as Mark[], sessionId: null };
+  });
+  const { items } = start;
+  const keys = useMemo(() => items.map(keyOf), [items, keyOf]);
+  const run = useRun<Line & X>(
+    scope,
+    () => ({
+      place: { ...extra, items: keys, marks: start.marks },
+      sessionId: start.sessionId,
+    }),
+    (p) => ({ done: p.marks.length, total: p.items.length }),
+    restart,
+  );
+  const { place } = run;
+  const marked = (mark: Mark) => ({ ...place, marks: [...place.marks, mark] });
+  return {
+    items,
+    index: place.marks.length,
+    marks: place.marks,
+    right: place.marks.filter((m) => m === true).length,
+    asked: place.marks.filter((m) => m !== null).length,
+    answer: (answer: AnswerInput) => run.answer(answer, marked(answer.correct)),
+    /** Moves past an item that asks nothing. */
+    pass: () => run.move(marked(null)),
+    finish: run.finish,
+    error: run.error,
+    pickedUp: run.pickedUp,
+  };
 }
 
 /** Milliseconds since a marker, for the elapsed_ms on an attempt. */

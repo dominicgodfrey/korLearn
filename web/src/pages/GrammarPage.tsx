@@ -8,7 +8,8 @@ import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton, useSpeech } from ".
 import { eyebrow, isChapterId, Mixed, StepButton } from "../components/Page";
 import { canAsk, PromptExtras } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
-import { hasHangul, shuffle, useSession, useStopwatch } from "../study";
+import type { Key, Line } from "../place";
+import { hasHangul, shuffle, useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
 /**
  * One step of the module: either a point's explanation and worked example, or
@@ -18,6 +19,9 @@ import { hasHangul, shuffle, useSession, useStopwatch } from "../study";
 type Step =
   | { kind: "teach"; point: GrammarPoint }
   | { kind: "exercise"; exercise: Exercise };
+
+const stepKey = (step: Step): Key =>
+  step.kind === "teach" ? `teach:${step.point.id}` : `exercise:${step.exercise.id}`;
 
 /**
  * Order within a point: the example first, then matching, then fill-in-blank.
@@ -71,38 +75,51 @@ export function GrammarPage() {
         : [],
     [grammar.data, exercises.data, speech.available],
   );
+  const pickup = usePickup<Line>({ mode: "grammar", chapterId }, isChapterId(chapterId));
 
   return (
     <ModuleFrame
       chapterId={chapterId}
-      loading={grammar.isPending || exercises.isPending || !speech.known}
-      error={(!grammar.data && grammar.error) || (!exercises.data && exercises.error) || null}
+      loading={grammar.isPending || exercises.isPending || !speech.known || pickup.isPending}
+      error={
+        (!grammar.data && grammar.error) ||
+        (!exercises.data && exercises.error) ||
+        pickup.error ||
+        null
+      }
       empty={
         grammar.data && exercises.data && steps.length === 0
           ? "This lesson has no grammar points or exercises yet."
           : undefined
       }
     >
-      {steps.length > 0 && <Run chapterId={chapterId} steps={steps} />}
+      {steps.length > 0 && (
+        <Run key={pickup.round} chapterId={chapterId} steps={steps} pickup={pickup} />
+      )}
     </ModuleFrame>
   );
 }
 
-function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }) {
-  // The plan as it stood at the start: audio coming or going mid-run must not
-  // shift the list under the question on screen.
-  const [steps] = useState(planned);
-  const [index, setIndex] = useState(0);
-  const [right, setRight] = useState(0);
-  const [asked, setAsked] = useState(0);
-
-  const { record, finish, error } = useSession(chapterId, "grammar");
+function Run({
+  chapterId,
+  steps: planned,
+  pickup,
+}: {
+  chapterId: number;
+  steps: Step[];
+  pickup: Pickup<Line>;
+}) {
+  const run = useLine({ mode: "grammar", chapterId }, pickup, planned, {
+    keyOf: stepKey,
+    extra: {},
+  });
+  const { items: steps, index, error } = run;
   const watch = useStopwatch();
 
   const step = steps[index];
 
   function answered(exercise: Exercise, correct: boolean, typed: string, graderSaid: boolean) {
-    void record({
+    run.answer({
       itemType: "exercise",
       itemId: exercise.id,
       // Matching is recognition, typing an ending is production. Recording
@@ -114,9 +131,6 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
       elapsedMs: watch.elapsed(),
     });
     watch.reset();
-    setAsked((n) => n + 1);
-    if (correct) setRight((n) => n + 1);
-    setIndex((i) => i + 1);
   }
 
   if (!step) {
@@ -126,9 +140,9 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
         <ModuleDone
           chapterId={chapterId}
           mode="grammar"
-          finish={finish}
+          finish={run.finish}
           error={error}
-          summary={`${right} of ${asked} exercises right on the first try.`}
+          summary={`${run.right} of ${run.asked} exercises right on the first try.`}
         />
       </>
     );
@@ -136,9 +150,16 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
 
   return (
     <>
-      <ModuleHeader chapterId={chapterId} title="Grammar" done={index} total={steps.length} error={error} />
+      <ModuleHeader
+        chapterId={chapterId}
+        title="Grammar"
+        done={index}
+        total={steps.length}
+        error={error}
+        pickedUp={run.pickedUp}
+      />
       {step.kind === "teach" ? (
-        <Teach key={step.point.id} point={step.point} onNext={() => setIndex((i) => i + 1)} />
+        <Teach key={step.point.id} point={step.point} onNext={run.pass} />
       ) : step.exercise.kind === "matching" ? (
         <Matching
           key={step.exercise.id}

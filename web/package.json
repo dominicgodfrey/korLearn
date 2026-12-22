@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node --test --experimental-strip-types src/answers.test.ts"
+    "test": "node --test --experimental-strip-types \"src/*.test.ts\""
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0",

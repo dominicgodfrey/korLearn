@@ -1,5 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 
 import { acceptedForms, normalize, wrongOptions } from "../answers";
@@ -7,24 +7,19 @@ import { api, type LexiconWord, type VocabItem } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import { eyebrow, isChapterId, StepButton } from "../components/Page";
 import { TypedAnswer } from "../components/TypedAnswer";
-import { shuffle, useSession, useStopwatch } from "../study";
+import {
+  climb,
+  dismissCheckpoint,
+  ladderProgress,
+  restoreLadder,
+  startLadder,
+  type Answer,
+  type Ladder as Place,
+} from "../place";
+import { shuffle, usePickup, useRun, useStopwatch, type Pickup } from "../study";
 
-/** A word and the rung of the ladder it is currently on. */
-interface Card {
-  word: VocabItem;
-  stage: "mc" | "typed";
-}
-
-/** One answer, kept so the checkpoint can show it back. */
-interface Result {
-  word: VocabItem;
-  stage: "mc" | "typed";
-  correct: boolean;
-  /** What you chose or typed. Empty only if the answer was left blank. */
-  given: string;
-}
-
-const CHECKPOINT_EVERY = 10;
+/** An answer with its word, as a checkpoint shows it. */
+type Result = Omit<Answer, "word"> & { word: VocabItem };
 
 export function LearnPage() {
   const chapterId = Number(useParams().id);
@@ -43,8 +38,11 @@ export function LearnPage() {
     ],
   });
 
-  const loading = vocab.isPending || lexicon.isPending;
-  const error = (!vocab.data && vocab.error) || (!lexicon.data && lexicon.error) || null;
+  const pickup = usePickup<Place>({ mode: "vocab_learn", chapterId }, isChapterId(chapterId));
+
+  const loading = vocab.isPending || lexicon.isPending || pickup.isPending;
+  const error =
+    (!vocab.data && vocab.error) || (!lexicon.data && lexicon.error) || pickup.error || null;
 
   return (
     <ModuleFrame
@@ -55,9 +53,11 @@ export function LearnPage() {
     >
       {vocab.data && lexicon.data && (
         <Ladder
+          key={pickup.round}
           chapterId={chapterId}
           words={vocab.data}
           lexicon={lexicon.data.words}
+          pickup={pickup}
         />
       )}
     </ModuleFrame>
@@ -66,73 +66,69 @@ export function LearnPage() {
 
 function Ladder({
   chapterId,
-  words,
+  words: taught,
   lexicon,
+  pickup,
 }: {
   chapterId: number;
   words: VocabItem[];
   /** Everything taught up to this chapter, which is where wrong options come from. */
   lexicon: LexiconWord[];
+  pickup: Pickup<Place>;
 }) {
-  const [queue, setQueue] = useState<Card[]>(() =>
-    shuffle(words).map((word) => ({ word, stage: "mc" as const })),
-  );
-  const [mastered, setMastered] = useState(0);
-  const [answered, setAnswered] = useState(0);
-  // The answers since the last checkpoint. Cleared when one is dismissed, so
-  // a checkpoint always shows the run you just did rather than the whole
-  // session — ten rows you can actually read.
-  const [recent, setRecent] = useState<Result[]>([]);
-  const [checkpoint, setCheckpoint] = useState(false);
+  // The words as they stood when the run opened, which is what its place is
+  // about: a lesson reloaded mid-run must not take a word off the ladder.
+  const [words] = useState(taught);
+  const byId = useMemo(() => new Map(words.map((w) => [w.id, w])), [words]);
 
-  const { record, finish, error } = useSession(chapterId, "vocab_learn");
+  const run = useRun<Place>(
+    { mode: "vocab_learn", chapterId },
+    () => {
+      const ids = words.map((w) => w.id);
+      const { saved } = pickup;
+      const kept = saved && restoreLadder(saved.state, ids);
+      return kept
+        ? { place: kept, sessionId: saved.sessionId }
+        : { place: startLadder(shuffle(ids)), sessionId: null };
+    },
+    ladderProgress,
+    pickup.restart,
+  );
+  const { queue, answered, recent, checkpoint } = run.place;
+  const { done: mastered, total } = ladderProgress(run.place);
+  const { error } = run;
   const watch = useStopwatch();
 
-  const card = queue[0];
+  const stage = queue[0]?.stage;
+  const word = queue[0] && byId.get(queue[0].word);
 
-  function next(card: Card, correct: boolean, stage: "mc" | "typed", typed: string, graderSaid: boolean) {
-    void record({
-      itemType: "vocab",
-      itemId: card.word.id,
-      stage,
-      correct,
-      originalCorrect: graderSaid,
-      userAnswer: typed,
-      elapsedMs: watch.elapsed(),
-    });
+  function next(correct: boolean, typed: string, graderSaid: boolean) {
+    if (!word || !stage) return;
+    run.answer(
+      {
+        itemType: "vocab",
+        itemId: word.id,
+        stage,
+        correct,
+        originalCorrect: graderSaid,
+        userAnswer: typed,
+        elapsedMs: watch.elapsed(),
+      },
+      climb(run.place, correct, typed),
+    );
     watch.reset();
-
-    setQueue((q) => {
-      const rest = q.slice(1);
-      if (!correct) {
-        // A failed typed answer drops back to multiple choice. Retrying the
-        // production step on a word you cannot yet recognize just produces a
-        // second failure.
-        return [...rest, { word: card.word, stage: "mc" }];
-      }
-      if (stage === "mc") return [...rest, { word: card.word, stage: "typed" }];
-      return rest;
-    });
-    if (correct && stage === "typed") setMastered((n) => n + 1);
-
-    setRecent((r) => [...r, { word: card.word, stage, correct, given: typed }]);
-    setAnswered((n) => {
-      const total = n + 1;
-      if (total % CHECKPOINT_EVERY === 0) setCheckpoint(true);
-      return total;
-    });
   }
 
-  if (!card) {
+  if (!word) {
     return (
       <>
-        <ModuleHeader chapterId={chapterId} title="Learn vocabulary" done={words.length} total={words.length} />
+        <ModuleHeader chapterId={chapterId} title="Learn vocabulary" done={total} total={total} />
         <ModuleDone
           chapterId={chapterId}
           mode="vocab_learn"
-          finish={finish}
+          finish={run.finish}
           error={error}
-          summary={`All ${words.length} words typed correctly, over ${answered} answers.`}
+          summary={`All ${total} words typed correctly, over ${answered} answers.`}
         />
       </>
     );
@@ -144,39 +140,31 @@ function Ladder({
         chapterId={chapterId}
         title="Learn vocabulary"
         error={error}
+        pickedUp={run.pickedUp}
         done={mastered}
-        total={words.length}
+        total={total}
         // Half credit for a word that has passed multiple choice: it is
         // recognized but not yet produced.
-        fraction={
-          (mastered + queue.filter((c) => c.stage === "typed").length * 0.5) / words.length
-        }
+        fraction={(mastered + queue.filter((c) => c.stage === "typed").length * 0.5) / total}
       />
 
       {checkpoint ? (
         <Checkpoint
           mastered={mastered}
-          total={words.length}
+          total={total}
           remaining={queue.length}
-          results={recent}
-          onContinue={() => {
-            setCheckpoint(false);
-            setRecent([]);
-          }}
+          results={recent.map((r) => ({ ...r, word: byId.get(r.word)! }))}
+          onContinue={() => run.move(dismissCheckpoint(run.place))}
         />
-      ) : card.stage === "mc" ? (
+      ) : stage === "mc" ? (
         <MultipleChoice
-          key={`${card.word.id}-mc-${answered}`}
-          word={card.word}
+          key={`${word.id}-mc-${answered}`}
+          word={word}
           lexicon={lexicon}
-          onAnswer={(correct, chosen) => next(card, correct, "mc", chosen, correct)}
+          onAnswer={(correct, chosen) => next(correct, chosen, correct)}
         />
       ) : (
-        <Typed
-          key={`${card.word.id}-typed-${answered}`}
-          word={card.word}
-          onAnswer={(correct, typed, graderSaid) => next(card, correct, "typed", typed, graderSaid)}
-        />
+        <Typed key={`${word.id}-typed-${answered}`} word={word} onAnswer={next} />
       )}
     </>
   );

@@ -175,7 +175,8 @@ export function ErrorBox({
 }: {
   error: unknown;
   title?: string;
-  /** Whether reloading helps. In the middle of a run it would lose the run. */
+  /** Whether reloading helps. In the middle of a run it would lose the answers
+   *  still waiting to be saved. */
   reload?: boolean;
 }) {
   const detail =

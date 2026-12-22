@@ -8,6 +8,8 @@ import { LessonSkills } from "../components/LessonSkills";
 import { MODULE_ROUTES, useSpeech } from "../components/Module";
 import { DocTitle, ErrorBox, isChapterId, Loading, Mixed, NotFound, Page } from "../components/Page";
 import { MODULES, type ModuleSpec } from "../modules";
+import type { Progress } from "../place";
+import { useLessonPlaces } from "../study";
 
 export function ChapterPage() {
   const { id } = useParams();
@@ -33,6 +35,8 @@ export function ChapterPage() {
     queryFn: () => api.chapterTrend(chapterID),
     enabled: valid,
   });
+
+  const places = useLessonPlaces(chapterID, valid);
 
   // An id that is not a number never reaches the server, so it has to be
   // caught here or it would sit on "Loading chapter…" forever.
@@ -155,6 +159,7 @@ export function ChapterPage() {
             spec={m}
             chapter={c}
             progress={byMode.get(m.mode)}
+            left={places?.get(m.mode)}
             suggested={m.mode === next?.mode}
           />
         ))}
@@ -177,11 +182,14 @@ function ModuleTile({
   spec,
   chapter,
   progress,
+  left,
   suggested,
 }: {
   spec: ModuleSpec;
   chapter: ChapterDetail;
   progress: ModuleProgress | undefined;
+  /** How far a run was left, when opening the module picks it up. */
+  left: Progress | undefined;
   suggested: boolean;
 }) {
   const route = MODULE_ROUTES[spec.mode];
@@ -230,6 +238,12 @@ function ModuleTile({
                   // report, and "best 0%" would be a lie about a blank run.
                   "Done"
                 : `Done · best ${Math.round(progress.bestScore * 100)}%`}
+          </span>
+        )}
+        {playable && left && (
+          <span className="ml-auto shrink-0 text-xs font-medium tabular-nums text-stone-700 dark:text-stone-300">
+            {/* Learn counts only words typed right, so its first pass is at 0. */}
+            Continue{left.done > 0 && `, ${left.done} of ${left.total}`}
           </span>
         )}
         {!playable && (
