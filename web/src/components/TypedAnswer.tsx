@@ -132,7 +132,7 @@ export function TypedAnswer({
             </div>
           )}
           {nudged && outcome === null && (
-            <p className="text-sm text-stone-600 dark:text-stone-300">
+            <p className="text-sm text-quiet">
               Type an answer first, or choose &ldquo;I don&rsquo;t know&rdquo;.
             </p>
           )}
@@ -174,7 +174,7 @@ export function TypedAnswer({
 }
 
 const OUTCOME_COLOR: Record<Outcome, string> = {
-  right: "text-green-700 dark:text-green-400",
-  wrong: "text-red-700 dark:text-red-400",
-  unknown: "text-stone-600 dark:text-stone-300",
+  right: "text-good",
+  wrong: "text-bad",
+  unknown: "text-quiet",
 };

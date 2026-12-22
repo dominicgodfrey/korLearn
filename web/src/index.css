@@ -1,16 +1,87 @@
 @import "tailwindcss";
 
+/* The palette, by what a color is for rather than what it is. Dark mode is
+   handled here and nowhere else: no component names a color of its own.
+   One blue, and it only ever means "press this next". */
+:root {
+  --paper: #ffffff;
+  --ink: #0f1217;
+  --on-ink: #ffffff;
+  --quiet: #5a626e;
+  --edge: #7b8593;
+  --line: #e3e6ea;
+  --soft: #f4f5f7;
+  --bar: #d3d8de;
+  --action: #1c3d70;
+  --action-down: #142e57;
+  --good: #1c6e46;
+  --good-soft: #eef7f1;
+  --bad: #a8322d;
+  --bad-soft: #fcf1f0;
+  --warn: #8a5a00;
+  --warn-soft: #fdf6e7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0a0b0d;
+    --ink: #f0f1f3;
+    --on-ink: #0a0b0d;
+    --quiet: #9ba3ae;
+    --edge: #6d7683;
+    --line: #23272d;
+    --soft: #15181c;
+    --bar: #363c45;
+    --action: #3f6db1;
+    --action-down: #345d9b;
+    --good: #7ccb9f;
+    --good-soft: #10201a;
+    --bad: #f0958f;
+    --bad-soft: #251414;
+    --warn: #e2b765;
+    --warn-soft: #221b0d;
+  }
+}
+
 /* Korean and Latin sit side by side everywhere in this app, so the Hangul
    stack is declared once here rather than per component. Without it Windows
    falls back to Malgun Gothic at a visibly different weight than the Latin
-   text beside it. */
-@theme {
+   text beside it. Every device this runs on has one of these, so no font is
+   downloaded: a full Hangul font is several megabytes. */
+@theme inline {
   --font-sans: "Segoe UI", system-ui, sans-serif;
-  --font-korean: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-korean: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-quiet: var(--quiet);
+  --color-edge: var(--edge);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-bar: var(--bar);
+  --color-action: var(--action);
+  --color-action-down: var(--action-down);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+
+  /* The Korean a screen is about. Sized to the narrower of the screen and the
+     column, so four syllables fit a phone; longer text takes text-phrase. */
+  --text-word: clamp(3.5rem, 18vw, 6.5rem);
+  --text-word--line-height: 1.25;
+  --text-phrase: clamp(1.75rem, 7.5vw, 2.75rem);
+  --text-phrase--line-height: 1.4;
 }
 
 html {
   color-scheme: light dark;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
 }
 
 @layer base {
@@ -22,14 +93,17 @@ html {
 
   /* One visible focus ring for every control, keyboard only. */
   :focus-visible {
-    outline: 2px solid var(--color-stone-900);
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :focus-visible {
-      outline-color: var(--color-stone-100);
-    }
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
   }
 }
 
@@ -39,4 +113,17 @@ html {
 html {
   word-break: keep-all;
   overflow-wrap: break-word;
+}
+
+/* A question sliding in, fast enough to be felt rather than watched. */
+@media (prefers-reduced-motion: no-preference) {
+  .arrive {
+    animation: arrive 0.14s ease-out;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
 }

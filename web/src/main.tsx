@@ -96,6 +96,7 @@ const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
     children: [
       { path: "/", element: <ChaptersPage /> },
+      { path: "/lessons", element: <ChaptersPage /> },
       { path: "/progress", element: <DashboardPage /> },
       { path: "/skills", element: <SkillsPage /> },
       { path: "/practice", element: <PracticePage /> },

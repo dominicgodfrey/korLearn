@@ -77,7 +77,7 @@ function DirectionPicker({
     if (startedOver) heading.current?.focus();
   }, [startedOver]);
   const choice =
-    "rounded-md border border-stone-300 px-4 py-3 text-left text-sm transition-colors hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500";
+    "rounded-md border border-line px-4 py-3 text-left text-sm transition-colors hover:border-edge";
   return (
     <div>
       <DocTitle page="Flashcards" />
@@ -91,7 +91,7 @@ function DirectionPicker({
         </h1>
         <BackLink to={`/chapters/${chapterId}`}>Lesson</BackLink>
       </div>
-      <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+      <p className="mt-2 text-sm text-quiet">
         {count} {count === 1 ? "card" : "cards"}. Which side would you like to see first?
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
@@ -99,11 +99,11 @@ function DirectionPicker({
           <span className="block text-lg">
             <span lang="ko">한국어</span> first
           </span>
-          <span className="text-stone-500 dark:text-stone-400">Recall the meaning</span>
+          <span className="text-quiet">Recall the meaning</span>
         </button>
         <button type="button" onClick={() => onPick("en-ko")} className={choice}>
           <span className="block text-lg">English first</span>
-          <span className="text-stone-500 dark:text-stone-400">
+          <span className="text-quiet">
             Recall the Korean, the harder direction
           </span>
         </button>
@@ -235,17 +235,17 @@ function Deck({
           setFlipped((f) => !f);
         }}
         aria-expanded={flipped}
-        className="flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-lg border border-stone-300 bg-white px-6 py-10 text-center dark:border-stone-700 dark:bg-stone-900"
+        className="flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-lg border border-line bg-paper px-6 py-10 text-center"
       >
         {front}
         {flipped && (
           <>
-            <span aria-hidden="true" className="h-px w-16 bg-stone-300 dark:bg-stone-700" />
+            <span aria-hidden="true" className="h-px w-16 bg-bar" />
             {back}
           </>
         )}
         {!flipped && (
-          <span className="text-xs text-stone-500 dark:text-stone-400">
+          <span className="text-xs text-quiet">
             Click or press Space to flip
           </span>
         )}
@@ -270,14 +270,14 @@ function Deck({
             className={`${secondaryButtonTall} flex-1`}
           >
             Didn&rsquo;t know{" "}
-            <kbd className="font-sans text-stone-500 dark:text-stone-400">1</kbd>
+            <kbd className="font-sans text-quiet">1</kbd>
           </button>
           <button type="button" onClick={() => answer(true)} className={`${primaryButtonTall} flex-1`}>
             Knew it <kbd className="font-sans opacity-60">2</kbd>
           </button>
         </div>
       ) : (
-        <p className="mt-4 flex items-center justify-center gap-1 text-sm text-stone-500 dark:text-stone-400">
+        <p className="mt-4 flex items-center justify-center gap-1 text-sm text-quiet">
           {/* English first asks for the Korean, so hearing it waits for the flip. */}
           {direction === "ko-en" && <SpeakButton text={card.korean} />}
           Grade yourself after flipping.

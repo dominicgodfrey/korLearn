@@ -4,24 +4,25 @@ import { isRouteErrorResponse, Link, NavLink, useRouteError } from "react-router
 import { isSecondClick, useStep } from "../step";
 
 /**
- * The two button styles the app uses, written once. Primary is the one thing
- * a screen wants you to do next; secondary is every alternative to it. The
- * tall variants are for the big grade buttons under a flashcard. Padding is
- * baked into each rather than overridden by the caller, because Tailwind
- * resolves two conflicting classes by stylesheet order, not class order.
+ * The button styles the app uses, written once. Primary is the one thing a
+ * screen wants you to do next, and a screen has at most one; secondary is an
+ * alternative of the same weight; a text button is a quieter way out. All of
+ * them are at least 44px to a thumb.
  */
-const primaryLook =
-  "inline-flex items-center justify-center gap-1 rounded-md bg-stone-800 text-sm font-medium text-white transition-colors hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-white";
-const secondaryLook =
-  "inline-flex items-center justify-center gap-1 rounded-md border border-stone-300 text-sm transition-colors hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500";
+const look =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-40";
+const primaryLook = `${look} bg-action font-semibold text-white hover:bg-action-down active:bg-action-down`;
+const secondaryLook = `${look} border border-edge hover:border-ink active:bg-soft`;
 
-export const primaryButton = `${primaryLook} px-4 py-2`;
-export const secondaryButton = `${secondaryLook} px-4 py-2`;
-/** For the choice that is there but not suggested, beside a primary button. */
+/** The screen's next step, as wide as its column on a phone. */
+export const mainButton = `${primaryLook} min-h-14 w-full px-6 text-lg sm:w-80`;
+export const primaryButton = `${primaryLook} px-5`;
+export const secondaryButton = `${secondaryLook} px-5`;
+/** For the choice that is there but not suggested. Reads as a link. */
 export const quietButton =
-  "inline-flex items-center justify-center rounded-md px-3 py-2 text-sm text-stone-600 underline-offset-4 transition-colors hover:text-stone-900 hover:underline dark:text-stone-300 dark:hover:text-white";
-export const primaryButtonTall = `${primaryLook} px-4 py-3`;
-export const secondaryButtonTall = `${secondaryLook} px-4 py-3`;
+  "inline-flex min-h-11 items-center justify-center gap-2 px-1 underline decoration-bar decoration-1 underline-offset-[5px] transition-colors hover:decoration-ink";
+export const primaryButtonTall = `${primaryLook} min-h-14 px-4`;
+export const secondaryButtonTall = `${secondaryLook} min-h-14 px-4`;
 
 /**
  * The primary button that moves a run along, focused as it appears. See
@@ -31,7 +32,7 @@ export function StepButton({
   onStep,
   top,
   describedBy,
-  className = "",
+  className = mainButton,
   children,
 }: {
   /** Leave out for a submit button, whose form does the work. */
@@ -39,6 +40,7 @@ export function StepButton({
   top?: boolean;
   /** Id of what to read out with the button, when focus skips past it. */
   describedBy?: string;
+  /** How it looks: the main button unless said otherwise. */
   className?: string;
   children: ReactNode;
 }) {
@@ -52,7 +54,7 @@ export function StepButton({
         if (isSecondClick(e)) e.preventDefault();
         else onStep?.();
       }}
-      className={`${primaryButton} ${className}`}
+      className={className}
     >
       {children}
     </button>
@@ -82,19 +84,24 @@ export function Mixed({ children }: { children: string }) {
  * focus stays put; the tint is what says it is locked.
  */
 export const textField =
-  "w-full rounded-md border border-stone-400 bg-white px-4 py-3 transition-colors focus:border-stone-600 read-only:bg-stone-100 read-only:text-stone-700 dark:border-stone-600 dark:bg-stone-900 dark:focus:border-stone-400 dark:read-only:bg-stone-800 dark:read-only:text-stone-200";
+  "w-full rounded-md border border-edge bg-paper px-4 py-3 transition-colors focus:border-edge read-only:bg-soft read-only:text-ink";
 
 /** The small uppercase label above a prompt, a section or a card. */
-export const eyebrow = "text-xs uppercase tracking-wide text-stone-500 dark:text-stone-400";
+export const eyebrow = "text-xs uppercase tracking-wide text-quiet";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  isActive
-    ? "text-stone-900 dark:text-stone-100"
-    : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200";
+  `flex min-h-11 items-center px-3 ${isActive ? "font-semibold text-ink" : "text-quiet hover:text-ink"}`;
+
+const NAV = [
+  { to: "/", name: "Today", end: true },
+  { to: "/lessons", name: "Lessons", end: false },
+  { to: "/progress", name: "Progress", end: false },
+];
 
 /**
- * The shell every screen sits in: a header that gets you anywhere, and a
+ * The shell for screens you look around in: three places to be, and one
  * column. `wide` drops the reading-width limit for screens that draw graphs.
+ * A run has a shell of its own with no menu; see Sitting.
  */
 export function Page({
   title,
@@ -106,34 +113,76 @@ export function Page({
   wide?: boolean;
 }) {
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
+    <div className="flex min-h-dvh flex-col">
       {title !== undefined && <DocTitle page={title} />}
-      <header className="border-b border-stone-200 dark:border-stone-800">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-4 gap-y-1 px-6 sm:gap-x-5 py-4">
-          <Link to="/" className="text-lg font-semibold tracking-tight">
-            korLearn
-          </Link>
-          <nav aria-label="Main" className="ml-auto flex gap-3 text-sm sm:gap-5">
-            <NavLink to="/" end className={navClass}>
-              Lessons
+      <header>
+        <nav
+          aria-label="Main"
+          className="flex h-14 items-center justify-center gap-3 sm:h-[4.5rem]"
+        >
+          {NAV.map(({ to, name, end }) => (
+            <NavLink key={to} to={to} end={end} className={navClass}>
+              {({ isActive }) => (
+                <span
+                  className={`border-b-2 py-1 ${isActive ? "border-ink" : "border-transparent"}`}
+                >
+                  {name}
+                </span>
+              )}
             </NavLink>
-            <NavLink to="/skills" className={navClass}>
-              Skills
-            </NavLink>
-            <NavLink to="/practice" className={navClass}>
-              Practice
-            </NavLink>
-            <NavLink to="/progress" className={navClass}>
-              Progress
-            </NavLink>
-          </nav>
-        </div>
+          ))}
+        </nav>
       </header>
-      {/* One header width everywhere, so the logo never jumps between pages;
-          reading pages keep a narrow column under it. */}
-      <main className="mx-auto max-w-6xl px-6 py-8">
-        <div className={wide ? "" : "max-w-3xl"}>{children}</div>
+      <main
+        className={`mx-auto flex w-full grow flex-col px-6 pb-12 pt-4 ${wide ? "max-w-6xl" : "max-w-[38rem]"}`}
+      >
+        {children}
       </main>
+    </div>
+  );
+}
+
+/**
+ * The shell for a run: no menu, only what is being asked. Its one line on top
+ * is the way out and how far along you are; the rest is a Stage and a Dock.
+ */
+export function Sitting({ children }: { children: ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-[38rem] flex-col px-6">{children}</main>
+  );
+}
+
+/**
+ * What a run is asking, set where the eye already is: a little above the
+ * middle, and in the same place from one question to the next. The cue is the
+ * line over it, such as the English to be put into Korean.
+ */
+export function Stage({
+  cue,
+  high = false,
+  children,
+}: {
+  cue?: ReactNode;
+  /** Starts at the top, for something to read or when a keyboard needs the room. */
+  high?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`arrive flex grow flex-col items-center text-center sm:grow-0 ${high ? "pt-4" : "pt-[18dvh]"}`}>
+      {cue !== undefined && <div className="mb-3 text-[1.625rem] font-medium leading-tight">{cue}</div>}
+      {children}
+    </div>
+  );
+}
+
+/**
+ * What to press, always in the same place: the bottom edge on a phone, where a
+ * thumb is, and right under the question on a computer, where the eye is.
+ */
+export function Dock({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 mt-auto flex flex-col items-center gap-2 bg-paper pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:static sm:mb-16 sm:mt-8">
+      {children}
     </div>
   );
 }
@@ -150,7 +199,7 @@ export function DocTitle({ page }: { page?: string }) {
 /** The way back from a screen to its chapter, top right of the header row. */
 export function BackLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="shrink-0 text-sm text-stone-500 hover:underline dark:text-stone-400">
+    <Link to={to} className="shrink-0 text-sm text-quiet hover:underline">
       <span aria-hidden="true">← </span>
       {children}
     </Link>
@@ -159,7 +208,7 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
 
 export function Loading({ what }: { what?: string }) {
   return (
-    <p role="status" className="text-sm text-stone-500 dark:text-stone-400">
+    <p role="status" className="text-sm text-quiet">
       Loading{what ? ` ${what}` : ""}…
     </p>
   );
@@ -191,7 +240,7 @@ export function ErrorBox({
   return (
     <div
       role="alert"
-      className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+      className="rounded-md border border-bad bg-bad-soft px-4 py-3 text-sm text-bad"
     >
       <p className="font-medium">{title ?? "Something went wrong"}</p>
       <p className="mt-0.5">{detail}</p>
@@ -219,12 +268,12 @@ export function NotFound({ what = "page" }: { what?: "page" | "lesson" }) {
     <div>
       <DocTitle page={heading} />
       <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
-      <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+      <p className="mt-2 text-sm text-quiet">
         {what === "lesson"
           ? "There's no lesson at this address."
           : "There's nothing at this address."}
       </p>
-      <Link to="/" className={`${primaryButton} mt-5`}>
+      <Link to="/lessons" className={`${primaryButton} mt-5`}>
         Back to lessons
       </Link>
     </div>
@@ -250,14 +299,14 @@ export function RouteErrorPage() {
   return (
     <Page title="Something went wrong">
       <h1 className="text-2xl font-semibold tracking-tight">Something went wrong</h1>
-      <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+      <p className="mt-2 text-sm text-quiet">
         This screen hit an unexpected problem. Reloading usually fixes it.
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
         <button type="button" onClick={() => window.location.reload()} className={primaryButton}>
           Reload
         </button>
-        <Link to="/" className={secondaryButton}>
+        <Link to="/lessons" className={secondaryButton}>
           Back to lessons
         </Link>
       </div>

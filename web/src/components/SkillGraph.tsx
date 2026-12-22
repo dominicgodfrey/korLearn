@@ -173,7 +173,7 @@ export function SkillGraph({
   return (
     <div ref={box} className="overflow-x-auto">
       {skills.length === 0 && (
-        <p className="px-1 py-6 text-sm text-stone-500 dark:text-stone-400">
+        <p className="px-1 py-6 text-sm text-quiet">
           Nothing to draw in this view yet.
         </p>
       )}
@@ -202,10 +202,10 @@ export function SkillGraph({
                 strokeWidth={lit && on ? 1.75 : 1.25}
                 className={
                   lit && on
-                    ? "stroke-stone-500 dark:stroke-stone-400"
+                    ? "stroke-quiet"
                     : lit
-                      ? "stroke-stone-200 dark:stroke-stone-800"
-                      : "stroke-stone-300 dark:stroke-stone-700"
+                      ? "stroke-line"
+                      : "stroke-bar"
                 }
               />
             );
@@ -235,7 +235,7 @@ export function SkillGraph({
                   }
                 }}
                 tabIndex={0}
-                className="cursor-pointer [&:focus-visible>rect:first-of-type]:stroke-stone-900 [&:focus-visible>rect:first-of-type]:stroke-2 dark:[&:focus-visible>rect:first-of-type]:stroke-stone-100"
+                className="cursor-pointer [&:focus-visible>rect:first-of-type]:stroke-ink [&:focus-visible>rect:first-of-type]:stroke-2"
                 style={{ opacity: dim ? 0.28 : quiet ? 0.55 : 1, transition: "opacity 120ms" }}
                 role="button"
                 lang={langOf(s.title)}
@@ -250,8 +250,8 @@ export function SkillGraph({
                   strokeWidth={isSel ? 1.75 : 1}
                   className={
                     isSel
-                      ? "fill-white stroke-stone-800 dark:fill-stone-900 dark:stroke-stone-200"
-                      : "fill-white stroke-stone-200 dark:fill-stone-900 dark:stroke-stone-700"
+                      ? "fill-paper stroke-ink"
+                      : "fill-paper stroke-line"
                   }
                 />
                 <rect x={0} y={0} width={4} height={NODE_H} rx={2} fill={STATUS_COLOR[s.mastery.status]} />
@@ -259,12 +259,12 @@ export function SkillGraph({
                   x={14}
                   y={18}
                   lang={langOf(s.title)}
-                  className="fill-stone-900 text-[13px] dark:fill-stone-100"
+                  className="fill-ink text-[13px]"
                 >
                   {truncate(s.title, chars)}
                 </text>
                 <circle cx={17} cy={31} r={3} fill={STATUS_COLOR[s.mastery.status]} />
-                <text x={25} y={34.5} className="fill-stone-500 text-[11px] dark:fill-stone-400">
+                <text x={25} y={34.5} className="fill-quiet text-[11px]">
                   {statusText(s.mastery)}
                   {roots.has(s.id) ? "  ·  start here" : ""}
                 </text>

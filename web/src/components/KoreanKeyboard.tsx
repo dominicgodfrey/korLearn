@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { KEY_ROWS } from "../hangul";
+import { Icon } from "./Icon";
 
 /**
  * What a screen reader calls each letter: its usual name in Latin letters,
@@ -94,7 +95,7 @@ export function KoreanKeyboard({
       <div data-keys className={row}>
         {mark(",", "Comma", "comma")}
         <KeyButton {...shared("Space")} name="Space" widest onPress={(p) => onText(" ", p)}>
-          <span className="font-sans text-xs text-stone-500 dark:text-stone-400">space</span>
+          <span className="font-sans text-xs text-quiet">space</span>
         </KeyButton>
         {mark(".", "Period", "full stop")}
         {mark("?", "Slash", "question mark")}
@@ -183,8 +184,8 @@ function KeyButton({
         "relative flex h-10 min-w-0 basis-0 items-center justify-center rounded-md border text-lg pointer-coarse:h-11",
         widest ? "grow-[5]" : wide ? "grow-[1.5]" : "grow",
         lit || pressed
-          ? "border-stone-800 bg-stone-800 text-white dark:border-stone-200 dark:bg-stone-200 dark:text-stone-900"
-          : "border-stone-300 bg-white text-stone-900 active:bg-stone-200 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:active:bg-stone-700",
+          ? "border-ink bg-ink text-on-ink"
+          : "border-line bg-paper text-ink active:bg-line",
       ].join(" ")}
     >
       <span lang="ko">{children}</span>
@@ -194,25 +195,6 @@ function KeyButton({
         </span>
       )}
     </button>
-  );
-}
-
-/** Shift and Backspace, drawn: not every font has their signs. */
-function Icon({ d }: { d: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={20}
-      height={20}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d={d} />
-    </svg>
   );
 }
 

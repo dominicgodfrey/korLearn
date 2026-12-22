@@ -120,7 +120,7 @@ export function SkillsPage() {
   return (
     <Page wide title="Skills">
       <h1 className="text-2xl font-semibold tracking-tight">Skills</h1>
-      <p className="mt-1 max-w-2xl text-sm text-stone-500 dark:text-stone-400">
+      <p className="mt-1 max-w-2xl text-sm text-quiet">
         Every pattern, form and word set in the course, and what each is built on. Misses are
         traced upstream, so what you see here points at the cause, not the symptom.
       </p>
@@ -137,7 +137,7 @@ export function SkillsPage() {
       )}
 
       {map.data && skills.length === 0 && (
-        <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">
+        <p className="mt-6 text-sm text-quiet">
           No skills to show yet. They appear here once lessons that come with a skill map are
           added to korLearn&rsquo;s content folder and korLearn is restarted.
         </p>
@@ -150,7 +150,7 @@ export function SkillsPage() {
 
           <section className="mt-12">
             <div className="mb-3 flex flex-wrap items-center gap-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-quiet">
                 How it connects
               </h2>
               <Segmented
@@ -163,7 +163,7 @@ export function SkillsPage() {
                   { value: "all", label: "Everything" },
                 ]}
               />
-              <span className="text-xs text-stone-500 dark:text-stone-400">
+              <span className="text-xs text-quiet">
                 Left is the foundation, right is what builds on it. Hover or focus a skill to
                 trace its line.
               </span>
@@ -171,7 +171,7 @@ export function SkillsPage() {
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
               <div
                 ref={graphBox}
-                className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900"
+                className="min-w-0 flex-1 rounded-xl border border-line bg-paper p-4"
               >
                 <SkillGraph
                   skills={graphSkills}
@@ -248,11 +248,11 @@ function Summary({ skills }: { skills: Skill[] }) {
         {counts.map((c) => (
           <div key={c.st} className="flex items-center gap-2">
             <Dot status={c.st} />
-            <dt className="text-stone-500 dark:text-stone-400">{STATUS_LABEL[c.st]}</dt>
+            <dt className="text-quiet">{STATUS_LABEL[c.st]}</dt>
             <dd className="font-medium tabular-nums">{c.n}</dd>
           </div>
         ))}
-        <div className="ml-auto tabular-nums text-stone-500 dark:text-stone-400">
+        <div className="ml-auto tabular-nums text-quiet">
           {total} {total === 1 ? "skill" : "skills"}
         </div>
       </dl>
@@ -274,7 +274,7 @@ function StartHere({
   return (
     <section className="mt-10">
       <div className="mb-3 flex items-center gap-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-quiet">
           Start here
         </h2>
         {top.length > 0 && (
@@ -284,7 +284,7 @@ function StartHere({
         )}
       </div>
       {top.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-stone-300 px-5 py-6 text-sm text-stone-500 dark:border-stone-700 dark:text-stone-400">
+        <p className="rounded-xl border border-dashed border-line px-5 py-6 text-sm text-quiet">
           Nothing flagged yet. Weak spots appear here once you miss something, and
           they point at the most basic thing that is missing.
         </p>
@@ -293,9 +293,9 @@ function StartHere({
           {top.map((f, i) => (
             <li
               key={f.kind + f.skill.skill}
-              className="flex flex-col rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+              className="flex flex-col rounded-xl border border-line bg-paper p-5"
             >
-              <div className="text-xs text-stone-500 dark:text-stone-400">
+              <div className="text-xs text-quiet">
                 <span className="tabular-nums">{i + 1}</span>
                 <span aria-hidden="true" className="mx-1.5">
                   ·
@@ -310,7 +310,7 @@ function StartHere({
               >
                 {title(f.skill.skill)}
               </button>
-              <div className="mt-1 flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
+              <div className="mt-1 flex items-center gap-2 text-sm text-quiet">
                 <Dot status={f.skill.status} />
                 {f.kind === "probe"
                   ? f.skill.attempts === 0
@@ -318,7 +318,7 @@ function StartHere({
                     : STATUS_LABEL.untested
                   : `${statusText(f.skill)} over ${f.skill.attempts} answer${f.skill.attempts === 1 ? "" : "s"}`}
               </div>
-              <p className="mt-3 flex-1 text-sm text-stone-600 dark:text-stone-300">
+              <p className="mt-3 flex-1 text-sm text-quiet">
                 {f.kind === "probe" ? (
                   <>It sits under skills you are missing. A few items will show whether it is the cause.</>
                 ) : f.explains.length > 0 ? (
@@ -363,7 +363,7 @@ function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="inline-flex rounded-lg border border-stone-200 bg-white p-0.5 text-sm dark:border-stone-800 dark:bg-stone-900"
+      className="inline-flex rounded-lg border border-line bg-paper p-0.5 text-sm"
     >
       {options.map((o) => (
         <button
@@ -380,10 +380,10 @@ function Segmented<T extends string>({
           className={[
             "rounded-md px-3 py-1 transition-colors",
             value === o.value
-              ? "bg-stone-800 text-white dark:bg-stone-200 dark:text-stone-900"
+              ? "bg-ink text-on-ink"
               : o.disabled
-                ? "cursor-not-allowed text-stone-400 dark:text-stone-600"
-                : "text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100",
+                ? "cursor-not-allowed text-quiet"
+                : "text-quiet hover:text-ink",
           ].join(" ")}
         >
           {o.label}
@@ -395,7 +395,7 @@ function Segmented<T extends string>({
 
 function Legend() {
   return (
-    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-stone-100 pt-3 text-xs text-stone-500 dark:border-stone-800 dark:text-stone-400">
+    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-xs text-quiet">
       {ORDER.map((s) => (
         <span key={s} className="flex items-center gap-1.5">
           <Dot status={s} size={7} />
@@ -436,10 +436,10 @@ function SkillPanel({
   const unlocks = all.filter((s) => s.requires.includes(skill.id));
 
   return (
-    <aside className="w-full shrink-0 rounded-xl border border-stone-200 bg-white p-5 lg:sticky lg:top-6 lg:w-96 dark:border-stone-800 dark:bg-stone-900">
+    <aside className="w-full shrink-0 rounded-xl border border-line bg-paper p-5 lg:sticky lg:top-6 lg:w-96">
       <div className="flex items-start gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-stone-500 dark:text-stone-400">
+          <p className="text-xs text-quiet">
             {KIND_LABEL[skill.kind]} · {lessonLabel(skill)}
           </p>
           <h3
@@ -455,7 +455,7 @@ function SkillPanel({
           type="button"
           onClick={onClose}
           aria-label="Close skill details"
-          className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-stone-500 transition-colors hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"
+          className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-quiet transition-colors hover:text-ink"
         >
           <span aria-hidden="true">✕</span>
         </button>
@@ -465,19 +465,19 @@ function SkillPanel({
         <Dot status={skill.mastery.status} />
         <span className="font-medium">{STATUS_LABEL[skill.mastery.status]}</span>
         {skill.mastery.status !== "untested" && (
-          <span className="tabular-nums text-stone-500 dark:text-stone-400">
+          <span className="tabular-nums text-quiet">
             {pctText(skill.mastery.mastery)} · {skill.mastery.attempts}{" "}
             {skill.mastery.attempts === 1 ? "answer" : "answers"}
           </span>
         )}
       </div>
 
-      {skill.summary && <p className="mt-3 text-sm text-stone-600 dark:text-stone-300">{skill.summary}</p>}
+      {skill.summary && <p className="mt-3 text-sm text-quiet">{skill.summary}</p>}
 
       <div className="mt-4">
         {history.isPending && <Loading what="history" />}
         {history.error && (
-          <p className="text-sm text-stone-500 dark:text-stone-400">
+          <p className="text-sm text-quiet">
             The history for this skill couldn&rsquo;t be loaded.
           </p>
         )}
@@ -488,17 +488,17 @@ function SkillPanel({
       <Related label="Unlocks" ids={unlocks.map((s) => s.id)} byId={byId} onFocus={onFocus} empty="Nothing yet." />
 
       <div className="mt-5">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-quiet">
           Items
         </h4>
         {items.isPending && <Loading what="items" />}
         {items.error && (
-          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+          <p className="mt-1 text-sm text-quiet">
             The items for this skill couldn&rsquo;t be loaded.
           </p>
         )}
         {items.data?.length === 0 && (
-          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+          <p className="mt-1 text-sm text-quiet">
             No items drill this skill yet.
           </p>
         )}
@@ -510,7 +510,7 @@ function SkillPanel({
           Practice
         </Link>
         {skill.source && (
-          <span className="text-xs text-stone-500 dark:text-stone-400">{skill.source}</span>
+          <span className="text-xs text-quiet">{skill.source}</span>
         )}
       </div>
     </aside>
@@ -532,11 +532,11 @@ function Related({
 }) {
   return (
     <div className="mt-5">
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-quiet">
         {label}
       </h4>
       {ids.length === 0 ? (
-        <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{empty}</p>
+        <p className="mt-1 text-sm text-quiet">{empty}</p>
       ) : (
         <ul className="mt-1.5 space-y-1">
           {ids.map((id) => {
@@ -553,7 +553,7 @@ function Related({
                   <span lang={langOf(s.title)} className="truncate">
                     {s.title}
                   </span>
-                  <span className="ml-auto shrink-0 text-xs text-stone-500 dark:text-stone-400">
+                  <span className="ml-auto shrink-0 text-xs text-quiet">
                     {statusText(s.mastery)}
                   </span>
                 </button>
@@ -578,10 +578,10 @@ function ItemList({ items }: { items: SkillItem[] }) {
             aria-hidden="true"
             className={
               it.record.lastCorrect === false
-                ? "text-red-700 dark:text-red-400"
+                ? "text-bad"
                 : it.record.lastCorrect
-                  ? "text-green-700 dark:text-green-400"
-                  : "text-stone-400 dark:text-stone-500"
+                  ? "text-good"
+                  : "text-quiet"
             }
           >
             {it.record.lastCorrect === null ? "○" : it.record.lastCorrect ? "✓" : "✕"}
@@ -597,7 +597,7 @@ function ItemList({ items }: { items: SkillItem[] }) {
             {it.text}
           </span>
           {it.record.attempts > 0 && (
-            <span className="ml-auto shrink-0 text-xs tabular-nums text-stone-500 dark:text-stone-400">
+            <span className="ml-auto shrink-0 text-xs tabular-nums text-quiet">
               {it.record.correct}/{it.record.attempts}
               <span className="sr-only"> right</span>
             </span>
@@ -626,21 +626,21 @@ function AllSkills({
   }
   return (
     <section className="mt-14">
-      <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+      <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-quiet">
         All skills
       </h2>
       <div className="grid grid-cols-1 gap-x-12 gap-y-8 md:grid-cols-2">
         {groups.map((g) => (
           <div key={g.chapterId ?? "none"}>
-            <h3 className="mb-1.5 text-sm font-medium text-stone-700 dark:text-stone-300">{g.label}</h3>
-            <ul className="divide-y divide-stone-100 dark:divide-stone-800/70">
+            <h3 className="mb-1.5 text-sm font-medium text-ink">{g.label}</h3>
+            <ul className="divide-y divide-line">
               {g.skills.map((s) => (
                 <li key={s.id}>
                   <button
                     type="button"
                     aria-pressed={selected === s.id}
                     onClick={() => onFocus(s.id)}
-                    className={`flex w-full items-center gap-2.5 rounded px-1 py-1.5 text-left text-sm hover:bg-stone-100 dark:hover:bg-stone-900 ${
+                    className={`flex w-full items-center gap-2.5 rounded px-1 py-1.5 text-left text-sm hover:bg-soft ${
                       selected === s.id ? "font-medium" : ""
                     }`}
                   >
@@ -648,10 +648,10 @@ function AllSkills({
                     <span lang={langOf(s.title)} className="truncate">
                       {s.title}
                     </span>
-                    <span className="ml-auto shrink-0 text-xs text-stone-500 dark:text-stone-400">
+                    <span className="ml-auto shrink-0 text-xs text-quiet">
                       {KIND_LABEL[s.kind]}
                     </span>
-                    <span className="w-24 shrink-0 text-right text-xs tabular-nums text-stone-500 dark:text-stone-400">
+                    <span className="w-24 shrink-0 text-right text-xs tabular-nums text-quiet">
                       {statusText(s.mastery)}
                     </span>
                   </button>

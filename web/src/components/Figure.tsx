@@ -41,8 +41,8 @@ export function Figure({ figure, compact = false }: { figure: FigureSpec; compac
     <figure
       className={
         compact
-          ? "rounded-lg border border-stone-200 bg-white p-3 dark:border-stone-800 dark:bg-stone-900"
-          : "rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+          ? "rounded-lg border border-line bg-paper p-3"
+          : "rounded-xl border border-line bg-paper p-5"
       }
     >
       {!compact && (
@@ -51,7 +51,7 @@ export function Figure({ figure, compact = false }: { figure: FigureSpec; compac
             <Mixed>{figure.title}</Mixed>
           </p>
           {figure.caption && (
-            <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">
+            <p className="mt-0.5 text-sm text-quiet">
               <Mixed>{figure.caption}</Mixed>
             </p>
           )}
@@ -91,7 +91,7 @@ function Say({
       lang={lang}
       onClick={() => void speak(text, { sidecar: speech.sidecar })}
       title="Play"
-      className={`cursor-pointer rounded transition-colors hover:bg-stone-100 dark:hover:bg-stone-800 ${className}`}
+      className={`cursor-pointer rounded transition-colors hover:bg-soft ${className}`}
     >
       {children}
     </button>
@@ -119,7 +119,7 @@ function useSayProps() {
         }
       },
       className:
-        "cursor-pointer [&:focus-visible>rect]:stroke-stone-900 [&:focus-visible>rect]:stroke-2 dark:[&:focus-visible>rect]:stroke-stone-100",
+        "cursor-pointer [&:focus-visible>rect]:stroke-ink [&:focus-visible>rect]:stroke-2",
     } as const;
   };
 }
@@ -137,10 +137,10 @@ function Letters({ data }: { data: LettersData }) {
     <div className="space-y-5">
       {data.rows.map((row) => (
         <div key={row.label}>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-quiet">
             {row.label}
             {row.note && (
-              <span className="ml-2 font-normal normal-case tracking-normal text-stone-500 dark:text-stone-400">
+              <span className="ml-2 font-normal normal-case tracking-normal text-quiet">
                 {row.note}
               </span>
             )}
@@ -150,14 +150,14 @@ function Letters({ data }: { data: LettersData }) {
               <Say
                 key={c.glyph}
                 text={c.say}
-                className="flex flex-col items-center rounded-lg border border-stone-200 px-2 py-2.5 text-center dark:border-stone-700"
+                className="flex flex-col items-center rounded-lg border border-line px-2 py-2.5 text-center"
               >
-                <span lang="ko" className="text-2xl leading-none text-stone-900 dark:text-stone-100">
+                <span lang="ko" className="text-2xl leading-none text-ink">
                   {c.glyph}
                 </span>
-                {c.roman && <span className="mt-1.5 text-xs tabular-nums text-stone-600 dark:text-stone-300">{c.roman}</span>}
+                {c.roman && <span className="mt-1.5 text-xs tabular-nums text-quiet">{c.roman}</span>}
                 {c.hint && (
-                  <span className="mt-0.5 text-[11px] leading-tight text-stone-500 dark:text-stone-400">
+                  <span className="mt-0.5 text-[11px] leading-tight text-quiet">
                     {c.hint}
                   </span>
                 )}
@@ -186,7 +186,7 @@ function Table({ data }: { data: TableData }) {
             {data.columns.map((c, i) => (
               <th
                 key={i}
-                className="border-b border-stone-200 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-stone-500 dark:border-stone-700 dark:text-stone-400"
+                className="border-b border-line px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-quiet"
               >
                 {c}
               </th>
@@ -195,19 +195,19 @@ function Table({ data }: { data: TableData }) {
         </thead>
         <tbody>
           {data.rows.map((r, i) => (
-            <tr key={i} className="border-b border-stone-100 last:border-0 dark:border-stone-800">
+            <tr key={i} className="border-b border-line last:border-0">
               {r.map((cell, j) => (
                 <td key={j} className="px-3 py-1.5 align-top">
                   {HANGUL.test(cell) ? (
                     <Say
                       text={spokenText(cell)}
                       lang="ko"
-                      className="-mx-1 px-1 text-left text-stone-900 dark:text-stone-100"
+                      className="-mx-1 px-1 text-left text-ink"
                     >
                       {cell}
                     </Say>
                   ) : (
-                    <span className="text-stone-600 dark:text-stone-300">{cell}</span>
+                    <span className="text-quiet">{cell}</span>
                   )}
                 </td>
               ))}
@@ -249,13 +249,13 @@ function Scene({ data, label }: { data: SceneData; label: string }) {
         const kind = p.kind ?? "building";
         const cls =
           kind === "area"
-            ? "fill-stone-50 stroke-stone-200 dark:fill-stone-950 dark:stroke-stone-800"
+            ? "fill-soft stroke-line"
             : kind === "path"
-              ? "fill-stone-100 stroke-none dark:fill-stone-800"
+              ? "fill-soft stroke-none"
               : kind === "object"
-                ? "fill-stone-700 stroke-none dark:fill-stone-300"
-                : "fill-white stroke-stone-300 dark:fill-stone-900 dark:stroke-stone-600";
-        const textCls = kind === "object" ? "fill-white dark:fill-stone-900" : "fill-stone-800 dark:fill-stone-100";
+                ? "fill-ink stroke-none"
+                : "fill-paper stroke-bar";
+        const textCls = kind === "object" ? "fill-paper" : "fill-ink";
         // Areas and boxes with something drawn inside them label at the top.
         const labelAtTop = kind === "area" || p.label === "top";
         return (
@@ -278,7 +278,7 @@ function Scene({ data, label }: { data: SceneData; label: string }) {
                     x={p.x + p.w / 2}
                     y={labelAtTop ? p.y + 31 : p.y + p.h / 2 + 13}
                     textAnchor="middle"
-                    className="fill-stone-500 text-[10px] dark:fill-stone-400"
+                    className="fill-quiet text-[10px]"
                   >
                     {p.en}
                   </text>
@@ -291,14 +291,14 @@ function Scene({ data, label }: { data: SceneData; label: string }) {
       {data.marker && (
         <g>
           <circle cx={data.marker.x} cy={data.marker.y} r={7} fill="#dc3c3d" stroke="white" strokeWidth={2} />
-          <text x={data.marker.x + 11} y={data.marker.y + 4} className="fill-stone-700 text-[11px] font-medium dark:fill-stone-200">
+          <text x={data.marker.x + 11} y={data.marker.y + 4} className="fill-ink text-[11px] font-medium">
             {data.marker.label}
           </text>
         </g>
       )}
       {data.compass && (
-        <g transform={`translate(${data.width - 28},28)`} className="fill-stone-400 text-[10px]">
-          <path d="M0,-14 L4,0 L0,-3 L-4,0 Z" className="fill-stone-500" />
+        <g transform={`translate(${data.width - 28},28)`} className="fill-quiet text-[10px]">
+          <path d="M0,-14 L4,0 L0,-3 L-4,0 Z" className="fill-quiet" />
           <text y={-17} textAnchor="middle">N</text>
         </g>
       )}
@@ -344,7 +344,7 @@ function Tree({ data, label }: { data: TreeData; label: string }) {
       {(data.couples ?? []).map(([a, b]) => {
         const A = at.get(a)!;
         const B = at.get(b)!;
-        return <line key={a + b} x1={A.x + W} y1={A.y + H / 2} x2={B.x} y2={B.y + H / 2} className="stroke-stone-300 dark:stroke-stone-600" />;
+        return <line key={a + b} x1={A.x + W} y1={A.y + H / 2} x2={B.x} y2={B.y + H / 2} className="stroke-bar" />;
       })}
       {(data.children ?? []).map(([parent, child]) => {
         const P = at.get(parent)!;
@@ -358,7 +358,7 @@ function Tree({ data, label }: { data: TreeData; label: string }) {
             key={parent + child}
             d={`M${px},${py} V${midY} H${C.x + W / 2} V${C.y}`}
             fill="none"
-            className="stroke-stone-300 dark:stroke-stone-600"
+            className="stroke-bar"
           />
         );
       })}
@@ -371,8 +371,8 @@ function Tree({ data, label }: { data: TreeData; label: string }) {
             rx={8}
             className={
               p.me
-                ? "fill-stone-900 dark:fill-stone-100"
-                : "fill-white stroke-stone-300 dark:fill-stone-900 dark:stroke-stone-600"
+                ? "fill-ink"
+                : "fill-paper stroke-bar"
             }
           />
           {/* The "me" box is filled in the focus stroke's own colour, so its
@@ -384,7 +384,7 @@ function Tree({ data, label }: { data: TreeData; label: string }) {
             y={21}
             textAnchor="middle"
             lang="ko"
-            className={`text-[14px] ${p.me ? "fill-white dark:fill-stone-900" : "fill-stone-900 dark:fill-stone-100"}`}
+            className={`text-[14px] ${p.me ? "fill-paper" : "fill-ink"}`}
           >
             {p.ko}
           </text>
@@ -392,7 +392,7 @@ function Tree({ data, label }: { data: TreeData; label: string }) {
             x={W / 2}
             y={37}
             textAnchor="middle"
-            className={`text-[10px] ${p.me ? "fill-stone-300 dark:fill-stone-600" : "fill-stone-500 dark:fill-stone-400"}`}
+            className={`text-[10px] ${p.me ? "fill-bar" : "fill-quiet"}`}
           >
             {p.en}
           </text>
@@ -410,17 +410,17 @@ interface TimelineData {
 
 function Timeline({ data }: { data: TimelineData }) {
   return (
-    <ol className="relative ml-2 border-l border-stone-200 dark:border-stone-700">
+    <ol className="relative ml-2 border-l border-line">
       {data.events.map((e, i) => (
         <li key={i} className="relative pb-3 pl-5 last:pb-0">
-          <span aria-hidden="true" className="absolute -left-[4.5px] top-2 h-2 w-2 rounded-full bg-stone-400" />
-          <span className="mr-3 inline-block w-24 text-xs tabular-nums text-stone-500 dark:text-stone-400">
+          <span aria-hidden="true" className="absolute -left-[4.5px] top-2 h-2 w-2 rounded-full bg-edge" />
+          <span className="mr-3 inline-block w-24 text-xs tabular-nums text-quiet">
             {e.time}
           </span>
-          <Say text={e.ko} lang="ko" className="-mx-1 px-1 text-left text-stone-900 dark:text-stone-100">
+          <Say text={e.ko} lang="ko" className="-mx-1 px-1 text-left text-ink">
             {e.ko}
           </Say>
-          {e.en && <span className="ml-2 text-sm text-stone-500 dark:text-stone-400">{e.en}</span>}
+          {e.en && <span className="ml-2 text-sm text-quiet">{e.en}</span>}
         </li>
       ))}
     </ol>

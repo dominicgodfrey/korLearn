@@ -12,7 +12,7 @@ export function MasteryChart({ points }: { points: MasteryPoint[] }) {
   const [hover, setHover] = useState<number | null>(null);
   if (points.length === 0) {
     return (
-      <p className="text-sm text-stone-500 dark:text-stone-400">No practice on this skill yet.</p>
+      <p className="text-sm text-quiet">No practice on this skill yet.</p>
     );
   }
 
@@ -47,28 +47,28 @@ export function MasteryChart({ points }: { points: MasteryPoint[] }) {
       >
         {[0.6, 0.8].map((t) => (
           <g key={t}>
-            <line x1={left} x2={w - right} y1={y(t)} y2={y(t)} strokeWidth={1} className="stroke-stone-200 dark:stroke-stone-800" strokeDasharray="2 3" />
-            <text x={left - 6} y={y(t) + 3.5} textAnchor="end" className="fill-stone-500 text-[10px] dark:fill-stone-400">
+            <line x1={left} x2={w - right} y1={y(t)} y2={y(t)} strokeWidth={1} className="stroke-line" strokeDasharray="2 3" />
+            <text x={left - 6} y={y(t) + 3.5} textAnchor="end" className="fill-quiet text-[10px]">
               {t * 100}
             </text>
           </g>
         ))}
-        <line x1={left} x2={w - right} y1={y(0)} y2={y(0)} strokeWidth={1} className="stroke-stone-300 dark:stroke-stone-700" />
-        <path d={line} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" className="stroke-stone-700 dark:stroke-stone-200" />
+        <line x1={left} x2={w - right} y1={y(0)} y2={y(0)} strokeWidth={1} className="stroke-bar" />
+        <path d={line} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" className="stroke-ink" />
         {hover !== null && (
-          <line x1={x(shown)} x2={x(shown)} y1={top} y2={top + plotH} strokeWidth={1} className="stroke-stone-300 dark:stroke-stone-700" />
+          <line x1={x(shown)} x2={x(shown)} y1={top} y2={top + plotH} strokeWidth={1} className="stroke-bar" />
         )}
-        <circle cx={x(shown)} cy={y(p.mastery)} r={4} strokeWidth={2} className="fill-stone-700 stroke-white dark:fill-stone-200 dark:stroke-stone-950" />
-        <text x={left} y={h - 4} className="fill-stone-500 text-[10px] dark:fill-stone-400">
+        <circle cx={x(shown)} cy={y(p.mastery)} r={4} strokeWidth={2} className="fill-ink stroke-paper" />
+        <text x={left} y={h - 4} className="fill-quiet text-[10px]">
           {points[0]!.day}
         </text>
         {points.length > 1 && (
-          <text x={w - right} y={h - 4} textAnchor="end" className="fill-stone-500 text-[10px] dark:fill-stone-400">
+          <text x={w - right} y={h - 4} textAnchor="end" className="fill-quiet text-[10px]">
             {points[points.length - 1]!.day}
           </text>
         )}
       </svg>
-      <p className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">
+      <p className="mt-1 text-xs tabular-nums text-quiet">
         {p.day} · {pctText(p.mastery)} mastery
       </p>
     </div>

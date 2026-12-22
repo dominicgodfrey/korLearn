@@ -219,18 +219,18 @@ export function KoreanField({
             if (e.detail > 0 && isTouchFirst()) ref.current?.blur();
             backToField(e.detail > 0);
           }}
-          className="-mr-1 flex items-center gap-2 rounded px-1 py-1.5 text-xs pointer-coarse:py-2.5 text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white"
+          className="-mr-1 flex items-center gap-2 rounded px-1 py-1.5 text-xs pointer-coarse:py-2.5 text-quiet hover:text-ink"
         >
           Korean keys
           <span
             aria-hidden="true"
-            className={`flex h-4 w-7 items-center rounded-full border border-stone-500 px-0.5 dark:border-stone-400 ${
-              on ? "justify-end bg-stone-800 dark:bg-stone-200" : ""
+            className={`flex h-4 w-7 items-center rounded-full border border-edge px-0.5 ${
+              on ? "justify-end bg-ink" : ""
             }`}
           >
             <span
               className={`h-2.5 w-2.5 rounded-full ${
-                on ? "bg-white dark:bg-stone-900" : "bg-stone-500 dark:bg-stone-400"
+                on ? "bg-paper" : "bg-edge"
               }`}
             />
           </span>
@@ -263,7 +263,7 @@ export function KoreanField({
         <div className="mt-5 pointer-coarse:mt-0 pointer-coarse:h-64">
           <div
             ref={keyboard}
-            className={`${open ? "" : "pointer-coarse:hidden"} pointer-coarse:fixed pointer-coarse:inset-x-0 pointer-coarse:bottom-0 pointer-coarse:z-10 pointer-coarse:border-t pointer-coarse:border-stone-300 pointer-coarse:bg-stone-100 pointer-coarse:px-1 pointer-coarse:pb-2 pointer-coarse:pt-1.5 dark:pointer-coarse:border-stone-700 dark:pointer-coarse:bg-stone-950`}
+            className={`${open ? "" : "pointer-coarse:hidden"} pointer-coarse:fixed pointer-coarse:inset-x-0 pointer-coarse:bottom-0 pointer-coarse:z-10 pointer-coarse:border-t pointer-coarse:border-line pointer-coarse:bg-soft pointer-coarse:px-1 pointer-coarse:pb-2 pointer-coarse:pt-1.5`}
           >
             <KoreanKeyboard
               shift={shift}

@@ -9,10 +9,10 @@ import { Mixed } from "./Page";
 export function NearMiss({ mistake }: { mistake: Mistake }) {
   const reason = mistake.reasons.join("; ");
   return (
-    <div className="mt-3 text-stone-800 dark:text-stone-200">
+    <div className="mt-3 text-ink">
       <dl aria-hidden="true" className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1">
-        <Line name="You wrote" pieces={mistake.typed} beside={mistake.answer} mark="border-red-600 dark:border-red-400" />
-        <Line name="Answer" pieces={mistake.answer} beside={mistake.typed} mark="border-green-600 dark:border-green-400" />
+        <Line name="You wrote" pieces={mistake.typed} beside={mistake.answer} mark="border-bad" />
+        <Line name="Answer" pieces={mistake.answer} beside={mistake.typed} mark="border-good" />
       </dl>
       {/* Two lines of loose syllables are nothing to listen to. */}
       <p className="sr-only">
@@ -42,7 +42,7 @@ function Line({
 }) {
   return (
     <>
-      <dt className="text-sm text-stone-500 dark:text-stone-400">{name}</dt>
+      <dt className="text-sm text-quiet">{name}</dt>
       <dd lang="ko" className="text-xl">
         {pieces.map(({ text, same }, i) => {
           if (same) {

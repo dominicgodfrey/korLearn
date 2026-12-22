@@ -190,12 +190,12 @@ function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
         <h2 lang={hasHangul(point.title) ? "ko" : undefined} className="mt-1 text-2xl font-semibold">
           {point.title}
         </h2>
-        <p className="mt-3 leading-relaxed text-stone-700 dark:text-stone-300">
+        <p className="mt-3 leading-relaxed text-ink">
           <Mixed>{point.explanation}</Mixed>
         </p>
       </div>
 
-      <div className="mt-5 rounded-lg border border-stone-300 bg-white px-5 py-4 dark:border-stone-700 dark:bg-stone-900">
+      <div className="mt-5 rounded-lg border border-line bg-paper px-5 py-4">
         <p className={eyebrow}>Example</p>
         <div className="mt-2 flex items-center gap-2">
           <p lang="ko" className="text-xl">
@@ -203,10 +203,10 @@ function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
           </p>
           {spoken && <SpeakButton text={spoken} />}
         </div>
-        <p className="mt-1 text-stone-600 dark:text-stone-400">{point.exampleEnglish}</p>
+        <p className="mt-1 text-quiet">{point.exampleEnglish}</p>
       </div>
 
-      <StepButton top onStep={onNext} describedBy={id} className="mt-5">
+      <StepButton top onStep={onNext} describedBy={id}>
         Practice this
       </StepButton>
     </div>
@@ -281,12 +281,12 @@ export function Matching({
     [
       "flex w-full items-baseline gap-2 rounded-md border px-3 py-2 text-left text-lg transition-colors",
       state === "matched"
-        ? "border-green-600 bg-green-50 text-stone-600 dark:border-green-700 dark:bg-green-950 dark:text-stone-300"
+        ? "border-good bg-good-soft text-quiet"
         : state === "picked"
-          ? "border-stone-700 bg-stone-100 dark:border-stone-300 dark:bg-stone-800"
+          ? "border-ink bg-soft"
           : state === "wrong"
-            ? "border-red-500 bg-red-50 dark:bg-red-950"
-            : "border-stone-300 hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500",
+            ? "border-bad bg-bad-soft"
+            : "border-line hover:border-edge",
     ].join(" ");
 
   // Its room is kept while the pair is open, so a match never re-wraps a tile
@@ -294,7 +294,7 @@ export function Matching({
   const tick = (done: boolean) => (
     <span
       aria-hidden="true"
-      className={`ml-auto shrink-0 ${done ? "" : "invisible"} text-sm text-green-700 dark:text-green-400`}
+      className={`ml-auto shrink-0 ${done ? "" : "invisible"} text-sm text-good`}
     >
       ✓
     </span>
@@ -311,7 +311,7 @@ export function Matching({
       >
         {exercise.prompt}
       </h2>
-      <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+      <p className="mt-1 text-sm text-quiet">
         Pick two items that match.
       </p>
 
@@ -380,15 +380,15 @@ export function Matching({
         </div>
       </div>
 
-      <div role="status" className="mt-5">
+      <div role="status">
         {complete ? (
-          <p className="text-sm text-stone-600 dark:text-stone-300">
+          <p className="text-sm text-quiet">
             {mistakes === 0
               ? "All matched, no mistakes."
               : `All matched, after ${mistakes} wrong ${mistakes === 1 ? "pick" : "picks"}.`}
           </p>
         ) : missed ? (
-          <p className="text-sm text-red-700 dark:text-red-400">Not a match. Try again.</p>
+          <p className="text-sm text-bad">Not a match. Try again.</p>
         ) : (
           last && (
             <p className="sr-only">
@@ -399,7 +399,7 @@ export function Matching({
       </div>
 
       {complete && (
-        <StepButton onStep={() => onDone(mistakes === 0)} className="mt-3">
+        <StepButton onStep={() => onDone(mistakes === 0)}>
           Continue
         </StepButton>
       )}
@@ -432,7 +432,7 @@ function FillBlank({
         ) : (
           <>
             {missLead(outcome)}
-            <span lang="ko" className="text-stone-800 dark:text-stone-200">
+            <span lang="ko" className="text-ink">
               {exercise.answer.join(" / ")}
             </span>
           </>

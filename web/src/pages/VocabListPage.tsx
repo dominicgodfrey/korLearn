@@ -32,7 +32,7 @@ export function VocabListPage() {
 
       <table className="w-full border-collapse text-left">
         <thead>
-          <tr className="border-b border-stone-300 text-xs uppercase tracking-wide text-stone-500 dark:border-stone-700 dark:text-stone-400">
+          <tr className="border-b border-line text-xs uppercase tracking-wide text-quiet">
             <th scope="col" className="py-2 pr-4 font-medium">English</th>
             <th scope="col" className="py-2 pr-4 font-medium">Korean</th>
             <th scope="col" className="py-2 font-medium">Part of speech</th>
@@ -42,12 +42,12 @@ export function VocabListPage() {
           {data?.map((v) => (
             <tr
               key={v.id}
-              className="border-b border-stone-200 align-top last:border-0 dark:border-stone-800"
+              className="border-b border-line align-top last:border-0"
             >
               <td className="py-2 pr-4">
                 {v.english.join(", ")}
                 {v.notes && (
-                  <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+                  <p className="mt-0.5 text-xs text-quiet">
                     <Mixed>{v.notes}</Mixed>
                   </p>
                 )}
@@ -60,7 +60,7 @@ export function VocabListPage() {
                   <SpeakButton text={v.korean} />
                 </span>
               </td>
-              <td className="py-2 text-sm text-stone-500 dark:text-stone-400">
+              <td className="py-2 text-sm text-quiet">
                 {v.pos}
                 {v.speechLevel && ` · ${v.speechLevel}`}
                 {v.irregular && ` · ${v.irregular} irregular`}

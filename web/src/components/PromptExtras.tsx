@@ -39,7 +39,7 @@ export function PromptExtras({
     <div className="mt-4 space-y-4">
       {payload?.speak &&
         (speech.known && !speech.available ? (
-          <p className="text-sm text-stone-500 dark:text-stone-400">
+          <p className="text-sm text-quiet">
             Audio isn&rsquo;t available right now, so this one can&rsquo;t be heard. Check your
             answer to see what it was.
           </p>
@@ -48,7 +48,7 @@ export function PromptExtras({
             {/* A label that does not name the text: here the text is the
                 answer, and the button's name would give it away. */}
             <SpeakButton text={payload.speak} label="Play the sound" large />
-            <span className="text-sm text-stone-500 dark:text-stone-400">
+            <span className="text-sm text-quiet">
               Play, then write what you hear
             </span>
           </div>

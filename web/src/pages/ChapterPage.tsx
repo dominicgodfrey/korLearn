@@ -83,7 +83,7 @@ export function ChapterPage() {
   return (
     <Page>
       <DocTitle page={c.title} />
-      <p className="text-sm text-stone-500 dark:text-stone-400">
+      <p className="text-sm text-quiet">
         {c.book} · Lesson {c.lessonNo}
       </p>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">
@@ -91,12 +91,12 @@ export function ChapterPage() {
       </h1>
 
       {c.intro && (
-        <p className="mt-4 leading-relaxed text-stone-700 dark:text-stone-300">
+        <p className="mt-4 leading-relaxed text-ink">
           <Mixed>{c.intro}</Mixed>
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-500 dark:text-stone-400">
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-quiet">
         <span>{count(c.counts.vocab, "word")}</span>
         <span>{count(c.counts.grammar, "grammar point")}</span>
         <span>{count(c.counts.exercises, "exercise")}</span>
@@ -108,13 +108,13 @@ export function ChapterPage() {
         {c.counts.vocab > 0 && (
           <Link
             to={`/chapters/${c.id}/words`}
-            className="text-sm text-stone-600 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-600 dark:text-stone-300 dark:decoration-stone-600 dark:hover:decoration-stone-300"
+            className="text-sm text-quiet underline decoration-bar underline-offset-4 hover:decoration-ink"
           >
             Word list <span aria-hidden="true">→</span>
           </Link>
         )}
         {trend.data && trend.data.length > 1 && (
-          <span className="ml-auto flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400">
+          <span className="ml-auto flex items-center gap-2 text-sm text-quiet">
             <Sparkline points={trend.data} />
             {trend.data.length} sessions
           </span>
@@ -123,7 +123,7 @@ export function ChapterPage() {
 
       {c.figures.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-quiet">
             Reference
           </h2>
           <div className="space-y-4">
@@ -132,7 +132,7 @@ export function ChapterPage() {
             ))}
           </div>
           {speech.known && speech.available && (
-            <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+            <p className="mt-2 text-xs text-quiet">
               Click a Korean word or syllable to hear it.
             </p>
           )}
@@ -142,12 +142,12 @@ export function ChapterPage() {
       <LessonSkills chapterId={c.id} />
 
       <div className="mt-8 mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-quiet">
           Modules
         </h2>
         {next && (
-          <p className="text-sm text-stone-500 dark:text-stone-400">
-            Suggested next: <span className="text-stone-700 dark:text-stone-300">{next.name}</span>
+          <p className="text-sm text-quiet">
+            Suggested next: <span className="text-ink">{next.name}</span>
           </p>
         )}
       </div>
@@ -165,7 +165,7 @@ export function ChapterPage() {
         ))}
       </ul>
 
-      <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">
+      <p className="mt-6 text-sm text-quiet">
         The order above is the recommended path, not a lock. Any module can be started at any
         time.
       </p>
@@ -207,18 +207,18 @@ function ModuleTile({
     <>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         {perfect ? (
-          <span className="text-sm text-green-700 dark:text-green-400">
+          <span className="text-sm text-good">
             <span aria-hidden="true">✓</span>
             <span className="sr-only">Step {spec.step}, completed perfectly:</span>
           </span>
         ) : (
-          <span className="text-xs tabular-nums text-stone-500 dark:text-stone-400">
+          <span className="text-xs tabular-nums text-quiet">
             {spec.step}
           </span>
         )}
         <span
           className={
-            playable ? "font-medium" : "font-medium text-stone-600 dark:text-stone-400"
+            playable ? "font-medium" : "font-medium text-quiet"
           }
         >
           {spec.name}
@@ -227,8 +227,8 @@ function ModuleTile({
           <span
             className={
               perfect
-                ? "text-xs font-medium text-green-700 dark:text-green-400"
-                : "text-xs text-stone-500 dark:text-stone-400"
+                ? "text-xs font-medium text-good"
+                : "text-xs text-quiet"
             }
           >
             {perfect
@@ -241,18 +241,18 @@ function ModuleTile({
           </span>
         )}
         {playable && left && (
-          <span className="ml-auto shrink-0 text-xs font-medium tabular-nums text-stone-700 dark:text-stone-300">
+          <span className="ml-auto shrink-0 text-xs font-medium tabular-nums text-ink">
             {/* Learn counts only words typed right, so its first pass is at 0. */}
             Continue{left.done > 0 && `, ${left.done} of ${left.total}`}
           </span>
         )}
         {!playable && (
-          <span className="ml-auto shrink-0 text-xs text-stone-500 dark:text-stone-400">
+          <span className="ml-auto shrink-0 text-xs text-quiet">
             {route === undefined ? "Coming soon" : spec.missing}
           </span>
         )}
       </div>
-      <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{spec.summary}</p>
+      <p className="mt-1 text-sm text-quiet">{spec.summary}</p>
     </>
   );
 
@@ -261,12 +261,12 @@ function ModuleTile({
   const shell = [
     "block rounded-lg border px-4 py-3",
     !playable
-      ? "border-dashed border-stone-300 dark:border-stone-700"
+      ? "border-dashed border-line"
       : perfect
-        ? "border-green-600 bg-green-50 transition-colors hover:border-green-700 dark:border-green-700 dark:bg-green-950 dark:hover:border-green-600"
+        ? "border-good bg-good-soft transition-colors hover:border-good"
         : suggested
-          ? "border-stone-500 bg-white transition-colors hover:border-stone-700 dark:border-stone-500 dark:bg-stone-900 dark:hover:border-stone-300"
-          : "border-stone-200 bg-white transition-colors hover:border-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-stone-500",
+          ? "border-edge bg-paper transition-colors hover:border-ink"
+          : "border-line bg-paper transition-colors hover:border-edge",
   ].join(" ");
 
   return (

@@ -195,9 +195,9 @@ function Checkpoint({
   const summary = useId();
 
   return (
-    <div className="rounded-lg border border-stone-300 bg-white px-5 py-6 dark:border-stone-700 dark:bg-stone-900">
+    <div className="rounded-lg border border-line bg-paper px-5 py-6">
       <h2 className="text-lg font-semibold">Checkpoint</h2>
-      <p id={summary} className="mt-1 text-sm text-stone-600 dark:text-stone-300">
+      <p id={summary} className="mt-1 text-sm text-quiet">
         {right} of {results.length} right just now. {mastered} of {total} words typed
         correctly so far, {remaining} still in the deck.
       </p>
@@ -206,13 +206,13 @@ function Checkpoint({
         {results.map((r, i) => (
           <li
             key={`${r.word.id}-${i}`}
-            className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-stone-100 pb-2 last:border-0 dark:border-stone-800"
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-line pb-2 last:border-0"
           >
             <span
               className={
                 r.correct
-                  ? "text-green-700 dark:text-green-400"
-                  : "text-red-700 dark:text-red-400"
+                  ? "text-good"
+                  : "text-bad"
               }
             >
               <span aria-hidden="true">{r.correct ? "✓" : "✗"}</span>
@@ -221,11 +221,11 @@ function Checkpoint({
             <span lang="ko" className="text-lg">
               {r.word.korean}
             </span>
-            <span className="text-sm text-stone-500 dark:text-stone-400">
+            <span className="text-sm text-quiet">
               {r.word.english.join(", ")}
             </span>
             {!r.correct && (
-              <span className="ml-auto min-w-0 break-words text-right text-sm text-stone-500 dark:text-stone-400">
+              <span className="ml-auto min-w-0 break-words text-right text-sm text-quiet">
                 You said{" "}
                 {r.given.trim() === "" ? (
                   "nothing"
@@ -238,7 +238,7 @@ function Checkpoint({
         ))}
       </ul>
 
-      <StepButton top onStep={onContinue} describedBy={summary} className="mt-5">
+      <StepButton top onStep={onContinue} describedBy={summary}>
         Keep going
       </StepButton>
     </div>
@@ -308,19 +308,19 @@ function MultipleChoice({
               className={[
                 "flex w-full items-baseline gap-2 rounded-md border px-4 py-3 text-left transition-colors",
                 chosen === null
-                  ? "border-stone-300 hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
+                  ? "border-line hover:border-edge"
                   : correct
-                    ? "border-green-600 bg-green-50 dark:bg-green-950"
+                    ? "border-good bg-good-soft"
                     : picked
-                      ? "border-red-500 bg-red-50 dark:bg-red-950"
-                      : "border-stone-200 text-stone-500 dark:border-stone-800 dark:text-stone-400",
+                      ? "border-bad bg-bad-soft"
+                      : "border-line text-quiet",
               ].join(" ")}
             >
               <span className="flex-1">{option}</span>
               {mark && (
                 <span
                   aria-hidden="true"
-                  className={correct ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}
+                  className={correct ? "text-good" : "text-bad"}
                 >
                   {mark}
                 </span>
@@ -333,17 +333,17 @@ function MultipleChoice({
       <div role="status" className="mt-4">
         {chosen !== null &&
           (right ? (
-            <p className="text-green-700 dark:text-green-400">Correct.</p>
+            <p className="text-good">Correct.</p>
           ) : (
-            <p className="text-red-700 dark:text-red-400">
+            <p className="text-bad">
               Not quite. It means{" "}
-              <span className="text-stone-800 dark:text-stone-200">&ldquo;{answer}&rdquo;</span>.
+              <span className="text-ink">&ldquo;{answer}&rdquo;</span>.
             </p>
           ))}
       </div>
 
       {chosen !== null && !right && (
-        <StepButton onStep={() => onAnswer(false, chosen)} className="mt-3">
+        <StepButton onStep={() => onAnswer(false, chosen)}>
           Continue
         </StepButton>
       )}
@@ -371,11 +371,11 @@ function Typed({
       verdict={(outcome) => (
         <>
           {outcome === "right" ? "Correct: " : missLead(outcome)}
-          <span lang="ko" className="text-stone-800 dark:text-stone-200">
+          <span lang="ko" className="text-ink">
             {word.korean}
           </span>
           {word.notes && (
-            <span className="mt-1 block text-sm text-stone-500 dark:text-stone-400">
+            <span className="mt-1 block text-sm text-quiet">
               {word.notes}
             </span>
           )}

@@ -32,7 +32,7 @@ export function Sparkline({ points }: { points: TrendPoint[] }) {
         points={path}
         fill="none"
         strokeWidth="1.5"
-        className="stroke-stone-500 dark:stroke-stone-400"
+        className="stroke-quiet"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
@@ -40,7 +40,7 @@ export function Sparkline({ points }: { points: TrendPoint[] }) {
         cx={(points.length - 1) * step}
         cy={y(last.score)}
         r="2.5"
-        className="fill-stone-700 dark:fill-stone-200"
+        className="fill-ink"
       />
     </svg>
   );
@@ -143,11 +143,11 @@ export function Heatmap({ days, weeks = 26 }: { days: CalendarDay[]; weeks?: num
 
 /** Four buckets. Exact counts live in the tooltip; the grid shows shape. */
 function level(attempts: number): string {
-  if (attempts === 0) return "bg-stone-300 dark:bg-stone-800";
-  if (attempts < 10) return "bg-stone-400 dark:bg-stone-600";
-  if (attempts < 30) return "bg-stone-500 dark:bg-stone-500";
-  if (attempts < 60) return "bg-stone-600 dark:bg-stone-400";
-  return "bg-stone-800 dark:bg-stone-200";
+  if (attempts === 0) return "bg-bar";
+  if (attempts < 10) return "bg-edge";
+  if (attempts < 30) return "bg-edge";
+  if (attempts < 60) return "bg-quiet";
+  return "bg-ink";
 }
 
 /** A 0–1 figure as a percentage, or an em dash when there is nothing yet. */

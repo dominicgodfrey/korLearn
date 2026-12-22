@@ -42,7 +42,7 @@ export function DashboardPage() {
   return (
     <Page title="Progress">
       <h1 className="mb-1 text-2xl font-semibold tracking-tight">Progress</h1>
-      <p className="mb-6 text-sm text-stone-500 dark:text-stone-400">
+      <p className="mb-6 text-sm text-quiet">
         Everything here is first-try accuracy, derived from your answer history. Re-drilling
         an item inside a session never changes it.
       </p>
@@ -51,11 +51,11 @@ export function DashboardPage() {
       {grades.isPending && <Loading what="progress" />}
 
       {fresh && first && (
-        <p className="mb-6 rounded-lg border border-stone-200 bg-white px-4 py-3 text-sm text-stone-600 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300">
+        <p className="mb-6 rounded-lg border border-line bg-paper px-4 py-3 text-sm text-quiet">
           Nothing studied yet. Start with{" "}
           <Link
             to={`/chapters/${first.chapterId}`}
-            className="font-medium text-stone-900 underline decoration-stone-400 underline-offset-4 hover:decoration-stone-900 dark:text-stone-100 dark:hover:decoration-stone-100"
+            className="font-medium text-ink underline decoration-bar underline-offset-4 hover:decoration-ink"
           >
             {first.title}
           </Link>{" "}
@@ -67,7 +67,7 @@ export function DashboardPage() {
 
       {grades.data && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-quiet">
             Lessons
           </h2>
           {grades.data.length === 0 ? (
@@ -75,7 +75,7 @@ export function DashboardPage() {
           ) : (
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-stone-300 text-xs uppercase tracking-wide text-stone-500 dark:border-stone-700 dark:text-stone-400">
+                <tr className="border-b border-line text-xs uppercase tracking-wide text-quiet">
                   <th className="py-2 pr-4 font-medium">Lesson</th>
                   <th className="py-2 pr-4 text-right font-medium">Sessions</th>
                   <th className="py-2 pr-4 text-right font-medium">Average</th>
@@ -86,17 +86,17 @@ export function DashboardPage() {
                 {grades.data.map((g, i) => (
                   <tr
                     key={g.chapterId}
-                    className="border-b border-stone-200 last:border-0 dark:border-stone-800"
+                    className="border-b border-line last:border-0"
                   >
                     <td className="py-2 pr-4">
                       <Link to={`/chapters/${g.chapterId}`} className="hover:underline">
-                        <span className="mr-2 text-xs tabular-nums text-stone-500 dark:text-stone-400">
+                        <span className="mr-2 text-xs tabular-nums text-quiet">
                           {String(i + 1).padStart(2, "0")}
                         </span>
                         <Mixed>{g.title}</Mixed>
                       </Link>
                     </td>
-                    <td className="py-2 pr-4 text-right tabular-nums text-stone-500 dark:text-stone-400">
+                    <td className="py-2 pr-4 text-right tabular-nums text-quiet">
                       {g.sessions}
                     </td>
                     <td className="py-2 pr-4 text-right tabular-nums">{pct(g.averageScore)}</td>
@@ -111,11 +111,11 @@ export function DashboardPage() {
 
       {calendar.data && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-quiet">
             Last {WEEKS} weeks
           </h2>
           <Heatmap days={calendar.data} weeks={WEEKS} />
-          <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+          <p className="mt-2 text-xs text-quiet">
             Each square is a day. Darker squares mean more answers that day.
           </p>
         </section>
@@ -123,7 +123,7 @@ export function DashboardPage() {
 
       {trouble && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-quiet">
             Trouble spots
           </h2>
           {trouble.length === 0 ? (
@@ -137,13 +137,13 @@ export function DashboardPage() {
               {trouble.map((w) => (
                 <li
                   key={`${w.itemType}-${w.itemId}`}
-                  className="flex flex-wrap items-baseline gap-x-3 border-b border-stone-200 py-1.5 last:border-0 dark:border-stone-800"
+                  className="flex flex-wrap items-baseline gap-x-3 border-b border-line py-1.5 last:border-0"
                 >
                   <span lang={hasHangul(w.label) ? "ko" : undefined} className="text-base">
                     {w.label}
                   </span>
-                  <span className="text-xs text-stone-500 dark:text-stone-400">{kind(w)}</span>
-                  <span className="ml-auto shrink-0 tabular-nums text-stone-500 dark:text-stone-400">
+                  <span className="text-xs text-quiet">{kind(w)}</span>
+                  <span className="ml-auto shrink-0 tabular-nums text-quiet">
                     {w.correct}/{w.attempts} · {pct(w.accuracy)}
                   </span>
                 </li>
@@ -155,19 +155,19 @@ export function DashboardPage() {
 
       {grammar.data && grammar.data.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-quiet">
             Grammar points
           </h2>
           <ul className="space-y-1 text-sm">
             {grammar.data.map((p) => (
               <li
                 key={p.grammarPointId}
-                className="flex items-baseline gap-3 border-b border-stone-200 py-1.5 last:border-0 dark:border-stone-800"
+                className="flex items-baseline gap-3 border-b border-line py-1.5 last:border-0"
               >
                 <span lang={hasHangul(p.title) ? "ko" : undefined} className="text-base">
                   {p.title}
                 </span>
-                <span className="ml-auto shrink-0 tabular-nums text-stone-500 dark:text-stone-400">
+                <span className="ml-auto shrink-0 tabular-nums text-quiet">
                   {p.correct}/{p.attempts} · {pct(p.accuracy)}
                 </span>
               </li>
@@ -198,15 +198,15 @@ function Totals({ days }: { days: CalendarDay[] }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900">
-      <dt className="text-xs uppercase tracking-wide text-stone-500 dark:text-stone-400">{label}</dt>
+    <div className="rounded-lg border border-line bg-paper px-4 py-3">
+      <dt className="text-xs uppercase tracking-wide text-quiet">{label}</dt>
       <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-stone-500 dark:text-stone-400">{children}</p>;
+  return <p className="text-sm text-quiet">{children}</p>;
 }
 
 function kind(w: WeakItem): string {

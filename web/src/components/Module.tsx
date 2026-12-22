@@ -9,17 +9,21 @@ import { MODULES } from "../modules";
 import { isSecondClick, useStep } from "../step";
 import { refreshProgress, type PickedUp } from "../study";
 import {
-  BackLink,
+  Dock,
   DocTitle,
   ErrorBox,
   isChapterId,
   Loading,
+  mainButton,
   NotFound,
   Page,
-  primaryButton,
+  quietButton,
   SaveError,
   secondaryButton,
+  Sitting,
+  Stage,
 } from "./Page";
+import { Icon } from "./Icon";
 
 /** The header every study module shares: where you are, and a way out. */
 export function ModuleHeader({
@@ -29,9 +33,11 @@ export function ModuleHeader({
   total,
   fraction,
   error,
+  to,
   pickedUp,
 }: {
-  chapterId: number;
+  /** Left out for a run that is of no one lesson, which gives `to`. */
+  chapterId?: number;
   title: string;
   done: number;
   total: number;
@@ -44,57 +50,55 @@ export function ModuleHeader({
   fraction?: number;
   /** An answer still waiting to be saved, or lost. */
   error?: unknown;
+  /** Where leaving goes, when that is not the lesson. */
+  to?: string;
   /** Left out on the finish screen, where there is nothing to pick up. */
   pickedUp?: PickedUp;
 }) {
   const value = fraction ?? (total === 0 ? 0 : done / total);
-  const pct = Math.round(value * 100);
   return (
-    <div className="mb-6">
+    <div>
       <DocTitle page={title} />
-      <div className="flex items-baseline justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        <BackLink to={`/chapters/${chapterId}`}>Lesson</BackLink>
+      <h1 className="sr-only">{title}</h1>
+      <div className="-ml-3 flex h-14 items-center gap-3 sm:h-[4.5rem]">
+        <Link
+          to={to ?? `/chapters/${chapterId}`}
+          aria-label="Leave"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-soft"
+        >
+          <Icon d="m6 6 12 12M18 6 6 18" />
+        </Link>
+        {/* The count beside it says the same thing in words. */}
+        <div aria-hidden="true" className="h-[3px] grow overflow-hidden rounded-full bg-line">
+          <div
+            className="h-full w-full origin-left bg-action transition-transform duration-200"
+            style={{ transform: `scaleX(${value})` }}
+          />
+        </div>
+        <p className="shrink-0 text-sm tabular-nums text-quiet">
+          {done} of {total}
+        </p>
       </div>
-      {/* The count under it says the same thing in words. */}
-      <div
-        aria-hidden="true"
-        className="mt-2 h-1 w-full overflow-hidden rounded bg-stone-200 dark:bg-stone-800"
-      >
-        <div
-          className="h-full bg-stone-600 transition-[width] dark:bg-stone-400"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <p className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">
-        {done} of {total}
-        {pickedUp && <PickedUpNote run={pickedUp} />}
-      </p>
-      <SaveError error={error} className="mt-3" />
+      {pickedUp && <PickedUpNote run={pickedUp} />}
+      <SaveError error={error} className="mb-3" />
     </div>
   );
 }
 
 /**
- * On the count's own line, that a run was picked up part way, and the way back
- * to its beginning. It is said until the next step is taken; the button stays,
+ * Under the top line, that a run was picked up part way, and the way back to
+ * its beginning. It is said until the next step is taken; the button stays,
  * since wanting a fresh start is often noticed a question or two later.
  */
 export function PickedUpNote({ run }: { run: PickedUp }) {
   if (!run.resumed) return null;
   return (
-    <>
-      {!run.moved && <span role="status"> · Picking up where you left off</span>}
-      <span aria-hidden="true"> · </span>
-      {/* Padded past its text, so a thumb can hit it without the line growing. */}
-      <button
-        type="button"
-        onClick={run.startOver}
-        className="-mx-2 -my-3 px-2 py-3 underline decoration-stone-300 underline-offset-4 hover:text-stone-800 dark:decoration-stone-600 dark:hover:text-stone-200"
-      >
+    <p className="flex flex-wrap items-center justify-center gap-x-3 text-sm text-quiet">
+      {!run.moved && <span role="status">Picking up where you left off</span>}
+      <button type="button" onClick={run.startOver} className={quietButton}>
         Start over
       </button>
-    </>
+    </p>
   );
 }
 
@@ -151,59 +155,45 @@ export function ModuleDone({
   const nextRoute = next ? MODULE_ROUTES[next.mode] : undefined;
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white px-5 py-5 dark:border-stone-800 dark:bg-stone-900">
-      <h2 className="text-lg font-semibold">Finished</h2>
-
-      <div role="status">
-        {result === undefined && (
-          <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">Saving…</p>
-        )}
-        {result?.score != null && (
-          <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">
-            Scored <span className="font-semibold">{Math.round(result.score * 100)}%</span>, the
-            share of first tries you got right.
-          </p>
-        )}
-        {result != null && result.score == null && (
-          <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">Your answers are saved.</p>
-        )}
-        {result === null && error == null && (
-          <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
-            Nothing was answered, so there is no score for this run.
-          </p>
-        )}
-      </div>
-
-      {summary && <div className="mt-3 text-sm text-stone-600 dark:text-stone-300">{summary}</div>}
-      <SaveError error={error} className="mt-3" />
-
-      <div className="mt-5 flex flex-wrap gap-2">
-        {next && nextRoute ? (
-          <>
-            <Link
-              {...step}
-              onClick={(e) => isSecondClick(e) && e.preventDefault()}
-              to={`/chapters/${chapterId}/${nextRoute}`}
-              className={primaryButton}
-            >
-              Next: {next.name}
-            </Link>
-            <Link to={`/chapters/${chapterId}`} className={secondaryButton}>
-              Back to lesson
-            </Link>
-          </>
-        ) : (
-          <Link
-            {...step}
-            onClick={(e) => isSecondClick(e) && e.preventDefault()}
-            to={`/chapters/${chapterId}`}
-            className={primaryButton}
-          >
+    <>
+      <Stage>
+        <h2 className="text-3xl font-semibold tracking-tight">Finished</h2>
+        <div role="status" className="mt-3">
+          {result === undefined && <p className="text-quiet">Saving…</p>}
+          {result?.score != null && (
+            <p>
+              Scored <span className="font-semibold">{Math.round(result.score * 100)}%</span>, the
+              share of first tries you got right.
+            </p>
+          )}
+          {result != null && result.score == null && (
+            <p className="text-quiet">Your answers are saved.</p>
+          )}
+          {result === null && error == null && (
+            <p className="text-quiet">
+              Nothing was answered, so there is no score for this run.
+            </p>
+          )}
+        </div>
+        {summary && <div className="mt-3 text-quiet">{summary}</div>}
+        <SaveError error={error} className="mt-3" />
+      </Stage>
+      <Dock>
+        <Link
+          {...step}
+          onClick={(e) => isSecondClick(e) && e.preventDefault()}
+          to={`/chapters/${chapterId}${nextRoute ? `/${nextRoute}` : ""}`}
+          className={mainButton}
+        >
+          {next && nextRoute ? `Next: ${next.name}` : "Back to lesson"}
+        </Link>
+        {nextRoute && (
+          <Link to={`/chapters/${chapterId}`} className={quietButton}>
             Back to lesson
           </Link>
         )}
-      </div>
-    </div>
+      </Dock>
+    </>
   );
 }
 
@@ -257,14 +247,14 @@ export function ModuleFrame({
   if (empty) {
     return (
       <Page>
-        <p className="text-sm text-stone-500 dark:text-stone-400">{empty}</p>
+        <p className="text-sm text-quiet">{empty}</p>
         <Link to={`/chapters/${chapterId}`} className={`${secondaryButton} mt-4`}>
           Back to lesson
         </Link>
       </Page>
     );
   }
-  return <Page>{children}</Page>;
+  return <Sitting>{children}</Sitting>;
 }
 
 /**
@@ -320,11 +310,11 @@ export function SpeakButton({
           ? "inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border transition-colors"
           : "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded align-middle transition-colors",
         failed
-          ? "text-stone-300 dark:text-stone-600"
+          ? "text-edge"
           : large
-            ? "border-stone-300 text-stone-700 hover:border-stone-500 hover:text-stone-950 dark:border-stone-600 dark:text-stone-200 dark:hover:border-stone-400 dark:hover:text-white"
-            : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100",
-        failed && large ? "border-stone-200 dark:border-stone-700" : "",
+            ? "border-line text-ink hover:border-edge hover:text-ink"
+            : "text-quiet hover:text-ink",
+        failed && large ? "border-line" : "",
       ].join(" ")}
     >
       <VolumeIcon size={large ? 22 : 16} />

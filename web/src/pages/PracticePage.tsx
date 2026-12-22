@@ -121,7 +121,7 @@ export function PracticePage() {
     return (
       <Page title="Skill not found">
         <h1 className="text-2xl font-semibold tracking-tight">Skill not found</h1>
-        <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+        <p className="mt-2 text-sm text-quiet">
           There&rsquo;s no skill at this address to practice.
         </p>
         <Link to="/skills" className={`${primaryButton} mt-5`}>
@@ -192,7 +192,7 @@ function Intro({
       <>
         <DocTitle page="Practice" />
         <h1 className="text-2xl font-semibold tracking-tight">Practice</h1>
-        <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
+        <p className="mt-3 text-sm text-quiet">
           {focused
             ? "There's nothing to drill for this skill yet."
             : "Nothing is flagged, so there's nothing targeted to practice yet. Work through a lesson's grammar module, and weak spots will show up here."}
@@ -208,7 +208,7 @@ function Intro({
     <>
       <DocTitle page={focused ? `Practice: ${target.title}` : "Practice"} />
       <div className="flex items-baseline justify-between gap-4">
-        <p className="text-sm text-stone-500 dark:text-stone-400">
+        <p className="text-sm text-quiet">
           {focused ? "Focused practice" : "Your weak spots"}
         </p>
         <BackLink to="/skills">Skills</BackLink>
@@ -216,37 +216,37 @@ function Intro({
       <h1 lang={langOf(heading)} className="mt-1 text-2xl font-semibold tracking-tight">
         {heading}
       </h1>
-      <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">
+      <p className="mt-2 text-sm text-quiet">
         {total} {total === 1 ? "item" : "items"}, in this order. Foundations come first, because a
         miss there makes every later step look worse than it is.
       </p>
 
-      <ol className="mt-6 divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+      <ol className="mt-6 divide-y divide-line rounded-xl border border-line bg-paper">
         {steps.map((s, i) => (
           <li key={s.skill} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 sm:flex-nowrap">
-            <span className="w-5 text-xs tabular-nums text-stone-500 dark:text-stone-400">
+            <span className="w-5 text-xs tabular-nums text-quiet">
               {i + 1}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-stone-500 dark:text-stone-400">
+              <p className="text-xs text-quiet">
                 {REASON_LABEL[s.reason] ?? s.reason}
               </p>
               <p lang={langOf(s.title)} className="font-medium sm:truncate">
                 {s.title}
               </p>
             </div>
-            <span className="order-last flex w-full shrink-0 items-center gap-2 pl-9 text-sm sm:order-none sm:w-auto sm:pl-0 text-stone-500 dark:text-stone-400">
+            <span className="order-last flex w-full shrink-0 items-center gap-2 pl-9 text-sm sm:order-none sm:w-auto sm:pl-0 text-quiet">
               <StatusDot status={s.mastery.status} />
               {statusText(s.mastery)}
             </span>
-            <span className="w-14 shrink-0 text-right text-xs tabular-nums text-stone-500 dark:text-stone-400">
+            <span className="w-14 shrink-0 text-right text-xs tabular-nums text-quiet">
               {s.items.length} {s.items.length === 1 ? "item" : "items"}
             </span>
           </li>
         ))}
       </ol>
 
-      <StepButton top onStep={onStart} className="mt-6">
+      <StepButton top onStep={onStart}>
         Start
       </StepButton>
     </>
@@ -311,22 +311,22 @@ function Run({
       {/* The count under it says the same thing in words. */}
       <div
         aria-hidden="true"
-        className="mt-2 h-1 overflow-hidden rounded bg-stone-200 dark:bg-stone-800"
+        className="mt-2 h-1 overflow-hidden rounded bg-line"
       >
         <div
-          className="h-full bg-stone-600 transition-[width] duration-300 dark:bg-stone-400"
+          className="h-full bg-quiet transition-[width] duration-300"
           style={{ width: `${(i / cards.length) * 100}%` }}
         />
       </div>
-      <p className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">
+      <p className="mt-1 text-xs tabular-nums text-quiet">
         {i + 1} of {cards.length}
         <PickedUpNote run={run.pickedUp} />
       </p>
       <SaveError error={error} className="mt-3" />
       <StepTrack steps={steps} current={step} />
 
-      <div className="mt-6 rounded-xl border border-stone-200 bg-white p-6 dark:border-stone-800 dark:bg-stone-900">
-        <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+      <div className="mt-6 rounded-xl border border-line bg-paper p-6">
+        <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-quiet">
           <StatusDot status={s.mastery.status} size={6} />
           <span>{REASON_LABEL[s.reason] ?? s.reason}</span>
           <span aria-hidden="true">·</span>
@@ -353,10 +353,10 @@ function StepTrack({ steps, current }: { steps: PracticeStep[]; current: number 
           aria-current={i === current ? "step" : undefined}
           className={
             i === current
-              ? "font-medium text-stone-900 dark:text-stone-100"
+              ? "font-medium text-ink"
               : i < current
-                ? "text-stone-500 line-through decoration-stone-400 dark:text-stone-400 dark:decoration-stone-600"
-                : "text-stone-500 dark:text-stone-400"
+                ? "text-quiet line-through decoration-bar"
+                : "text-quiet"
           }
         >
           {s.title}
@@ -407,7 +407,7 @@ function Typed({
           ) : (
             <>
               {missLead(outcome)}
-              <span lang="ko" className="text-stone-800 dark:text-stone-200">
+              <span lang="ko" className="text-ink">
                 {item.answer.join(" / ")}
               </span>
             </>
@@ -466,20 +466,20 @@ function Done({
   return (
     <>
       <DocTitle page="Practice complete" />
-      <p className="text-sm text-stone-500 dark:text-stone-400">Session complete</p>
+      <p className="text-sm text-quiet">Session complete</p>
       <h1 className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">
         {right} / {cards.length}
         <span className="sr-only"> right</span>
       </h1>
       <SaveError error={error} className="mt-4" />
 
-      <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+      <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-quiet">
         What moved
       </h2>
       <p role="status" className="sr-only">
         {right} / {cards.length} right. {after === undefined ? "Updating your skills…" : after === null ? "" : "Skills updated."}
       </p>
-      <ul className="mt-3 divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+      <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-paper">
         {steps.map((s, step) => {
           const mine = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.step === step);
           const ok = mine.filter(({ i }) => results[i]).length;
@@ -489,7 +489,7 @@ function Done({
           return (
             <li key={s.skill} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5">
               <div className="min-w-0">
-                <p className="text-xs text-stone-500 dark:text-stone-400">
+                <p className="text-xs text-quiet">
                   {REASON_LABEL[s.reason] ?? s.reason}
                 </p>
                 <Link
@@ -500,7 +500,7 @@ function Done({
                   {s.title}
                 </Link>
               </div>
-              <span className="ml-auto text-xs tabular-nums text-stone-500 dark:text-stone-400">
+              <span className="ml-auto text-xs tabular-nums text-quiet">
                 {ok}/{mine.length} right
               </span>
               <span className="w-44 shrink-0 text-right text-sm tabular-nums">
@@ -508,7 +508,7 @@ function Done({
                   <>
                     {/* A skill with nothing behind it has no figure to start
                         from; the 50% it is held at is only an assumption. */}
-                    <span className="text-stone-500 dark:text-stone-400">
+                    <span className="text-quiet">
                       {before ? pctText(s.mastery.mastery) : STATUS_LABEL.untested} →{" "}
                     </span>
                     <span className="font-medium">{pctText(now.mastery)}</span>
@@ -516,20 +516,20 @@ function Done({
                       <span
                         className={
                           delta > 0
-                            ? "ml-2 text-green-700 dark:text-green-400"
-                            : "ml-2 text-red-700 dark:text-red-400"
+                            ? "ml-2 text-good"
+                            : "ml-2 text-bad"
                         }
                       >
                         {delta > 0 ? "+" : "−"}
                         {Math.abs(delta)}
                       </span>
                     )}
-                    <span className="ml-2 text-xs text-stone-500 dark:text-stone-400">
+                    <span className="ml-2 text-xs text-quiet">
                       {STATUS_LABEL[now.status]}
                     </span>
                   </>
                 ) : (
-                  <span className="text-stone-500 dark:text-stone-400">
+                  <span className="text-quiet">
                     {after === undefined ? "…" : pctText(s.mastery.mastery)}
                   </span>
                 )}
@@ -539,7 +539,7 @@ function Done({
         })}
       </ul>
       {after === null && error == null && (
-        <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+        <p className="mt-2 text-sm text-quiet">
           Your answers are saved. The new figures will show on the Skills page.
         </p>
       )}

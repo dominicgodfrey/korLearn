@@ -144,7 +144,7 @@ function Run({
         pickedUp={run.pickedUp}
       />
 
-      <div className="rounded-lg border border-stone-300 bg-white px-5 py-4 dark:border-stone-700 dark:bg-stone-900">
+      <div className="rounded-lg border border-line bg-paper px-5 py-4">
         <div className="flex items-center justify-between gap-2">
           <p className={eyebrow}>Passage</p>
           <SpeakButton text={spokenPassage(step.passage.korean)} label="Play passage" />
@@ -297,7 +297,7 @@ function Question({
               Check my answer
             </button>
             <DontKnowButton onGiveUp={giveUp} />
-            <span className="text-xs text-stone-500 pointer-coarse:hidden dark:text-stone-400">
+            <span className="text-xs text-quiet pointer-coarse:hidden">
               or <kbd className="font-sans">{SUBMIT_KEYS}</kbd>
             </span>
           </div>
@@ -306,11 +306,11 @@ function Question({
 
       <div role="status" className="mt-4">
         {grading && (
-          <p className="text-sm text-stone-500 dark:text-stone-400">Reading your answer…</p>
+          <p className="text-sm text-quiet">Reading your answer…</p>
         )}
         {rubric && <RubricCard rubric={rubric} />}
         {ungraded && (
-          <p className="text-sm text-stone-600 dark:text-stone-300">
+          <p className="text-sm text-quiet">
             {explainOffline
               ? "Automatic grading is offline, so mark your own answer against the model answer. Same meaning counts."
               : "Mark your own answer against the model answer. Same meaning counts."}
@@ -320,8 +320,8 @@ function Question({
 
       {submitted && !grading && (
         <div ref={selfGrade} tabIndex={-1} className="focus:outline-none">
-          <div className="mt-3 rounded-md border border-stone-300 bg-stone-100 px-4 py-3 dark:border-stone-700 dark:bg-stone-800">
-            <p className="text-xs uppercase tracking-wide text-stone-600 dark:text-stone-400">
+          <div className="mt-3 rounded-md border border-line bg-soft px-4 py-3">
+            <p className="text-xs uppercase tracking-wide text-quiet">
               Model answer
             </p>
             <p id={answerId} lang={langOf(question.reference)} className="mt-1 text-lg">
@@ -386,24 +386,24 @@ function RubricCard({ rubric }: { rubric: Rubric }) {
       className={[
         "rounded-md border px-4 py-3",
         passed
-          ? "border-green-600 bg-green-50 dark:border-green-700 dark:bg-green-950"
-          : "border-amber-600 bg-amber-50 dark:border-amber-700 dark:bg-amber-950",
+          ? "border-good bg-good-soft"
+          : "border-warn bg-warn-soft",
       ].join(" ")}
     >
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
-        <span className={passed ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}>
+        <span className={passed ? "text-good" : "text-warn"}>
           <span aria-hidden="true">{passed ? "✓" : "✗"}</span> {VERDICTS[rubric.score] ?? "Graded"}
         </span>
         {/* Score 0 already says so in the headline. */}
         {!rubric.comprehension && rubric.score > 0 && (
-          <span className="text-xs font-normal text-stone-600 dark:text-stone-400">
+          <span className="text-xs font-normal text-quiet">
             Doesn&rsquo;t answer the question
           </span>
         )}
       </p>
 
       {issues.length > 0 && (
-        <ul className="mt-2 space-y-0.5 text-sm text-stone-600 dark:text-stone-300">
+        <ul className="mt-2 space-y-0.5 text-sm text-quiet">
           {issues.map((issue, i) => (
             <li key={i}>
               <span aria-hidden="true">· </span>
@@ -413,7 +413,7 @@ function RubricCard({ rubric }: { rubric: Rubric }) {
         </ul>
       )}
 
-      <p className="mt-2 text-xs uppercase tracking-wide text-stone-600 dark:text-stone-400">
+      <p className="mt-2 text-xs uppercase tracking-wide text-quiet">
         Corrected
       </p>
       <p lang="ko" className="text-lg">
