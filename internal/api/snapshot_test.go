@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/dominicgodfrey/korLearn/internal/store"
 )
 
 func put(t *testing.T, srv *httptest.Server, path, body string) int {
@@ -154,36 +156,63 @@ func TestSnapshotValidation(t *testing.T) {
 	}
 }
 
-func TestOpenSession(t *testing.T) {
-	srv, _ := newTestServer(t)
-
-	var none struct {
-		SessionID *int64 `json:"sessionId"`
-	}
-	if code := get(t, srv, "/api/sessions/open", &none); code != http.StatusOK {
+// openSessions reads the runs on offer for a query, keyed by mode.
+func openSessions(t *testing.T, srv *httptest.Server, query string) map[string]store.OpenRun {
+	t.Helper()
+	var runs []store.OpenRun
+	if code := get(t, srv, "/api/sessions/open?"+query, &runs); code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", code)
 	}
-	if none.SessionID != nil {
-		t.Errorf("sessionId = %v, want null before any session", *none.SessionID)
+	byMode := map[string]store.OpenRun{}
+	for _, r := range runs {
+		byMode[r.Mode] = r
+	}
+	return byMode
+}
+
+// An answer carries the place it leads to, and the run is then offered with it
+// until it ends.
+func TestOpenSessions(t *testing.T) {
+	srv, _ := newTestServer(t)
+	if got := openSessions(t, srv, "chapterId=1"); len(got) != 0 {
+		t.Errorf("open = %v before any session", got)
 	}
 
 	id := newSession(t, srv)
-	var open struct {
-		SessionID *int64 `json:"sessionId"`
+	attempt := `{"sessionId":` + strconv.FormatInt(id, 10) + `,"itemType":"vocab","itemId":1,"stage":"flip","correct":true,` +
+		`"originalCorrect":true,"userAnswer":"","elapsedMs":1,"key":"a","snapshot":{"index":1}}`
+	for range 2 {
+		if code := post(t, srv, "/api/attempts", attempt, nil); code != http.StatusCreated {
+			t.Fatalf("attempt status = %d, want 201", code)
+		}
 	}
-	get(t, srv, "/api/sessions/open", &open)
-	if open.SessionID == nil || *open.SessionID != id {
-		t.Errorf("sessionId = %v, want %d", open.SessionID, id)
+	got := openSessions(t, srv, "chapterId=1")["vocab_flip"]
+	if got.SessionID != id || string(got.Snapshot) != `{"index":1}` {
+		t.Errorf("open = %+v, want session %d at index 1", got, id)
+	}
+	if got := openSessions(t, srv, "chapterId=2"); len(got) != 0 {
+		t.Errorf("another lesson offers %v", got)
+	}
+	if got := openSessions(t, srv, ""); len(got) != 0 {
+		t.Errorf("practice offers %v", got)
 	}
 
-	// Once ended there is nothing to resume.
-	post(t, srv, "/api/sessions/"+strconv.FormatInt(id, 10)+"/end", "", nil)
-	var closed struct {
-		SessionID *int64 `json:"sessionId"`
+	// A null place is a run given up.
+	path := "/api/sessions/" + strconv.FormatInt(id, 10) + "/snapshot"
+	if code := put(t, srv, path, "null"); code != http.StatusNoContent {
+		t.Fatalf("clear status = %d", code)
 	}
-	get(t, srv, "/api/sessions/open", &closed)
-	if closed.SessionID != nil {
-		t.Errorf("sessionId = %v, want null after ending", *closed.SessionID)
+	if got := openSessions(t, srv, "chapterId=1"); len(got) != 0 {
+		t.Errorf("open = %v after it was given up", got)
+	}
+	put(t, srv, path, `{"index":2}`)
+	post(t, srv, "/api/sessions/"+strconv.FormatInt(id, 10)+"/end", "", nil)
+	if got := openSessions(t, srv, "chapterId=1"); len(got) != 0 {
+		t.Errorf("open = %v after it ended", got)
+	}
+
+	if code := get(t, srv, "/api/sessions/open?chapterId=x", nil); code != http.StatusBadRequest {
+		t.Errorf("bad lesson id = %d, want 400", code)
 	}
 }
 

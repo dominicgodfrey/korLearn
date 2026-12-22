@@ -301,3 +301,41 @@ func TestRewordedItemsKeepTheirEvidence(t *testing.T) {
 		t.Errorf("items = %+v, want only the reworded one", items)
 	}
 }
+
+// A practice session is found again by the skill it was for, and rebuilt from
+// what drills each of its steps.
+func TestPracticeSessionsAreKeptBySkill(t *testing.T) {
+	srv := newSkillServer(t)
+	start := func(skill string) int64 {
+		t.Helper()
+		var created struct {
+			ID int64 `json:"id"`
+		}
+		if code := post(t, srv, "/api/sessions", `{"mode":"skill_practice","skill":"`+skill+`"}`, &created); code != http.StatusCreated {
+			t.Fatalf("create status = %d, want 201", code)
+		}
+		body := fmt.Sprintf(`{"sessionId":%d,"itemType":"exercise","itemId":1,"stage":"typed","correct":true,"originalCorrect":true,"userAnswer":"","elapsedMs":0,"key":"k","snapshot":{"skill":%q}}`,
+			created.ID, skill)
+		if code := post(t, srv, "/api/attempts", body, nil); code != http.StatusCreated {
+			t.Fatalf("attempt status = %d, want 201", code)
+		}
+		return created.ID
+	}
+	weakest, focused := start(""), start("eodo")
+	for query, want := range map[string]int64{"": weakest, "skill=eodo": focused, "skill=go": 0} {
+		if got := openSessions(t, srv, query)[store.ModeSkillPractice].SessionID; got != want {
+			t.Errorf("?%s offers session %d, want %d", query, got, want)
+		}
+	}
+	if code := post(t, srv, "/api/sessions", `{"chapterId":1,"mode":"grammar","skill":"eodo"}`, nil); code != http.StatusBadRequest {
+		t.Errorf("a lesson module for a skill = %d, want 400", code)
+	}
+
+	var items []store.PracticeItem
+	if code := get(t, srv, "/api/skills/eo-a/practice", &items); code != http.StatusOK || len(items) != 2 {
+		t.Errorf("status %d with %d items, want both exercises on the form", code, len(items))
+	}
+	if code := get(t, srv, "/api/skills/nope/practice", nil); code != http.StatusNotFound {
+		t.Errorf("unknown skill = %d, want 404", code)
+	}
+}

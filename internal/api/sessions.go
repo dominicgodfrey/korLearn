@@ -16,6 +16,8 @@ type createSessionRequest struct {
 	// ChapterID is null for comprehensive quizzes spanning the curriculum.
 	ChapterID *int64 `json:"chapterId"`
 	Mode      string `json:"mode"`
+	// Skill is what a practice session was asked for, empty otherwise.
+	Skill string `json:"skill"`
 }
 
 func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +31,19 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := s.db.CreateSession(r.Context(), req.ChapterID, req.Mode)
+	practice := req.Mode == store.ModeSkillPractice && req.ChapterID == nil
+	if req.Skill != "" && !practice {
+		writeError(w, http.StatusBadRequest, "only skill practice is for a skill", nil)
+		return
+	}
+
+	var id int64
+	var err error
+	if practice {
+		id, err = s.db.CreatePracticeSession(r.Context(), req.Skill)
+	} else {
+		id, err = s.db.CreateSession(r.Context(), req.ChapterID, req.Mode)
+	}
 	if err != nil {
 		writeStoreError(w, "could not create session", err)
 		return
@@ -92,8 +106,9 @@ func (s *Server) endSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
-// maxBodyBytes bounds a JSON request body. Every body here is an answer or a
-// small command; a megabyte is far past any of them.
+// maxBodyBytes bounds a JSON request body. Every body here is an answer with the
+// place it leaves the run at, or a small command; a megabyte is far past any of
+// them.
 const maxBodyBytes = 1 << 20
 
 // decodeJSON reads a request body strictly, reporting whether it succeeded.
