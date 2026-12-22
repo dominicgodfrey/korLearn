@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { acceptedForms, isCorrect, spokenPassage, spokenText, wrongOptions } from "./answers.ts";
+import {
+  acceptedForms,
+  isBlank,
+  isCorrect,
+  spokenPassage,
+  spokenText,
+  wantsHangul,
+  wrongOptions,
+} from "./answers.ts";
 
 const accepts = (entry: string, typed: string) => isCorrect(typed, acceptedForms(entry));
 
@@ -67,4 +75,18 @@ test("only the word is read aloud", () => {
 test("a dialogue is read without its speakers' names", () => {
   assert.equal(spokenPassage("지민: 이름이 뭐예요?\n케빈: 케빈이에요."), "이름이 뭐예요?\n케빈이에요.");
   assert.equal(spokenPassage("저는 다니엘이에요."), "저는 다니엘이에요.");
+});
+
+test("what counts as nothing typed", () => {
+  for (const typed of ["", "  ", " . ", "\u200b"]) assert.ok(isBlank(typed), JSON.stringify(typed));
+  for (const typed of ["ㄱ", "k", "1"]) assert.ok(!isBlank(typed), typed);
+});
+
+test("whether a question is answered in Korean", () => {
+  for (const accepted of [["학생"], ["ㅘ"], ["1학년"], acceptedForms("~(으)ㄹ 수 있다/없다"), ["TV를 보다"], ["숲 (p), 낮 (t)"]]) {
+    assert.ok(wantsHangul(accepted), accepted.join());
+  }
+  for (const accepted of [["k", "ㄱ"], ["student"], ["[한구거]: the final ㄱ links to the next vowel."], []]) {
+    assert.ok(!wantsHangul(accepted), accepted.join());
+  }
 });
