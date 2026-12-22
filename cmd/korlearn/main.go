@@ -121,7 +121,8 @@ func run(cfg config) error {
 		ln, err = net.Listen("tcp", cfg.addr)
 		if err != nil {
 			if !portInUse(err) {
-				return fmt.Errorf("cannot listen on %s: %w (an address looks like localhost:8080)", cfg.addr, err)
+				return fmt.Errorf("cannot listen on %s: %w\n"+
+					"  try another address with -addr, e.g. -addr localhost:8081", cfg.addr, err)
 			}
 			return fmt.Errorf("cannot listen on %s: %w\n"+
 				"  port in use — is korlearn already running? pass -addr to use another port, e.g. -addr localhost:8081", cfg.addr, err)

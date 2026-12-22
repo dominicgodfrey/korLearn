@@ -41,9 +41,12 @@ type Estimate struct {
 	// "never practiced".
 	Evidence float64 `json:"evidence"`
 	// Attempts is the plain count of attempts on items tagged with the skill.
-	Attempts int        `json:"attempts"`
-	Status   string     `json:"status"`
-	LastAt   *time.Time `json:"lastAt"`
+	Attempts int    `json:"attempts"`
+	Status   string `json:"status"`
+	// Missed is false when every answer so far was right, so that a skill which
+	// is shaky only for being new, or long ago, is not called a problem.
+	Missed bool       `json:"missed"`
+	LastAt *time.Time `json:"lastAt"`
 }
 
 // Model parameters. Deliberately few and named, so that a change to how
@@ -178,6 +181,7 @@ func pass(attempts []Attempt, tags map[ItemRef][]string, now time.Time, prior ma
 			e.LastAt = &last
 		}
 		e.Status = status(e)
+		e.Missed = missed(e)
 		out[id] = e
 	}
 	return out

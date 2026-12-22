@@ -149,8 +149,9 @@ type Point struct {
 //
 // Days are local days in loc, the same calendar the dashboard counts practice
 // in: evening study in New York is already tomorrow in UTC, and bucketing it
-// there would date the point a day late. A nil loc means UTC.
-func History(attempts []Attempt, tags map[ItemRef][]string, skill string, loc *time.Location) []Point {
+// there would date the point a day late. A nil loc means UTC. now caps the last
+// day, which is otherwise faded by the hours still to come.
+func History(attempts []Attempt, tags map[ItemRef][]string, skill string, loc *time.Location, now time.Time) []Point {
 	if loc == nil {
 		loc = time.UTC
 	}
@@ -176,6 +177,10 @@ func History(attempts []Attempt, tags map[ItemRef][]string, skill string, loc *t
 		// a day with a daylight-saving change still ends at midnight.
 		start, _ := time.ParseInLocation(time.DateOnly, d, loc)
 		end := start.AddDate(0, 0, 1).Add(-time.Nanosecond)
+		if end.After(now) {
+			// Today is not over: its point is the figure shown everywhere else.
+			end = now
+		}
 		n, _ := slices.BinarySearchFunc(sorted, end, func(a Attempt, t time.Time) int {
 			if a.At.After(t) {
 				return 1

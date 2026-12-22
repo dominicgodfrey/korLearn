@@ -49,6 +49,7 @@ type VocabItem struct {
 	ID          int64    `json:"id"`
 	Korean      string   `json:"korean"`
 	English     []string `json:"english"`
+	Accept      []string `json:"accept"`
 	POS         string   `json:"pos"`
 	SpeechLevel string   `json:"speechLevel"`
 	Irregular   *string  `json:"irregular"`
@@ -57,7 +58,7 @@ type VocabItem struct {
 
 func (db *DB) ChapterVocab(ctx context.Context, chapterID int64) ([]VocabItem, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT id, korean, english_json, pos, speech_level, irregular, notes
+		SELECT id, korean, english_json, accept_json, pos, speech_level, irregular, notes
 		FROM vocab
 		WHERE chapter_id = ? AND retired_at IS NULL
 		ORDER BY ord, id`, chapterID)
@@ -69,14 +70,17 @@ func (db *DB) ChapterVocab(ctx context.Context, chapterID int64) ([]VocabItem, e
 	items := []VocabItem{}
 	for rows.Next() {
 		var (
-			v       VocabItem
-			english string
+			v               VocabItem
+			english, accept string
 		)
-		if err := rows.Scan(&v.ID, &v.Korean, &english, &v.POS, &v.SpeechLevel, &v.Irregular, &v.Notes); err != nil {
+		if err := rows.Scan(&v.ID, &v.Korean, &english, &accept, &v.POS, &v.SpeechLevel, &v.Irregular, &v.Notes); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(english), &v.English); err != nil {
 			return nil, fmt.Errorf("vocab %d: bad english_json: %w", v.ID, err)
+		}
+		if err := json.Unmarshal([]byte(accept), &v.Accept); err != nil {
+			return nil, fmt.Errorf("vocab %d: bad accept_json: %w", v.ID, err)
 		}
 		items = append(items, v)
 	}

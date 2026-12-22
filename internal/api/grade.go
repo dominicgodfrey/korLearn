@@ -67,8 +67,11 @@ func (s *Server) grade(w http.ResponseWriter, r *http.Request) {
 		words = append(words, word.Korean)
 		// Particles, counters and the copula never stand alone as a claim, so
 		// they are left out of the dropped-claim check. 이다 corrected to
-		// 이에요 is a change of ending, not of what was said.
-		if word.POS != "particle" && word.POS != "counter" && word.POS != "copula" {
+		// 이에요 is a change of ending, not of what was said. 네 and 아니요 have
+		// a check of their own, and a correction may leave them out.
+		switch word.POS {
+		case "particle", "counter", "copula", "interjection":
+		default:
 			content = append(content, word.Korean)
 		}
 	}

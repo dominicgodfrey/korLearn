@@ -30,7 +30,7 @@ func (db *DB) LoadSkills(ctx context.Context, g *skills.Graph) error {
 			WHEN 'exercise' THEN item_id IN (SELECT id FROM exercises WHERE retired_at IS NULL)
 			ELSE item_id IN (
 				SELECT pq.id FROM passage_questions pq JOIN passages p ON p.id = pq.passage_id
-				WHERE p.retired_at IS NULL)
+				WHERE p.retired_at IS NULL AND pq.retired_at IS NULL)
 		END`); err != nil {
 		return fmt.Errorf("reset item skills: %w", err)
 	}
@@ -146,7 +146,7 @@ func (db *DB) Skills(ctx context.Context) ([]SkillRow, error) {
 		         OR (i.item_type = 'exercise' AND i.item_id IN (SELECT id FROM exercises WHERE retired_at IS NULL))
 		         OR (i.item_type = 'passage_question' AND i.item_id IN (
 		               SELECT pq.id FROM passage_questions pq JOIN passages p ON p.id = pq.passage_id
-		               WHERE p.retired_at IS NULL))))
+		               WHERE p.retired_at IS NULL AND pq.retired_at IS NULL))))
 		FROM skills s
 		LEFT JOIN chapters c ON c.id = s.chapter_id
 		WHERE s.retired_at IS NULL

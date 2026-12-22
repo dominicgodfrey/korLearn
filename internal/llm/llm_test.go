@@ -319,3 +319,27 @@ func TestDroppedClaimMatchesWholeStems(t *testing.T) {
 		t.Errorf("아뇨 against 네 kept score %d", got.Score)
 	}
 }
+
+// The model sometimes shortens a right answer while correcting it. What it left
+// out was a denial or the topic, and neither is a claim it took back.
+func TestShortenedCorrectionsAreNotWrongAnswers(t *testing.T) {
+	words := []string{"일본", "중국", "사람", "이름", "학생"}
+	for _, c := range []struct {
+		question, answer, corrected string
+		want                        int
+	}{
+		{"메이 씨는 일본 사람이에요?", "아니요, 일본 사람이 아니에요. 중국 사람이에요.", "아니요, 중국 사람이에요.", 3},
+		{"메이 씨는 일본 사람이에요?", "아니요 일본 사람이 아니에요 중국 사람이에요", "중국 사람이에요.", 3},
+		{"미국 학생 이름이 뭐예요?", "이름은 케빈이에요.", "케빈이에요.", 3},
+		// Still wrong: the claim itself was taken out.
+		{"메이 씨는 일본 사람이에요?", "네, 일본 사람이에요.", "중국 사람이에요.", 0},
+		{"메이 씨는 일본 사람이에요?", "아니요 중국 사람이 아니에요 일본 사람이에요", "아니요, 중국 사람이에요.", 0},
+		{"메이 씨는 일본 사람이에요?", "메이씨는일본사람이에요.", "메이 씨는 중국 사람이에요.", 0},
+	} {
+		got := demoteOnDroppedClaim(Request{Question: c.question, Answer: c.answer, ContentWords: words},
+			Rubric{Score: 3, Comprehension: true, Corrected: c.corrected})
+		if got.Score != c.want {
+			t.Errorf("%s corrected to %s scored %d, want %d %v", c.answer, c.corrected, got.Score, c.want, got.VocabIssues)
+		}
+	}
+}

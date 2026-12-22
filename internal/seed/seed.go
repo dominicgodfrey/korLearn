@@ -81,6 +81,9 @@ type Figure struct {
 type Vocab struct {
 	Korean  string   `json:"korean"`
 	English []string `json:"english"`
+	// Accept lists other typed answers that are just as right as Korean, where
+	// the headword's own notation cannot say so: 예 for 네, 일학년 for 1학년.
+	Accept []string `json:"accept,omitempty"`
 	// POS is a part of speech: noun, verb, adjective, adverb, particle, expression.
 	POS string `json:"pos"`
 	// SpeechLevel is deferential, polite, intimate, plain, or empty where the
