@@ -58,27 +58,41 @@ export function useKoreanVoice(): VoiceState {
   return useSyncExternalStore(subscribe, voiceState);
 }
 
+/** How fast a slower replay is, against the usual speed. */
+const SLOW = 0.6;
+
 /**
  * Plays Korean text: the server's clip when it can give one, otherwise the
  * browser's own Korean voice. Resolves false when neither could speak.
+ *
+ * `slow` is for hearing it again more slowly, at the same pitch.
  *
  * Pass `sidecar: false` when the health check already says the server has no
  * audio, to skip a request that would only fail. The server itself remembers
  * an unreachable sidecar and still serves its cached clips, so one failure
  * here says nothing about the next word.
  */
-export function speak(text: string, { sidecar = true }: { sidecar?: boolean } = {}): Promise<boolean> {
+export function speak(
+  text: string,
+  { sidecar = true, slow = false }: { sidecar?: boolean; slow?: boolean } = {},
+): Promise<boolean> {
   stopAudio();
   const browser = () => {
     const s = synth();
     const voice = koreanVoice();
     if (!s || !voice) return false;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "ko-KR";
-    u.rate = 0.85;
-    u.voice = voice;
-    s.cancel();
-    s.speak(u);
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ko-KR";
+      u.rate = 0.85 * (slow ? SLOW : 1);
+      u.voice = voice;
+      s.cancel();
+      s.speak(u);
+    } catch {
+      // A sound can start by itself as a question opens, so a browser that
+      // refuses must not take the question down with it.
+      return false;
+    }
     stopCurrent = () => s.cancel();
     return true;
   };
@@ -86,6 +100,7 @@ export function speak(text: string, { sidecar = true }: { sidecar?: boolean } = 
 
   return new Promise((resolve) => {
     const audio = new Audio(api.ttsURL(text));
+    if (slow) audio.playbackRate = SLOW;
     let settled = false;
     const settle = (result: () => boolean) => {
       if (settled) return;

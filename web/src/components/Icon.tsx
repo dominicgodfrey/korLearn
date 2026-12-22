@@ -22,3 +22,6 @@ export function Icon({ d, size = 20, className = "" }: { d: string; size?: numbe
     </svg>
   );
 }
+
+/** The one sign for "play this". */
+export const PLAY = "M7.5 4.5v15l12-7.5z";

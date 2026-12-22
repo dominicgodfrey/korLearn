@@ -1,6 +1,7 @@
-import { type ReactNode } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 import { isRouteErrorResponse, Link, NavLink, useRouteError } from "react-router";
 
+import { titleParts } from "../explain";
 import { isSecondClick, useStep } from "../step";
 
 /**
@@ -70,13 +71,53 @@ export function Mixed({ children }: { children: string }) {
     .split(/((?:~|-)?[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+(?:[/ ][\u3130-\u318f\uac00-\ud7af]+)*)/)
     .map((part, i) =>
       i % 2 === 1 ? (
-        <span key={i} lang="ko">
+        // 은/는 is one thing, and would otherwise break after the slash.
+        <span key={i} lang="ko" className={/^\S{1,8}$/.test(part) ? "whitespace-nowrap" : undefined}>
           {part}
         </span>
       ) : (
         part
       ),
     );
+}
+
+/**
+ * The Korean a screen is about, as large as fits. A syllable is one em wide
+ * and anything else in it, a space or a letter, about half that.
+ */
+export function BigKorean({ children, className = "" }: { children: string; className?: string }) {
+  const ems = [...children].reduce((n, c) => n + (/[\u3130-\u318f\uac00-\ud7af]/.test(c) ? 1 : 0.55), 0);
+  return (
+    <span
+      lang="ko"
+      style={{ "--ems": ems } as CSSProperties}
+      className={`text-fit block font-medium tracking-tight ${className}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
+ * The title of a pattern or a skill, its Korean as big as it fits. One named
+ * only in English is a heading.
+ */
+export function PatternTitle({ title }: { title: string }) {
+  const { name, korean, meaning } = titleParts(title);
+  if (!korean) {
+    return (
+      <span className="block text-phrase font-semibold leading-tight tracking-tight">
+        <Mixed>{name}</Mixed>
+      </span>
+    );
+  }
+  return (
+    <>
+      {name && <span className="mb-2 block text-xl font-semibold">{name}</span>}
+      <BigKorean>{korean}</BigKorean>
+      {meaning && <span className="mt-1 block text-xl">{meaning}</span>}
+    </>
+  );
 }
 
 /**

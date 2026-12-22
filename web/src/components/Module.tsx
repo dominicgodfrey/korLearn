@@ -23,7 +23,7 @@ import {
   Sitting,
   Stage,
 } from "./Page";
-import { Icon } from "./Icon";
+import { Icon, PLAY } from "./Icon";
 
 /** The header every study module shares: where you are, and a way out. */
 export function ModuleHeader({
@@ -277,18 +277,9 @@ export function useSpeech() {
  *
  * Renders nothing when neither can speak, so a page of words does not fill
  * with dead buttons. If one play still fails, the button says so and can be
- * tried again: the question it belongs to may have no other way in. `large` is the round button
- * a listening drill plays its prompt from.
+ * tried again.
  */
-export function SpeakButton({
-  text,
-  label,
-  large = false,
-}: {
-  text: string;
-  label?: string;
-  large?: boolean;
-}) {
+export function SpeakButton({ text, label }: { text: string; label?: string }) {
   const speech = useSpeech();
   const [failed, setFailed] = useState(false);
   if (!speech.known || !speech.available) return null;
@@ -305,19 +296,9 @@ export function SpeakButton({
         setFailed(false);
         void speak(text, { sidecar: speech.sidecar }).then((ok) => !ok && setFailed(true));
       }}
-      className={[
-        large
-          ? "inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border transition-colors"
-          : "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded align-middle transition-colors",
-        failed
-          ? "text-edge"
-          : large
-            ? "border-line text-ink hover:border-edge hover:text-ink"
-            : "text-quiet hover:text-ink",
-        failed && large ? "border-line" : "",
-      ].join(" ")}
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full align-middle transition-colors hover:bg-soft active:bg-bar ${failed ? "text-edge" : ""}`}
     >
-      <VolumeIcon size={large ? 22 : 16} />
+      <Icon d={PLAY} />
       {/* lang="en": the button often sits inside Korean text, and the label
           should not be read in a Korean voice. */}
       <span className="sr-only" lang="en">
@@ -329,27 +310,5 @@ export function SpeakButton({
         {failed && " (audio unavailable)"}
       </span>
     </button>
-  );
-}
-
-/** A speaker with two waves. Inherits colour and sits on the text baseline. */
-function VolumeIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none" />
-      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
-      <path d="M18.5 5.5a9 9 0 0 1 0 13" />
-    </svg>
   );
 }

@@ -115,6 +115,18 @@ html {
   overflow-wrap: break-word;
 }
 
+/* The Korean a screen is about, as large as fits on one line: text-word for a
+   word, down to text-phrase, where it starts to wrap. --ems is its width; see
+   BigKorean. */
+@utility text-fit {
+  font-size: clamp(
+    var(--text-phrase),
+    calc(min(100vw - 3rem, 35rem) / var(--ems)),
+    var(--text-word)
+  );
+  line-height: 1.25;
+}
+
 /* A question sliding in, fast enough to be felt rather than watched. */
 @media (prefers-reduced-motion: no-preference) {
   .arrive {
