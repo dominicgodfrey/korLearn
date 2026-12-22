@@ -24,7 +24,6 @@ export const secondaryButton = `${secondaryLook} px-5`;
 /** For the choice that is there but not suggested. Reads as a link. */
 export const quietButton =
   "inline-flex min-h-11 items-center justify-center gap-2 px-1 underline decoration-bar decoration-1 underline-offset-[5px] transition-colors hover:decoration-ink";
-export const primaryButtonTall = `${primaryLook} min-h-14 px-4`;
 export const secondaryButtonTall = `${secondaryLook} min-h-14 px-4`;
 
 /**
@@ -125,9 +124,6 @@ export function PatternTitle({ title }: { title: string }) {
     </>
   );
 }
-
-/** The small uppercase label above a prompt, a section or a card. */
-export const eyebrow = "text-xs uppercase tracking-wide text-quiet";
 
 const navClass = (here: boolean) =>
   `flex min-h-11 items-center px-3 ${here ? "font-semibold text-ink" : "text-quiet hover:text-ink"}`;

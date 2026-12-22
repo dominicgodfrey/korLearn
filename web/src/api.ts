@@ -142,18 +142,6 @@ export interface Passage {
   questions: PassageQuestion[];
 }
 
-export interface ChapterGrade {
-  chapterId: number;
-  position: number;
-  title: string;
-  sessions: number;
-  /** Null until a session has been completed. */
-  averageScore: number | null;
-  bestScore: number | null;
-  lastStudiedAt: string | null;
-  deadlineAt: string | null;
-}
-
 /** One word or pattern the learner can do now. */
 export interface CanItem {
   text: string;
@@ -404,7 +392,6 @@ export const api = {
   exercises: (id: number) => get<Exercise[]>(`/api/chapters/${id}/exercises`),
   passages: (id: number) => get<Passage[]>(`/api/chapters/${id}/passages`),
 
-  chapterGrades: () => get<ChapterGrade[]>("/api/stats/chapters"),
   skills: () => get<SkillMap>("/api/skills"),
   practice: (skill: string | undefined, audio: boolean) => {
     const q = new URLSearchParams();

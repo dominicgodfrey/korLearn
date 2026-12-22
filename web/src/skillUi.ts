@@ -1,26 +1,11 @@
 import type { Finding, Skill, SkillMap, SkillMastery, SkillStatus } from "./api";
 
-/**
- * State colors, from the palette. They mark state only, and always sit next to
- * a text label: color never carries the meaning alone.
- */
-export const STATUS_COLOR: Record<SkillStatus, string> = {
-  solid: "var(--good)",
-  shaky: "var(--warn)",
-  weak: "var(--bad)",
-  untested: "var(--edge)",
-};
-
 export const STATUS_LABEL: Record<SkillStatus, string> = {
   solid: "Going well",
   shaky: "Getting there",
   weak: "Needs work",
   untested: "Not tried yet",
 };
-
-export function pctText(v: number): string {
-  return `${Math.round(v * 100)}%`;
-}
 
 const MONTH = 30 * 24 * 60 * 60 * 1000;
 

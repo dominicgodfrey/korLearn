@@ -202,7 +202,6 @@ function NextLinks({ here, back }: { here?: Here; back: { to: string; name: stri
   );
 }
 
-/**
 /** What a module that is all sound says where nothing can speak Korean. */
 export const NO_VOICE =
   "This step needs a Korean voice, and there isn\u2019t one here right now. The rest of the lesson works without it.";
