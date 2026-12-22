@@ -219,7 +219,7 @@ func apiFallback(mux *http.ServeMux) http.Handler {
 func (s *Server) listChapters(w http.ResponseWriter, r *http.Request) {
 	chapters, err := s.db.Chapters(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not list chapters", err)
+		writeError(w, http.StatusInternalServerError, "could not list lessons", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, chapters)
@@ -259,17 +259,17 @@ func (s *Server) chapterPassages(w http.ResponseWriter, r *http.Request) {
 func chapterContent(s *Server, w http.ResponseWriter, r *http.Request, what string, read func(int64) (any, error)) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "chapter id must be a number", err)
+		writeError(w, http.StatusBadRequest, "lesson id must be a number", err)
 		return
 	}
 
 	exists, err := s.db.ChapterExists(r.Context(), id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read chapter", err)
+		writeError(w, http.StatusInternalServerError, "could not read lesson", err)
 		return
 	}
 	if !exists {
-		writeError(w, http.StatusNotFound, "no such chapter", nil)
+		writeError(w, http.StatusNotFound, "no such lesson", nil)
 		return
 	}
 
@@ -286,13 +286,13 @@ func chapterContent(s *Server, w http.ResponseWriter, r *http.Request, what stri
 func (s *Server) chapterDetail(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "chapter id must be a number", err)
+		writeError(w, http.StatusBadRequest, "lesson id must be a number", err)
 		return
 	}
 
 	detail, err := s.db.ChapterByID(r.Context(), id)
 	if err != nil {
-		writeStoreError(w, "could not read chapter", err)
+		writeStoreError(w, "could not read lesson", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, detail)
@@ -308,7 +308,7 @@ func (s *Server) chapterDetail(w http.ResponseWriter, r *http.Request) {
 func (s *Server) chapterLexicon(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "chapter id must be a number", err)
+		writeError(w, http.StatusBadRequest, "lesson id must be a number", err)
 		return
 	}
 
@@ -318,7 +318,7 @@ func (s *Server) chapterLexicon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok {
-		writeError(w, http.StatusNotFound, "no such chapter", nil)
+		writeError(w, http.StatusNotFound, "no such lesson", nil)
 		return
 	}
 	writeJSON(w, http.StatusOK, set)

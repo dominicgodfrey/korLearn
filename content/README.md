@@ -18,7 +18,7 @@ content/
 ```jsonc
 {
   "schemaVersion": 3,                  // 2 still loads; 3 adds the optional skills tags
-  "book": "Integrated Korean Beginner 1",
+  "book": "Integrated Korean Beginning 1",
   "lesson": 1,
   "position": 1,                       // global order across ALL books, unique
   "title": "인사 — Greetings",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "book": "Integrated Korean Beginner 1",
+  "book": "Integrated Korean Beginning 1",
   "skills": [
     {"id": "g1-1-equation", "kind": "grammar", "title": "N은/는 N이에요/예요", "lesson": 1, "requires": ["hg-read"],
      "summary": "The equation sentence 'A is B', with the topic particle and the copula.", "source": "Beginning 1 L1 G1.1"},

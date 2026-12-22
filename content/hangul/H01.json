@@ -13,7 +13,8 @@
     "유",
     "와",
     "워",
-    "의"
+    "의",
+    "얘"
   ],
   "vocab": [
     {
@@ -47,22 +48,21 @@
     {
       "korean": "이",
       "english": [
-        "tooth",
-        "two"
+        "tooth"
       ],
       "pos": "noun"
     },
     {
       "korean": "오",
       "english": [
-        "five"
+        "five (Sino-Korean)"
       ],
       "pos": "number"
     },
     {
       "korean": "예",
       "english": [
-        "yes (polite)"
+        "yes (formal)"
       ],
       "pos": "interjection"
     },
@@ -534,7 +534,8 @@
       "grammarPoint": "hg-compound-vowels",
       "prompt": "Listen #15: write the syllable you hear.",
       "answer": [
-        "예"
+        "예",
+        "얘"
       ],
       "payload": {
         "speak": "예",
@@ -769,7 +770,7 @@
         "rows": [
           [
             "Vertical: to the right",
-            "ㅏ ㅓ ㅣ ㅑ ㅕ ㅐ ㅔ",
+            "ㅏ ㅓ ㅣ ㅑ ㅕ ㅐ ㅔ ㅒ ㅖ",
             "아 · 어 · 이"
           ],
           [
@@ -779,7 +780,7 @@
           ],
           [
             "Both: wraps around",
-            "ㅘ ㅝ ㅟ ㅢ",
+            "ㅘ ㅙ ㅚ ㅝ ㅞ ㅟ ㅢ",
             "와 · 워 · 의"
           ]
         ]

@@ -4,6 +4,7 @@ import type { Figure as FigureSpec } from "../api";
 import { spokenText } from "../answers";
 import { speak } from "../audio";
 import { useSpeech } from "./Module";
+import { Mixed } from "./Page";
 
 /**
  * Draws one lesson figure. Every Korean label can be clicked to hear it, so a
@@ -18,9 +19,17 @@ export function Figure({ figure, compact = false }: { figure: FigureSpec; compac
       case "table":
         return <Table data={figure.data as TableData} />;
       case "scene":
-        return <Scene data={figure.data as SceneData} label={figure.title} />;
+        return (
+          <div className="overflow-x-auto">
+            <Scene data={figure.data as SceneData} label={figure.title} />
+          </div>
+        );
       case "tree":
-        return <Tree data={figure.data as TreeData} label={figure.title} />;
+        return (
+          <div className="overflow-x-auto">
+            <Tree data={figure.data as TreeData} label={figure.title} />
+          </div>
+        );
       case "timeline":
         return <Timeline data={figure.data as TimelineData} />;
       default:
@@ -38,9 +47,13 @@ export function Figure({ figure, compact = false }: { figure: FigureSpec; compac
     >
       {!compact && (
         <figcaption className="mb-4">
-          <p className="font-medium">{figure.title}</p>
+          <p className="font-medium">
+            <Mixed>{figure.title}</Mixed>
+          </p>
           {figure.caption && (
-            <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">{figure.caption}</p>
+            <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">
+              <Mixed>{figure.caption}</Mixed>
+            </p>
           )}
         </figcaption>
       )}
@@ -225,8 +238,9 @@ function Scene({ data, label }: { data: SceneData; label: string }) {
   return (
     <svg
       viewBox={`0 0 ${data.width} ${data.height}`}
-      width="100%"
-      style={{ maxWidth: data.width }}
+      // Near its natural size on a phone too, where the labels would shrink
+      // past reading; the box around it scrolls.
+      style={{ width: "100%", maxWidth: data.width, minWidth: data.width * 0.85 }}
       className="block"
       role="group"
       aria-label={label}
@@ -322,8 +336,7 @@ function Tree({ data, label }: { data: TreeData; label: string }) {
   return (
     <svg
       viewBox={`-4 -4 ${width + 8} ${height + 8}`}
-      width="100%"
-      style={{ maxWidth: width + 8 }}
+      style={{ width: "100%", maxWidth: width + 8, minWidth: (width + 8) * 0.85 }}
       className="block"
       role="group"
       aria-label={label}

@@ -46,8 +46,6 @@ export function Sparkline({ points }: { points: TrendPoint[] }) {
   );
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /** YYYY-MM-DD in local time, which is how the day cells are keyed. */
 export function isoDay(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
@@ -90,11 +88,13 @@ export function Heatmap({ days, weeks = 26 }: { days: CalendarDay[]; weeks?: num
   }, []);
 
   const columns: Date[][] = [];
-  for (let cursor = new Date(start); cursor <= end; ) {
+  for (const cursor = new Date(start); cursor <= end; ) {
     const column: Date[] = [];
     for (let i = 0; i < 7; i++) {
       column.push(new Date(cursor));
-      cursor = new Date(cursor.getTime() + DAY_MS);
+      // By the calendar, not by 24 hours: after the clocks change those part
+      // ways, and today would count as the future until they change back.
+      cursor.setDate(cursor.getDate() + 1);
     }
     columns.push(column);
   }
@@ -124,7 +124,7 @@ export function Heatmap({ days, weeks = 26 }: { days: CalendarDay[]; weeks?: num
                     future
                       ? undefined
                       : day
-                        ? `${key}: ${day.attempts} answers, ${Math.round(day.accuracy * 100)}% first try`
+                        ? `${key}: ${day.attempts} ${day.attempts === 1 ? "answer" : "answers"}, ${Math.round(day.accuracy * 100)}% first try`
                         : `${key}: no practice`
                   }
                   className={[

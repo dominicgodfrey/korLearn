@@ -1,15 +1,11 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 
 import { spokenText } from "../answers";
 import { api, type Exercise, type GrammarPoint } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton, useSpeech } from "../components/Module";
-import {
-  eyebrow,
-  isChapterId,
-  primaryButton,
-} from "../components/Page";
+import { eyebrow, isChapterId, Mixed, StepButton } from "../components/Page";
 import { canAsk, PromptExtras } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
 import { hasHangul, shuffle, useSession, useStopwatch } from "../study";
@@ -83,7 +79,7 @@ export function GrammarPage() {
       error={(!grammar.data && grammar.error) || (!exercises.data && exercises.error) || null}
       empty={
         grammar.data && exercises.data && steps.length === 0
-          ? "This chapter has no grammar points or exercises yet."
+          ? "This lesson has no grammar points or exercises yet."
           : undefined
       }
     >
@@ -140,7 +136,7 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
 
   return (
     <>
-      <ModuleHeader chapterId={chapterId} title="Grammar" done={index} total={steps.length} />
+      <ModuleHeader chapterId={chapterId} title="Grammar" done={index} total={steps.length} error={error} />
       {step.kind === "teach" ? (
         <Teach key={step.point.id} point={step.point} onNext={() => setIndex((i) => i + 1)} />
       ) : step.exercise.kind === "matching" ? (
@@ -165,15 +161,18 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
 
 function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
   const spoken = spokenText(point.exampleKorean);
+  const id = useId();
   return (
     <div>
-      <p className={eyebrow}>Pattern</p>
-      <h2 lang={hasHangul(point.title) ? "ko" : undefined} className="mt-1 text-2xl font-semibold">
-        {point.title}
-      </h2>
-      <p className="mt-3 leading-relaxed text-stone-700 dark:text-stone-300">
-        {point.explanation}
-      </p>
+      <div id={id}>
+        <p className={eyebrow}>Pattern</p>
+        <h2 lang={hasHangul(point.title) ? "ko" : undefined} className="mt-1 text-2xl font-semibold">
+          {point.title}
+        </h2>
+        <p className="mt-3 leading-relaxed text-stone-700 dark:text-stone-300">
+          <Mixed>{point.explanation}</Mixed>
+        </p>
+      </div>
 
       <div className="mt-5 rounded-lg border border-stone-300 bg-white px-5 py-4 dark:border-stone-700 dark:bg-stone-900">
         <p className={eyebrow}>Example</p>
@@ -186,16 +185,16 @@ function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
         <p className="mt-1 text-stone-600 dark:text-stone-400">{point.exampleEnglish}</p>
       </div>
 
-      <button type="button" autoFocus onClick={onNext} className={`${primaryButton} mt-5`}>
+      <StepButton top onStep={onNext} describedBy={id} className="mt-5">
         Practice this
-      </button>
+      </StepButton>
     </div>
   );
 }
 
 /**
- * Click an item, then its match on the other side, starting from either. A pair that is wrong flashes and
- * releases rather than sticking, and the exercise is scored correct only if it
+ * Click an item, then its match on the other side, starting from either. A
+ * pair that is wrong flashes and releases rather than sticking, and the exercise is scored correct only if it
  * was completed without a single wrong pair — otherwise "matching" would score
  * 100% for anyone willing to click every combination.
  */
@@ -217,8 +216,15 @@ export function Matching({
   const [missed, setMissed] = useState(false);
   const [mistakes, setMistakes] = useState(0);
   const flash = useRef<number | undefined>(undefined);
+  // The latest right pair, said aloud; on screen the ticks show it.
+  const [last, setLast] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => () => window.clearTimeout(flash.current), []);
+  // Focus starts on the question, as it does for every other kind.
+  useEffect(() => {
+    heading.current?.focus();
+    return () => window.clearTimeout(flash.current);
+  }, []);
 
   const complete = matched.size === pairs.length && pairs.length > 0;
 
@@ -232,6 +238,7 @@ export function Matching({
     const right = side === "right" ? text : picked.text;
     if (pairs.some(([l, r]) => l === left && r === right)) {
       setMatched((m) => new Set(m).add(left));
+      setLast(`${left}, ${right}`);
       setPicked(null);
       setWrong(null);
       return;
@@ -261,8 +268,13 @@ export function Matching({
             : "border-stone-300 hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500",
     ].join(" ");
 
-  const tick = (
-    <span aria-hidden="true" className="ml-auto text-sm text-green-700 dark:text-green-400">
+  // Its room is kept while the pair is open, so a match never re-wraps a tile
+  // and shifts the ones below it.
+  const tick = (done: boolean) => (
+    <span
+      aria-hidden="true"
+      className={`ml-auto shrink-0 ${done ? "" : "invisible"} text-sm text-green-700 dark:text-green-400`}
+    >
       ✓
     </span>
   );
@@ -270,11 +282,16 @@ export function Matching({
   return (
     <div>
       <p className={eyebrow}>Match</p>
-      <h2 lang={hasHangul(exercise.prompt) ? "ko" : undefined} className="mt-1 text-lg font-medium">
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        lang={hasHangul(exercise.prompt) ? "ko" : undefined}
+        className="mt-1 text-lg font-medium focus:outline-none"
+      >
         {exercise.prompt}
       </h2>
       <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-        Pick an item on the left, then its match on the right.
+        Pick two items that match.
       </p>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
@@ -302,8 +319,10 @@ export function Matching({
                         : "idle",
                 )}
               >
-                <span lang={hasHangul(left) ? "ko" : undefined}>{left}</span>
-                {done && tick}
+                <span lang={hasHangul(left) ? "ko" : undefined} className="min-w-0 break-words">
+                  {left}
+                </span>
+                {tick(done)}
               </button>
             );
           })}
@@ -330,8 +349,10 @@ export function Matching({
                         : "idle",
                 )}
               >
-                <span lang={hasHangul(right) ? "ko" : undefined}>{right}</span>
-                {done && tick}
+                <span lang={hasHangul(right) ? "ko" : undefined} className="min-w-0 break-words">
+                  {right}
+                </span>
+                {tick(done)}
               </button>
             );
           })}
@@ -345,22 +366,21 @@ export function Matching({
               ? "All matched, no mistakes."
               : `All matched, after ${mistakes} wrong ${mistakes === 1 ? "pick" : "picks"}.`}
           </p>
+        ) : missed ? (
+          <p className="text-sm text-red-700 dark:text-red-400">Not a match. Try again.</p>
         ) : (
-          missed && (
-            <p className="text-sm text-red-700 dark:text-red-400">Not a match. Try again.</p>
+          last && (
+            <p className="sr-only">
+              Matched: <Mixed>{last}</Mixed>
+            </p>
           )
         )}
       </div>
 
       {complete && (
-        <button
-          type="button"
-          autoFocus
-          onClick={() => onDone(mistakes === 0)}
-          className={`${primaryButton} mt-3`}
-        >
+        <StepButton onStep={() => onDone(mistakes === 0)} className="mt-3">
           Continue
-        </button>
+        </StepButton>
       )}
     </div>
   );
@@ -377,7 +397,7 @@ function FillBlank({
 }) {
   return (
     <TypedAnswer
-      label="Fill in the blank"
+      label={exercise.payload?.speak ? "Listen and write" : "Fill in the blank"}
       prompt={exercise.prompt}
       accepted={exercise.answer}
       extras={<PromptExtras payload={exercise.payload} chapterId={chapterId} />}

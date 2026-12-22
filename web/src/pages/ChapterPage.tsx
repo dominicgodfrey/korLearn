@@ -6,7 +6,7 @@ import { Sparkline } from "../components/Charts";
 import { Figure } from "../components/Figure";
 import { LessonSkills } from "../components/LessonSkills";
 import { MODULE_ROUTES, useSpeech } from "../components/Module";
-import { DocTitle, ErrorBox, isChapterId, Loading, NotFound, Page } from "../components/Page";
+import { DocTitle, ErrorBox, isChapterId, Loading, Mixed, NotFound, Page } from "../components/Page";
 import { MODULES, type ModuleSpec } from "../modules";
 
 export function ChapterPage() {
@@ -39,21 +39,21 @@ export function ChapterPage() {
   if (!valid || isNotFound(chapter.error)) {
     return (
       <Page>
-        <NotFound what="chapter" />
+        <NotFound what="lesson" />
       </Page>
     );
   }
   if (chapter.isPending) {
     return (
       <Page title="">
-        <Loading what="chapter" />
+        <Loading what="lesson" />
       </Page>
     );
   }
   if (!chapter.data) {
     return (
       <Page title="Something went wrong">
-        <ErrorBox error={chapter.error} title="This chapter couldn't be loaded" />
+        <ErrorBox error={chapter.error} title="This lesson couldn't be loaded" />
       </Page>
     );
   }
@@ -82,10 +82,14 @@ export function ChapterPage() {
       <p className="text-sm text-stone-500 dark:text-stone-400">
         {c.book} · Lesson {c.lessonNo}
       </p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight">{c.title}</h1>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+        <Mixed>{c.title}</Mixed>
+      </h1>
 
       {c.intro && (
-        <p className="mt-4 leading-relaxed text-stone-700 dark:text-stone-300">{c.intro}</p>
+        <p className="mt-4 leading-relaxed text-stone-700 dark:text-stone-300">
+          <Mixed>{c.intro}</Mixed>
+        </p>
       )}
 
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-500 dark:text-stone-400">
@@ -125,7 +129,7 @@ export function ChapterPage() {
           </div>
           {speech.known && speech.available && (
             <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-              Click any Korean to hear it.
+              Click a Korean word or syllable to hear it.
             </p>
           )}
         </section>

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 
+import { spokenPassage } from "../answers";
 import { api, type Passage, type PassageQuestion, type Rubric } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import {
@@ -9,6 +10,7 @@ import {
   isChapterId,
   primaryButton,
   secondaryButton,
+  StepButton,
   textField,
 } from "../components/Page";
 import { useHealth } from "../health";
@@ -42,7 +44,7 @@ export function ComprehensionPage() {
       chapterId={chapterId}
       loading={isPending}
       error={data ? null : error}
-      empty={data && steps.length === 0 ? "This chapter has no passages yet." : undefined}
+      empty={data && steps.length === 0 ? "This lesson has no passages yet." : undefined}
     >
       {steps.length > 0 && <Run chapterId={chapterId} steps={steps} />}
     </ModuleFrame>
@@ -64,6 +66,7 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
   const watch = useStopwatch();
 
   const step = steps[index];
+  const passageId = useId();
 
   function answered(
     question: PassageQuestion,
@@ -115,15 +118,16 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
         title="Comprehension"
         done={index}
         total={steps.length}
+        error={error}
       />
 
       <div className="rounded-lg border border-stone-300 bg-white px-5 py-4 dark:border-stone-700 dark:bg-stone-900">
         <div className="flex items-center justify-between gap-2">
           <p className={eyebrow}>Passage</p>
-          <SpeakButton text={step.passage.korean} label="Play passage" />
+          <SpeakButton text={spokenPassage(step.passage.korean)} label="Play passage" />
         </div>
         {/* pre-line: passages are written with line breaks, and they matter. */}
-        <p lang="ko" className="mt-2 whitespace-pre-line text-xl leading-relaxed">
+        <p id={passageId} lang="ko" className="mt-2 whitespace-pre-line text-xl leading-relaxed">
           {step.passage.korean}
         </p>
       </div>
@@ -131,6 +135,7 @@ function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
       <Question
         key={step.question.id}
         question={step.question}
+        newPassage={step.first ? passageId : undefined}
         graderOffline={graderOffline}
         explainOffline={noticeOn === null || noticeOn === step.question.id}
         onUngraded={() => {
@@ -151,12 +156,15 @@ const SUBMIT_KEYS =
 
 function Question({
   question,
+  newPassage,
   graderOffline,
   explainOffline,
   onUngraded,
   onDone,
 }: {
   question: PassageQuestion;
+  /** Id of the passage, on the first question about it. */
+  newPassage?: string;
   /** Skip the grader and go straight to marking your own answer. */
   graderOffline: boolean;
   /** Whether this question is the one that explains why. */
@@ -174,7 +182,12 @@ function Question({
   const labelId = useId();
   const questionId = useId();
 
-  useEffect(() => box.current?.focus(), []);
+  // A new passage is there to be read first, so the screen shows its start and
+  // a screen reader reads it with the question.
+  useEffect(() => {
+    box.current?.focus({ preventScroll: newPassage !== undefined });
+    if (newPassage !== undefined) window.scrollTo(0, 0);
+  }, [newPassage]);
 
   const ungraded = submitted && !grading && rubric === null;
 
@@ -212,7 +225,7 @@ function Question({
   return (
     <div className="mt-6">
       <p id={labelId} className={eyebrow}>
-        Answer in a full Korean sentence
+        {/[a-z]/i.test(question.q) ? "Answer the question" : "Answer in a full Korean sentence"}
       </p>
       <p id={questionId} lang={langOf(question.q)} className="mt-2 text-xl">
         {question.q}
@@ -232,6 +245,7 @@ function Question({
         }}
         readOnly={submitted}
         aria-labelledby={`${labelId} ${questionId}`}
+        aria-describedby={newPassage}
         lang="ko"
         rows={2}
         spellCheck={false}
@@ -286,14 +300,9 @@ function Question({
               // overrule it, and the wording says so — a rubric you silently
               // re-grade every time is a rubric nobody trusts.
               <>
-                <button
-                  type="button"
-                  autoFocus
-                  onClick={() => onDone(rubric.score >= 2, typed, rubric)}
-                  className={primaryButton}
-                >
+                <StepButton onStep={() => onDone(rubric.score >= 2, typed, rubric)}>
                   Continue
-                </button>
+                </StepButton>
                 <button
                   type="button"
                   onClick={() => onDone(!(rubric.score >= 2), typed, rubric)}

@@ -178,6 +178,8 @@ export function SkillsPage() {
                   selected={selected}
                   onSelect={(id) => {
                     setFocusPanel(false);
+                    // Closing it here may leave a view without this skill.
+                    if (selected === id) returnFocus.current = id;
                     set("focus", selected === id ? null : id);
                   }}
                   roots={roots}
@@ -283,7 +285,7 @@ function StartHere({
       </div>
       {top.length === 0 ? (
         <p className="rounded-xl border border-dashed border-stone-300 px-5 py-6 text-sm text-stone-500 dark:border-stone-700 dark:text-stone-400">
-          Nothing flagged yet. Weak spots appear here once a skill has a few misses behind it, and
+          Nothing flagged yet. Weak spots appear here once you miss something, and
           they point at the most basic thing that is missing.
         </p>
       ) : (

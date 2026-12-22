@@ -8,7 +8,7 @@ import (
 func (s *Server) chapterGrades(w http.ResponseWriter, r *http.Request) {
 	grades, err := s.stats.ChapterGrades(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read chapter grades", err)
+		writeError(w, http.StatusInternalServerError, "could not read lesson grades", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, grades)
@@ -17,17 +17,17 @@ func (s *Server) chapterGrades(w http.ResponseWriter, r *http.Request) {
 func (s *Server) chapterTrend(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "chapter id must be a number", err)
+		writeError(w, http.StatusBadRequest, "lesson id must be a number", err)
 		return
 	}
 
 	exists, err := s.db.ChapterExists(r.Context(), id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read chapter", err)
+		writeError(w, http.StatusInternalServerError, "could not read lesson", err)
 		return
 	}
 	if !exists {
-		writeError(w, http.StatusNotFound, "no such chapter", nil)
+		writeError(w, http.StatusNotFound, "no such lesson", nil)
 		return
 	}
 

@@ -3,7 +3,7 @@ import { useParams } from "react-router";
 
 import { api } from "../api";
 import { ModuleFrame, SpeakButton } from "../components/Module";
-import { BackLink, DocTitle, isChapterId } from "../components/Page";
+import { BackLink, DocTitle, isChapterId, Mixed } from "../components/Page";
 
 /**
  * The chapter's words as a table. Reference, not a drill: nothing here is
@@ -22,12 +22,12 @@ export function VocabListPage() {
       chapterId={chapterId}
       loading={isPending}
       error={data ? null : error}
-      empty={data && data.length === 0 ? "This chapter has no vocabulary yet." : undefined}
+      empty={data && data.length === 0 ? "This lesson has no vocabulary yet." : undefined}
     >
       <DocTitle page="Word list" />
       <div className="mb-6 flex items-baseline justify-between gap-4">
         <h1 className="text-xl font-semibold tracking-tight">Word list</h1>
-        <BackLink to={`/chapters/${chapterId}`}>Chapter</BackLink>
+        <BackLink to={`/chapters/${chapterId}`}>Lesson</BackLink>
       </div>
 
       <table className="w-full border-collapse text-left">
@@ -47,7 +47,9 @@ export function VocabListPage() {
               <td className="py-2 pr-4">
                 {v.english.join(", ")}
                 {v.notes && (
-                  <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">{v.notes}</p>
+                  <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+                    <Mixed>{v.notes}</Mixed>
+                  </p>
                 )}
               </td>
               <td className="py-2 pr-4">

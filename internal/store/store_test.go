@@ -500,3 +500,40 @@ func TestOpeningTogetherMigratesOnce(t *testing.T) {
 		}
 	}
 }
+
+// The rename of the books has to carry a lesson's history with it.
+func TestBookRenameKeepsTheLesson(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "korlearn.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`
+		DELETE FROM schema_migrations WHERE name LIKE '%007%';
+		INSERT INTO chapters (id, book, lesson_no, position, title, intro) VALUES (77, 'Integrated Korean Beginner 1', 1, 11, 't', 'i')`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	db, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	l, err := seed.Parse("old pack", []byte(`{"schemaVersion": 3, "book": "Integrated Korean Beginner 1", "lesson": 1, "position": 11,
+		"title": "T", "intro": "I", "vocab": [{"korean": "가", "english": ["x"], "pos": "noun"}],
+		"grammarPoints": [], "exercises": [], "passages": []}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.LoadLessons(context.Background(), []seed.Lesson{l}); err != nil {
+		t.Fatal(err)
+	}
+	chapters, err := db.Chapters(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chapters) != 1 || chapters[0].ID != 77 || chapters[0].Book != "Integrated Korean Beginning 1" {
+		t.Errorf("chapters = %+v, want the same one under its new title", chapters)
+	}
+}

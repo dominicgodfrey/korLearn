@@ -175,6 +175,8 @@ export interface CalendarDay {
   /** YYYY-MM-DD. Days with no practice are absent, not zero. */
   day: string;
   sessions: number;
+  /** Leaves out one carried over midnight, so days add up to sessions. */
+  newSessions: number;
   attempts: number;
   items: number;
   correct: number;

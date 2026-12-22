@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 
 import { acceptedForms, spokenText } from "../answers";
 import {
@@ -19,11 +19,14 @@ import {
   Loading,
   Page,
   primaryButton,
+  SaveError,
   secondaryButton,
+  StepButton,
 } from "../components/Page";
 import { PromptExtras } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
 import { REASON_LABEL, STATUS_COLOR, STATUS_LABEL, pctText, statusText } from "../skillUi";
+import { isSecondClick, useStep } from "../step";
 import { langOf, useSession, useStopwatch } from "../study";
 import { Matching } from "./GrammarPage";
 
@@ -40,7 +43,10 @@ export function PracticePage() {
   const skill = params.get("skill") ?? undefined;
   // Each round is its own plan: "Another round" asks for a fresh one rather
   // than replaying the snapshot just finished.
-  const [round, setRound] = useState(0);
+  // So does pressing Practice in the header, which leads to this same address.
+  const { key: visit } = useLocation();
+  const [again, setAgain] = useState(0);
+  const round = `${visit}:${again}`;
   // Planned knowing whether anything can be heard, so listening drills never
   // take the place of items that can be asked.
   const speech = useSpeech();
@@ -90,7 +96,7 @@ export function PracticePage() {
         </>
       )}
       {started ? (
-        <Run key={planKey} steps={run.steps} onAgain={() => setRound((r) => r + 1)} />
+        <Run key={planKey} steps={run.steps} onAgain={() => setAgain((n) => n + 1)} />
       ) : (
         plan.data && (
           <Intro
@@ -184,9 +190,9 @@ function Intro({
         ))}
       </ol>
 
-      <button type="button" autoFocus onClick={onStart} className={`${primaryButton} mt-6`}>
+      <StepButton top onStep={onStart} className="mt-6">
         Start
-      </button>
+      </StepButton>
     </>
   );
 }
@@ -257,6 +263,7 @@ function Run({ steps, onAgain }: { steps: PracticeStep[]; onAgain: () => void })
       <p className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">
         {i + 1} of {cards.length}
       </p>
+      <SaveError error={error} className="mt-3" />
       <StepTrack steps={steps} current={step} />
 
       <div className="mt-6 rounded-xl border border-stone-200 bg-white p-6 dark:border-stone-800 dark:bg-stone-900">
@@ -323,7 +330,9 @@ function Typed({
   const spoken = item.answer[0] ? spokenText(item.answer[0]) : "";
   return (
     <TypedAnswer
-      label={recall ? "Say it in Korean" : "Fill in the blank"}
+      label={
+        recall ? "Type it in Korean" : item.payload?.speak ? "Listen and write" : "Fill in the blank"
+      }
       prompt={item.prompt}
       // A word is answered as Learn accepts it, in any form its entry stands for.
       accepted={recall ? item.answer.flatMap(acceptedForms) : item.answer}
@@ -374,7 +383,8 @@ function Done({
   // undefined while saving and re-reading; null if the new figures could not
   // be read, in which case the answers are still saved.
   const [after, setAfter] = useState<Map<string, SkillMastery> | null | undefined>(undefined);
-  const primary = useRef<HTMLAnchorElement>(null);
+  // Land on the next step, so leaving or going again is one keypress away.
+  const landing = useStep<HTMLAnchorElement>({ top: true });
 
   useEffect(() => {
     let live = true;
@@ -394,9 +404,6 @@ function Done({
     };
   }, [finish, qc]);
 
-  // Land on the next step, so leaving or going again is one keypress away.
-  useEffect(() => primary.current?.focus(), []);
-
   const right = results.filter(Boolean).length;
   return (
     <>
@@ -406,17 +413,13 @@ function Done({
         {right} / {cards.length}
         <span className="sr-only"> right</span>
       </h1>
-      {error != null && (
-        <div className="mt-4">
-          <ErrorBox error={error} title="Some answers may not have been saved" />
-        </div>
-      )}
+      <SaveError error={error} className="mt-4" />
 
       <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
         What moved
       </h2>
       <p role="status" className="sr-only">
-        {after === undefined ? "Updating your skills…" : after === null ? "" : "Skills updated."}
+        {right} / {cards.length} right. {after === undefined ? "Updating your skills…" : after === null ? "" : "Skills updated."}
       </p>
       <ul className="mt-3 divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
         {steps.map((s, step) => {
@@ -477,14 +480,19 @@ function Done({
           );
         })}
       </ul>
-      {after === null && (
+      {after === null && error == null && (
         <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
           Your answers are saved. The new figures will show on the Skills page.
         </p>
       )}
 
       <div className="mt-6 flex flex-wrap gap-2">
-        <Link ref={primary} to="/skills" className={primaryButton}>
+        <Link
+          {...landing}
+          onClick={(e) => isSecondClick(e) && e.preventDefault()}
+          to="/skills"
+          className={primaryButton}
+        >
           See your skills
         </Link>
         <button type="button" onClick={onAgain} className={secondaryButton}>

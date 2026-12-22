@@ -223,7 +223,9 @@ export function SkillGraph({
                 onMouseEnter={() => setHover(s.id)}
                 onMouseLeave={() => setHover(null)}
                 // Keyboard focus traces a lineage the way hovering does.
-                onFocus={() => setHover(s.id)}
+                // A tap, or focus handed back after closing a panel, does not:
+                // there would be no way to put the graph back.
+                onFocus={(e) => e.currentTarget.matches(":focus-visible") && setHover(s.id)}
                 onBlur={() => setHover(null)}
                 onClick={() => onSelect(s.id)}
                 onKeyDown={(e) => {
@@ -236,6 +238,7 @@ export function SkillGraph({
                 className="cursor-pointer [&:focus-visible>rect:first-of-type]:stroke-stone-900 [&:focus-visible>rect:first-of-type]:stroke-2 dark:[&:focus-visible>rect:first-of-type]:stroke-stone-100"
                 style={{ opacity: dim ? 0.28 : quiet ? 0.55 : 1, transition: "opacity 120ms" }}
                 role="button"
+                lang={langOf(s.title)}
                 aria-pressed={isSel}
                 aria-label={`${s.title}: ${statusText(s.mastery)}${roots.has(s.id) ? ", start here" : ""}`}
               >

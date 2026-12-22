@@ -3,7 +3,7 @@ import { Link } from "react-router";
 
 import { api } from "../api";
 import { NextUp } from "../components/NextUp";
-import { DocTitle, ErrorBox, Loading, Page } from "../components/Page";
+import { DocTitle, ErrorBox, Loading, Mixed, Page } from "../components/Page";
 
 export function ChaptersPage() {
   const { data, isPending, error } = useQuery({
@@ -32,7 +32,7 @@ export function ChaptersPage() {
       )}
 
       <ul className="space-y-2">
-        {data?.map((c) => (
+        {data?.map((c, i) => (
           <li key={c.id}>
             <Link
               to={`/chapters/${c.id}`}
@@ -40,9 +40,11 @@ export function ChaptersPage() {
             >
               <span className="min-w-0">
                 <span className="mr-2 text-xs tabular-nums text-stone-500 dark:text-stone-400">
-                  {String(c.position).padStart(2, "0")}
+                  {String(i + 1).padStart(2, "0")}
                 </span>
-                <span className="font-medium">{c.title}</span>
+                <span className="font-medium">
+                  <Mixed>{c.title}</Mixed>
+                </span>
                 <span className="ml-2 text-sm text-stone-500 dark:text-stone-400">
                   {c.book} · Lesson {c.lessonNo}
                 </span>

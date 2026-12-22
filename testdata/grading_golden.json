@@ -8,7 +8,7 @@
     "changes between releases without anything being wrong. Pass or fail is the decision the",
     "app actually makes, so it is the one worth pinning.",
     "",
-    "The vocabulary is Integrated Korean Beginner 1 lesson 1, copied here rather than read",
+    "The vocabulary is Integrated Korean Beginning 1 lesson 1, copied here rather than read",
     "from content/ so that editing a lesson cannot silently move the baseline.",
     "",
     "2026-12-15: the cases were reworded for lesson 1's rewritten passages (new names",

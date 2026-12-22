@@ -87,8 +87,9 @@ Question: 폴 씨는 영국 사람이에요?
 Answer: 아니요, 영국 사람이 아니에요. 일본 사람이에요.
 {"comprehension": false, "grammarIssues": [], "vocabIssues": [], "corrected": "아니요, 영국 사람이 아니에요. 중국 사람이에요.", "score": 0}
 
-Particles do not stack. 는도, 은도, 이가, 을를 are impossible forms, and an
-impossible form is broken Korean however clear the meaning is:
+은/는, 이/가 and 을/를 never stack on one another, and 도 replaces them instead of
+following them: 는도, 은도, 이가 and 을를 are impossible. Other stacks such as 에는
+and 에서도 are normal. An impossible form is broken Korean however clear the meaning is:
 
 Passage: 폴 씨도 2학년이에요.
 Question: 폴 씨도 2학년이에요?

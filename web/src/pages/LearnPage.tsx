@@ -1,15 +1,11 @@
 import { useQueries } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useParams } from "react-router";
 
 import { acceptedForms, normalize, wrongOptions } from "../answers";
 import { api, type LexiconWord, type VocabItem } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
-import {
-  eyebrow,
-  isChapterId,
-  primaryButton,
-} from "../components/Page";
+import { eyebrow, isChapterId, StepButton } from "../components/Page";
 import { TypedAnswer } from "../components/TypedAnswer";
 import { shuffle, useSession, useStopwatch } from "../study";
 
@@ -55,7 +51,7 @@ export function LearnPage() {
       chapterId={chapterId}
       loading={loading}
       error={error}
-      empty={vocab.data && vocab.data.length === 0 ? "This chapter has no vocabulary yet." : undefined}
+      empty={vocab.data && vocab.data.length === 0 ? "This lesson has no vocabulary yet." : undefined}
     >
       {vocab.data && lexicon.data && (
         <Ladder
@@ -147,6 +143,7 @@ function Ladder({
       <ModuleHeader
         chapterId={chapterId}
         title="Learn vocabulary"
+        error={error}
         done={mastered}
         total={words.length}
         // Half credit for a word that has passed multiple choice: it is
@@ -207,11 +204,12 @@ function Checkpoint({
   onContinue: () => void;
 }) {
   const right = results.filter((r) => r.correct).length;
+  const summary = useId();
 
   return (
     <div className="rounded-lg border border-stone-300 bg-white px-5 py-6 dark:border-stone-700 dark:bg-stone-900">
       <h2 className="text-lg font-semibold">Checkpoint</h2>
-      <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">
+      <p id={summary} className="mt-1 text-sm text-stone-600 dark:text-stone-300">
         {right} of {results.length} right just now. {mastered} of {total} words typed
         correctly so far, {remaining} still in the deck.
       </p>
@@ -252,9 +250,9 @@ function Checkpoint({
         ))}
       </ul>
 
-      <button type="button" autoFocus onClick={onContinue} className={`${primaryButton} mt-5`}>
+      <StepButton top onStep={onContinue} describedBy={summary} className="mt-5">
         Keep going
-      </button>
+      </StepButton>
     </div>
   );
 }
@@ -357,14 +355,9 @@ function MultipleChoice({
       </div>
 
       {chosen !== null && !right && (
-        <button
-          type="button"
-          autoFocus
-          onClick={() => onAnswer(false, chosen)}
-          className={`${primaryButton} mt-3`}
-        >
+        <StepButton onStep={() => onAnswer(false, chosen)} className="mt-3">
           Continue
-        </button>
+        </StepButton>
       )}
     </div>
   );

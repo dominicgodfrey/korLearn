@@ -1,4 +1,4 @@
-import { StrictMode, useEffect } from "react";
+import { StrictMode, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -46,15 +46,44 @@ const queryClient = new QueryClient({
 // background services are up before the first screen that needs them.
 void queryClient.prefetchQuery(healthQuery);
 
+/**
+ * Moving to another screen puts focus on its heading, so a screen reader says
+ * where you are and Tab continues from there instead of from the logo. A
+ * screen that takes focus itself, or a key pressed meanwhile, wins.
+ */
+function useHeadingFocus(pathname: string) {
+  const opened = useRef(pathname);
+  useEffect(() => {
+    if (opened.current === pathname) return;
+    opened.current = pathname;
+    const giveUp = Date.now() + 10_000;
+    let frame = requestAnimationFrame(function look() {
+      if (document.activeElement !== document.body) return;
+      const heading = document.querySelector("h1");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.style.outline = "none";
+        heading.focus({ preventScroll: true });
+      } else if (Date.now() < giveUp) {
+        frame = requestAnimationFrame(look);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pathname]);
+}
+
 /** What every screen shares: a fresh start at the top, and silence. */
 function Screen() {
   const { pathname } = useLocation();
   // A passage still being read must not follow you to the next screen.
   useEffect(() => stopAudio, [pathname]);
+  useHeadingFocus(pathname);
   return (
     <>
       <ScrollRestoration />
-      <Outlet />
+      {/* Keyed, so jumping through the browser's history from one lesson's
+          run to another's starts that run rather than carrying this one over. */}
+      <Outlet key={pathname} />
     </>
   );
 }

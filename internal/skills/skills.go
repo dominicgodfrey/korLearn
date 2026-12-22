@@ -93,6 +93,7 @@ func Parse(name string, data []byte) (File, error) {
 		if f.Skills[i].Book == "" && f.Skills[i].Lesson != 0 {
 			f.Skills[i].Book = f.Book
 		}
+		f.Skills[i].Book = seed.BookTitle(f.Skills[i].Book)
 	}
 	return f, nil
 }

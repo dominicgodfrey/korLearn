@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { api, isNotFound, type StudyMode } from "../api";
 import { speak, useKoreanVoice } from "../audio";
 import { useHealth } from "../health";
 import { MODULES } from "../modules";
+import { isSecondClick, useStep } from "../step";
 import {
   BackLink,
   DocTitle,
@@ -15,6 +16,7 @@ import {
   NotFound,
   Page,
   primaryButton,
+  SaveError,
   secondaryButton,
 } from "./Page";
 
@@ -25,6 +27,7 @@ export function ModuleHeader({
   done,
   total,
   fraction,
+  error,
 }: {
   chapterId: number;
   title: string;
@@ -37,6 +40,8 @@ export function ModuleHeader({
    * zero for the entire first pass and reads as broken.
    */
   fraction?: number;
+  /** An answer still waiting to be saved, or lost. */
+  error?: unknown;
 }) {
   const value = fraction ?? (total === 0 ? 0 : done / total);
   const pct = Math.round(value * 100);
@@ -45,7 +50,7 @@ export function ModuleHeader({
       <DocTitle page={title} />
       <div className="flex items-baseline justify-between gap-4">
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        <BackLink to={`/chapters/${chapterId}`}>Chapter</BackLink>
+        <BackLink to={`/chapters/${chapterId}`}>Lesson</BackLink>
       </div>
       {/* The count under it says the same thing in words. */}
       <div
@@ -60,6 +65,7 @@ export function ModuleHeader({
       <p className="mt-1 text-xs tabular-nums text-stone-500 dark:text-stone-400">
         {done} of {total}
       </p>
+      <SaveError error={error} className="mt-3" />
     </div>
   );
 }
@@ -86,7 +92,9 @@ export function ModuleDone({
   error?: unknown;
 }) {
   const [result, setResult] = useState<{ score: number | null } | null | undefined>(undefined);
-  const primary = useRef<HTMLAnchorElement>(null);
+  // Land on the next step, so finishing one module and starting the next is
+  // Enter, Enter from the keyboard.
+  const step = useStep<HTMLAnchorElement>({ top: true });
   const qc = useQueryClient();
 
   useEffect(() => {
@@ -101,10 +109,6 @@ export function ModuleDone({
       live = false;
     };
   }, [finish, qc]);
-
-  // Land on the next step, so finishing one module and starting the next is
-  // Enter, Enter from the keyboard.
-  useEffect(() => primary.current?.focus(), []);
 
   // The next module that has a screen. Conversation has none yet, so the
   // last real module ends with the way back rather than a dead link.
@@ -145,29 +149,31 @@ export function ModuleDone({
       </div>
 
       {summary && <div className="mt-3 text-sm text-stone-600 dark:text-stone-300">{summary}</div>}
-      {error != null && (
-        <div className="mt-3">
-          <ErrorBox error={error} title="Some answers may not have been saved" />
-        </div>
-      )}
+      <SaveError error={error} className="mt-3" />
 
       <div className="mt-5 flex flex-wrap gap-2">
         {next && nextRoute ? (
           <>
             <Link
-              ref={primary}
+              {...step}
+              onClick={(e) => isSecondClick(e) && e.preventDefault()}
               to={`/chapters/${chapterId}/${nextRoute}`}
               className={primaryButton}
             >
               Next: {next.name}
             </Link>
             <Link to={`/chapters/${chapterId}`} className={secondaryButton}>
-              Back to chapter
+              Back to lesson
             </Link>
           </>
         ) : (
-          <Link ref={primary} to={`/chapters/${chapterId}`} className={primaryButton}>
-            Back to chapter
+          <Link
+            {...step}
+            onClick={(e) => isSecondClick(e) && e.preventDefault()}
+            to={`/chapters/${chapterId}`}
+            className={primaryButton}
+          >
+            Back to lesson
           </Link>
         )}
       </div>
@@ -204,7 +210,7 @@ export function ModuleFrame({
   if (!isChapterId(chapterId) || isNotFound(error)) {
     return (
       <Page>
-        <NotFound what="chapter" />
+        <NotFound what="lesson" />
       </Page>
     );
   }
@@ -218,7 +224,7 @@ export function ModuleFrame({
   if (error) {
     return (
       <Page title="Something went wrong">
-        <ErrorBox error={error} title="This chapter couldn't be loaded" />
+        <ErrorBox error={error} title="This lesson couldn't be loaded" />
       </Page>
     );
   }
@@ -227,7 +233,7 @@ export function ModuleFrame({
       <Page>
         <p className="text-sm text-stone-500 dark:text-stone-400">{empty}</p>
         <Link to={`/chapters/${chapterId}`} className={`${secondaryButton} mt-4`}>
-          Back to chapter
+          Back to lesson
         </Link>
       </Page>
     );
@@ -254,8 +260,8 @@ export function useSpeech() {
  * Speaks Korean text, through the sidecar or the browser's own voice.
  *
  * Renders nothing when neither can speak, so a page of words does not fill
- * with dead buttons. If one play still fails, that button stays where it is —
- * it may have focus — and says it is unavailable. `large` is the round button
+ * with dead buttons. If one play still fails, the button says so and can be
+ * tried again: the question it belongs to may have no other way in. `large` is the round button
  * a listening drill plays its prompt from.
  */
 export function SpeakButton({
@@ -274,14 +280,13 @@ export function SpeakButton({
   return (
     <button
       type="button"
-      aria-disabled={failed || undefined}
       title={failed ? "Audio unavailable" : undefined}
       // A click plays the sound and leaves focus where it was: in the field
       // being typed into, or on the card Space is about to flip.
       onMouseDown={(e) => e.preventDefault()}
       onClick={(e) => {
         e.stopPropagation();
-        if (failed) return;
+        setFailed(false);
         void speak(text, { sidecar: speech.sidecar }).then((ok) => !ok && setFailed(true));
       }}
       className={[
@@ -289,7 +294,7 @@ export function SpeakButton({
           ? "inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border transition-colors"
           : "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded align-middle transition-colors",
         failed
-          ? "cursor-not-allowed text-stone-300 dark:text-stone-600"
+          ? "text-stone-300 dark:text-stone-600"
           : large
             ? "border-stone-300 text-stone-700 hover:border-stone-500 hover:text-stone-950 dark:border-stone-600 dark:text-stone-200 dark:hover:border-stone-400 dark:hover:text-white"
             : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100",

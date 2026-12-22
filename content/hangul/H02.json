@@ -4,7 +4,7 @@
   "lesson": 2,
   "position": 2,
   "title": "자음 — Consonants",
-  "intro": "The consonants, and how letters stack into syllable blocks. The basic consonants are drawn from the shape of the mouth saying them. Adding a stroke makes the sound breathier (aspirated: ㅋ ㅌ ㅍ ㅊ), and doubling a letter makes it tight and sharp with no puff of air (tense: ㄲ ㄸ ㅃ ㅆ ㅉ). Plain ㄱ ㄷ ㅂ ㅈ sound softer, close to k/t/p/ch at the start of a word and g/d/b/j between vowels. Written for korLearn, not from the textbook.",
+  "intro": "The consonants, and how letters stack into syllable blocks. Five of them, ㄱ ㄴ ㅁ ㅅ ㅇ, were drawn from the shape of the tongue, lips, teeth and throat; the other basic consonants are built from those. Adding a stroke makes the sound breathier (aspirated: ㅋ ㅌ ㅍ ㅊ), and doubling a letter makes it tight and sharp with no puff of air (tense: ㄲ ㄸ ㅃ ㅆ ㅉ). Plain ㄱ ㄷ ㅂ ㅈ sound softer, close to k/t/p/ch at the start of a word and g/d/b/j between vowels. Written for korLearn, not from the textbook.",
   "allowExtra": [
     "라",
     "마",
@@ -138,7 +138,7 @@
     {
       "id": "hg-basic-consonants",
       "title": "Basic consonants: ㄱ ㄴ ㄷ ㄹ ㅁ ㅂ ㅅ ㅇ ㅈ ㅎ",
-      "explanation": "ㄱ is the tongue's back touching the roof of the mouth; ㄴ the tongue tip behind the teeth; ㅁ the closed lips. ㄹ is a light flap between vowels (like the tt in American 'butter') and an l at the end of a syllable. ㅅ is s, but sh before ㅣ (시).",
+      "explanation": "ㄱ is the tongue's back touching the roof of the mouth; ㄴ the tongue tip behind the teeth; ㅁ the closed lips. ㄹ is a light flap between vowels (like the tt in American 'butter') and an l at the end of a syllable. ㅅ is s, but close to sh before ㅣ and the y-vowels (시, 샤, 쇼).",
       "example": {
         "korean": "가 · 나 · 다 · 라 · 마 · 바 · 사 · 자 · 하",
         "english": "ga · na · da · ra · ma · ba · sa · ja · ha"
@@ -753,7 +753,7 @@
       "id": "families",
       "kind": "table",
       "title": "Three of a kind",
-      "caption": "Four places in the mouth, each with a plain, an aspirated and a tense sound.",
+      "caption": "Four consonants come as a plain, an aspirated and a tense sound. ㅅ has only plain and tense.",
       "data": {
         "columns": [
           "Plain",

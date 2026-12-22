@@ -4,7 +4,7 @@
   "lesson": 3,
   "position": 3,
   "title": "받침과 발음 — Final consonants and sound changes",
-  "intro": "A consonant under the vowel is a final consonant (받침). Many letters can sit there, but they collapse to just seven sounds. Then the rules that make spoken Korean differ from spelling: a final consonant slides onto a following vowel (음악 sounds like 으막), and consonants that meet change each other (합니다 sounds like 함니다). Once these are in place you can read anything aloud. Written for korLearn, not from the textbook.",
+  "intro": "A consonant under the vowel is a final consonant (받침). Many letters can sit there, but they collapse to just seven sounds. Then the rules that make spoken Korean differ from spelling: a final consonant slides onto a following vowel (음악 sounds like 으막), and consonants that meet change each other (합니다 sounds like 함니다). Once these are in place you can read most words aloud. Written for korLearn, not from the textbook.",
   "allowExtra": [
     "음악",
     "한국어",
@@ -54,7 +54,7 @@
     {
       "korean": "밥",
       "english": [
-        "rice",
+        "cooked rice",
         "meal"
       ],
       "pos": "noun"
@@ -158,7 +158,7 @@
     {
       "id": "hg-liaison",
       "title": "Linking: the final consonant moves to the next vowel",
-      "explanation": "When a final consonant is followed by a syllable starting with silent ㅇ, it is said as the start of that syllable: 음악 → [으막], 한국어 → [한구거]. ㅇ at the end stays put (강아지 is 강-아-지).",
+      "explanation": "When a final consonant is followed by a syllable starting with silent ㅇ, it is said as the start of that syllable: 음악 → [으막], 한국어 → [한구거]. ㅇ at the end stays put (강아지 is 강-아-지). ㅎ is dropped instead: 좋아 → [조아].",
       "example": {
         "korean": "한국어 [한구거]",
         "english": "Korean language"
@@ -176,7 +176,7 @@
     {
       "id": "hg-double-batchim",
       "title": "Double final consonants: ㄺ ㅄ ㄵ ㄶ …",
-      "explanation": "Two letters under one vowel. Alone or before a consonant only one is said (닭 → [닥], 값 → [갑], 앉다 → [안따]); before a vowel both are heard, the second one linking over.",
+      "explanation": "Two letters under one vowel. Alone or before a consonant only one is said (닭 → [닥], 값 → [갑]). After ㄵ, a following ㄱ ㄷ ㅅ ㅈ is also tense: 앉다 → [안따]. Before a vowel the second one links over: 닭이 → [달기], 앉아 → [안자], and ㅅ becomes tense: 값이 → [갑씨]. ㅎ is dropped and the first one links instead: 많아 → [마나].",
       "example": {
         "korean": "닭 [닥] · 값 [갑]",
         "english": "chicken · price"
@@ -198,7 +198,8 @@
       "grammarPoint": "hg-batchim",
       "prompt": "부엌 ends in which sound? (k, t or p)",
       "answer": [
-        "k"
+        "k",
+        "ㄱ"
       ],
       "payload": {
         "source": "Written for korLearn"
@@ -209,7 +210,8 @@
       "grammarPoint": "hg-batchim",
       "prompt": "낮 ends in which sound? (k, t or p)",
       "answer": [
-        "t"
+        "t",
+        "ㄷ"
       ],
       "payload": {
         "source": "Written for korLearn"
@@ -220,7 +222,8 @@
       "grammarPoint": "hg-batchim",
       "prompt": "숲 ends in which sound? (k, t or p)",
       "answer": [
-        "p"
+        "p",
+        "ㅂ"
       ],
       "payload": {
         "source": "Written for korLearn"
@@ -231,7 +234,8 @@
       "grammarPoint": "hg-batchim",
       "prompt": "빛 ends in which sound? (k, t or p)",
       "answer": [
-        "t"
+        "t",
+        "ㄷ"
       ],
       "payload": {
         "source": "Written for korLearn"
@@ -603,7 +607,7 @@
       "korean": "밥 · 문 · 산 · 강 · 곰 · 별 · 눈 · 숲 · 낮 · 부엌 · 빛 · 닭 · 값",
       "questions": [
         {
-          "q": "Which words mean 'rice', 'door' and 'mountain'?",
+          "q": "Which words mean 'cooked rice', 'door' and 'mountain'?",
           "reference": "밥, 문, 산",
           "grammarPoints": [
             "hg-batchim"
@@ -660,7 +664,7 @@
         "rows": [
           [
             "k",
-            "ㄱ ㅋ ㄲ",
+            "ㄱ ㅋ ㄲ (ㄺ)",
             "부엌 · 닭"
           ],
           [
@@ -685,7 +689,7 @@
           ],
           [
             "p",
-            "ㅂ ㅍ",
+            "ㅂ ㅍ (ㅄ)",
             "밥 · 숲 · 값"
           ],
           [
@@ -700,7 +704,7 @@
       "id": "changes",
       "kind": "table",
       "title": "Spelling vs. sound",
-      "caption": "Words you will meet in Beginning 1, written as spelled and as said.",
+      "caption": "Common words, written as spelled and as said.",
       "data": {
         "columns": [
           "Rule",

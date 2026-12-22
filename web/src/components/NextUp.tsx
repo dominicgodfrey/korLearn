@@ -22,7 +22,7 @@ export function NextUp() {
 
   return (
     <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-stone-200 bg-white px-5 py-4 dark:border-stone-800 dark:bg-stone-900">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 grow basis-60">
         <p className={`${eyebrow} font-semibold`}>Next up</p>
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <Dot status={skill.mastery.status} />

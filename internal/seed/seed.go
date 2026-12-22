@@ -160,6 +160,16 @@ type PassageQuestion struct {
 	Skills []string `json:"skills,omitempty"`
 }
 
+// BookTitle corrects a title early content files used: the books are called
+// Beginning 1 and 2, not Beginner. The title is part of what a lesson is found
+// by, so a private pack still using the old one has to land on the same books.
+func BookTitle(book string) string {
+	if n, ok := strings.CutPrefix(book, "Integrated Korean Beginner "); ok {
+		return "Integrated Korean Beginning " + n
+	}
+	return book
+}
+
 // Parse reads one seed file. name is used only in error messages.
 //
 // The input is normalized to Unicode NFC before decoding. Hangul has both
@@ -173,6 +183,7 @@ func Parse(name string, data []byte) (Lesson, error) {
 	if err := dec.Decode(&l); err != nil {
 		return Lesson{}, fmt.Errorf("%s: %w", name, err)
 	}
+	l.Book = BookTitle(l.Book)
 	if err := l.validate(); err != nil {
 		return Lesson{}, fmt.Errorf("%s: %w", name, err)
 	}

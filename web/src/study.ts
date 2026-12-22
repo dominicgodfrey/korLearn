@@ -35,7 +35,10 @@ export function shuffle<T>(items: readonly T[]): T[] {
  */
 export function useSession(chapterId: number | null, mode: SessionMode) {
   const [sessionId, setSessionId] = useState<number | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  // An answer the server refused is lost for good. One it could not take, being
+  // stopped or busy, is held and sent again until it goes through.
+  const [lost, setLost] = useState<unknown>(null);
+  const [waiting, setWaiting] = useState<unknown>(null);
   // Refs as well as state: two attempts recorded in the same tick would both
   // read a null id from a stale closure and each create a session.
   const starting = useRef<Promise<number> | null>(null);
@@ -46,6 +49,23 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
   // ends. Firing them in parallel loses the final answer to a race with
   // endSession, and scrambles the row ids that MIN(id) reads as "first try".
   const chain = useRef<Promise<unknown>>(Promise.resolve());
+
+  const persist = useCallback(async <T,>(send: () => Promise<T>): Promise<T> => {
+    for (let tries = 0; ; tries++) {
+      try {
+        const result = await send();
+        setWaiting(null);
+        return result;
+      } catch (e) {
+        if (!mayPass(e)) {
+          setWaiting(null);
+          throw e;
+        }
+        setWaiting(e);
+        await new Promise((r) => setTimeout(r, Math.min(500 * 2 ** tries, 4000)));
+      }
+    }
+  }, []);
 
   const ensure = useCallback(() => {
     if (!starting.current) {
@@ -69,16 +89,20 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
   const record = useCallback(
     (attempt: Omit<AttemptInput, "sessionId">) => {
       chain.current = chain.current
-        .then(async () => {
-          const sid = await ensure();
-          await api.recordAttempt({ ...attempt, sessionId: sid });
-        })
+        .then(() =>
+          // Held at the head of the chain while it is retried, so the answers
+          // after it wait and the order, and with it "first try", stays true.
+          persist(async () => {
+            const sid = await ensure();
+            await api.recordAttempt({ ...attempt, sessionId: sid });
+          }),
+        )
         // A lost attempt must not interrupt studying, and must not poison the
         // chain for the answers after it. It is reported on the done screen.
-        .catch((e) => setError(e));
+        .catch((e) => setLost(e));
       return chain.current;
     },
-    [ensure],
+    [ensure, persist],
   );
 
   // Ending is idempotent: the done screen may ask twice (StrictMode runs its
@@ -90,22 +114,32 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
     if (!finishing.current) {
       finishing.current = (async () => {
         await chain.current;
-        if (id.current === null) return null;
+        const sid = id.current;
+        if (sid === null) return null;
         try {
-          return await api.endSession(id.current);
+          return await persist(() => api.endSession(sid));
         } catch (e) {
           // Already ended means the answers are saved; only the score is not
           // in hand. That is a success, not something to show in red.
           if (e instanceof ApiError && e.status === 409) return { score: null };
-          setError(e);
+          setLost(e);
           return null;
         }
       })();
     }
     return finishing.current;
-  }, []);
+  }, [persist]);
 
-  return { sessionId, record, finish, error };
+  return { sessionId, record, finish, error: lost ?? waiting };
+}
+
+/**
+ * Whether a failed request may work if it is simply sent again: the server was
+ * not there to answer (a TypeError from fetch), or it answered that the fault
+ * was its own. Anything else would be refused the same way every time.
+ */
+function mayPass(e: unknown): boolean {
+  return e instanceof TypeError || (e instanceof ApiError && e.status >= 500);
 }
 
 /** Milliseconds since a marker, for the elapsed_ms on an attempt. */

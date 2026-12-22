@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { api, type CalendarDay, type WeakItem } from "../api";
 import { Heatmap, heatmapStart, isoDay, pct } from "../components/Charts";
-import { ErrorBox, Loading, Page } from "../components/Page";
+import { ErrorBox, Loading, Mixed, Page } from "../components/Page";
 import { hasHangul } from "../study";
 
 const WEEKS = 26;
@@ -68,22 +68,22 @@ export function DashboardPage() {
       {grades.data && (
         <section className="mt-8">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-            Chapters
+            Lessons
           </h2>
           {grades.data.length === 0 ? (
-            <Empty>No chapters yet.</Empty>
+            <Empty>No lessons yet.</Empty>
           ) : (
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-stone-300 text-xs uppercase tracking-wide text-stone-500 dark:border-stone-700 dark:text-stone-400">
-                  <th className="py-2 pr-4 font-medium">Chapter</th>
+                  <th className="py-2 pr-4 font-medium">Lesson</th>
                   <th className="py-2 pr-4 text-right font-medium">Sessions</th>
                   <th className="py-2 pr-4 text-right font-medium">Average</th>
                   <th className="py-2 text-right font-medium">Best</th>
                 </tr>
               </thead>
               <tbody>
-                {grades.data.map((g) => (
+                {grades.data.map((g, i) => (
                   <tr
                     key={g.chapterId}
                     className="border-b border-stone-200 last:border-0 dark:border-stone-800"
@@ -91,9 +91,9 @@ export function DashboardPage() {
                     <td className="py-2 pr-4">
                       <Link to={`/chapters/${g.chapterId}`} className="hover:underline">
                         <span className="mr-2 text-xs tabular-nums text-stone-500 dark:text-stone-400">
-                          {String(g.position).padStart(2, "0")}
+                          {String(i + 1).padStart(2, "0")}
                         </span>
-                        {g.title}
+                        <Mixed>{g.title}</Mixed>
                       </Link>
                     </td>
                     <td className="py-2 pr-4 text-right tabular-nums text-stone-500 dark:text-stone-400">
@@ -184,7 +184,7 @@ function Totals({ days }: { days: CalendarDay[] }) {
   const attempts = days.reduce((n, d) => n + d.attempts, 0);
   const items = days.reduce((n, d) => n + d.items, 0);
   const correct = days.reduce((n, d) => n + d.correct, 0);
-  const sessions = days.reduce((n, d) => n + d.sessions, 0);
+  const sessions = days.reduce((n, d) => n + d.newSessions, 0);
 
   return (
     <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">

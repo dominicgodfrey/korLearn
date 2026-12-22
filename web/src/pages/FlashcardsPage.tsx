@@ -11,6 +11,7 @@ import {
   primaryButtonTall,
   secondaryButtonTall,
 } from "../components/Page";
+import { isSecondClick } from "../step";
 import { shuffle, useSession, useStopwatch } from "../study";
 
 type Direction = "ko-en" | "en-ko";
@@ -30,7 +31,7 @@ export function FlashcardsPage() {
       chapterId={chapterId}
       loading={isPending}
       error={data ? null : error}
-      empty={data && data.length === 0 ? "This chapter has no vocabulary yet." : undefined}
+      empty={data && data.length === 0 ? "This lesson has no vocabulary yet." : undefined}
     >
       {!direction && (
         <DirectionPicker chapterId={chapterId} onPick={setDirection} count={data?.length ?? 0} />
@@ -56,7 +57,7 @@ function DirectionPicker({
       <DocTitle page="Flashcards" />
       <div className="flex items-baseline justify-between gap-4">
         <h1 className="text-xl font-semibold tracking-tight">Flashcards</h1>
-        <BackLink to={`/chapters/${chapterId}`}>Chapter</BackLink>
+        <BackLink to={`/chapters/${chapterId}`}>Lesson</BackLink>
       </div>
       <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
         {count} {count === 1 ? "card" : "cards"}. Which side would you like to see first?
@@ -184,12 +185,17 @@ function Deck({
 
   return (
     <>
-      <ModuleHeader chapterId={chapterId} title="Flashcards" done={index} total={deck.length} />
+      <ModuleHeader chapterId={chapterId} title="Flashcards" done={index} total={deck.length} error={error} />
 
       <button
         ref={cardRef}
         type="button"
-        onClick={() => setFlipped((f) => !f)}
+        onClick={(e) => {
+          // The deck opens under the button that chose it, so a double-click
+          // there would turn the first card before it was read.
+          if (isSecondClick(e) && index === 0 && watch.elapsed() < 500) return;
+          setFlipped((f) => !f);
+        }}
         aria-expanded={flipped}
         className="flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-lg border border-stone-300 bg-white px-6 py-10 text-center dark:border-stone-700 dark:bg-stone-900"
       >

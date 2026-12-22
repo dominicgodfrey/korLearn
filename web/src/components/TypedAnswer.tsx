@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 
 import { isCorrect } from "../answers";
 import { langOf } from "../study";
-import { eyebrow, primaryButton, secondaryButton, textField } from "./Page";
+import { isSecondClick } from "../step";
+import { eyebrow, primaryButton, secondaryButton, StepButton, textField } from "./Page";
 
 /**
  * One typed question: the prompt, a field, Check, and what happened. Learn,
@@ -98,14 +99,18 @@ export function TypedAnswer({
       </div>
 
       {verdict === null ? (
-        <button type="submit" className={`${primaryButton} mt-4`}>
+        <button
+          type="submit"
+          onClick={(e) => {
+            if (isSecondClick(e)) e.preventDefault();
+          }}
+          className={`${primaryButton} mt-4`}
+        >
           Check
         </button>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="submit" autoFocus className={primaryButton}>
-            Continue
-          </button>
+          <StepButton>Continue</StepButton>
           {!verdict && (
             // Deterministic matching cannot know that a different spacing or
             // an equally valid form was right. The override is recorded as

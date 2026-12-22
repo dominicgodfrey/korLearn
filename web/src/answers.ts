@@ -15,6 +15,8 @@
 export function normalize(text: string): string {
   return text
     .normalize("NFC")
+    // Invisible marks that come along with pasted text.
+    .replace(/[\u200b-\u200f\u2060\ufeff]/g, "")
     .trim()
     .replace(/^\[(.*)\]$/u, "$1")
     .replace(/\s+/g, " ")
@@ -122,4 +124,12 @@ export function spokenText(label: string): string {
   if (SYLLABLE.test(spoken)) return spoken;
   const inside = label.replace(/^[[(\s]+|[\])\s]+$/g, "");
   return SYLLABLE.test(inside) ? inside : "";
+}
+
+/**
+ * A passage as it is read aloud: a dialogue without the names in front of its
+ * lines, which say who is speaking and are not themselves said.
+ */
+export function spokenPassage(korean: string): string {
+  return korean.replace(/^[가-힣]+:[ \t]*/gm, "");
 }

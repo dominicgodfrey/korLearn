@@ -349,7 +349,7 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 			return err
 		}
 		for _, p := range passages {
-			texts = append(texts, p.Korean)
+			texts = append(texts, spokenPassage(p.Korean))
 		}
 
 		exercises, err := db.ChapterExercises(ctx, c.ID)
@@ -429,6 +429,15 @@ func spokenText(label string) string {
 		return inside
 	}
 	return ""
+}
+
+// speakerName is the name in front of a line of dialogue.
+var speakerName = regexp.MustCompile(`(?m)^[가-힣]+:[ \t]*`)
+
+// spokenPassage is a passage as it is read aloud, without the names that say
+// whose line it is. It has to agree with spokenPassage in web/src/answers.ts.
+func spokenPassage(korean string) string {
+	return speakerName.ReplaceAllString(korean, "")
 }
 
 // figureTexts is every Korean label a lesson's figures can play.

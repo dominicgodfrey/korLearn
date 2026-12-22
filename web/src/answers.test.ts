@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { acceptedForms, isCorrect, spokenText, wrongOptions } from "./answers.ts";
+import { acceptedForms, isCorrect, spokenPassage, spokenText, wrongOptions } from "./answers.ts";
 
 const accepts = (entry: string, typed: string) => isCorrect(typed, acceptedForms(entry));
 
@@ -9,6 +9,7 @@ test("differences that are not mistakes", () => {
   for (const typed of ["학생", " 학생 ", "학생.", "학생,", "학생".normalize("NFD")]) {
     assert.ok(isCorrect(typed, ["학생"]), typed);
   }
+  assert.ok(isCorrect("학\u200b생\ufeff", ["학생"]), "invisible marks from a paste");
   assert.ok(isCorrect("K", ["k"]));
   assert.ok(isCorrect("[으막]", ["으막"]));
   assert.ok(!isCorrect("", ["학생"]));
@@ -61,4 +62,9 @@ test("only the word is read aloud", () => {
   assert.equal(spokenText("ㅇ + ㅏ = 아"), "");
   assert.equal(spokenText("ㄱ ㅋ ㄲ"), "");
   assert.equal(spokenText("k"), "");
+});
+
+test("a dialogue is read without its speakers' names", () => {
+  assert.equal(spokenPassage("지민: 이름이 뭐예요?\n케빈: 케빈이에요."), "이름이 뭐예요?\n케빈이에요.");
+  assert.equal(spokenPassage("저는 다니엘이에요."), "저는 다니엘이에요.");
 });

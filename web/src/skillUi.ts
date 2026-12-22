@@ -45,7 +45,9 @@ export function statusText(s: { status: SkillStatus; mastery: number }): string 
 }
 
 export function lessonLabel(s: Skill): string {
-  return s.chapterId == null ? "Across lessons" : `Lesson ${s.lessonNo}`;
+  if (s.chapterId == null) return "Across lessons";
+  // Every book counts from Lesson 1, so the number alone says little.
+  return `${s.book.replace(/^Integrated Korean /, "")} · Lesson ${s.lessonNo}`;
 }
 
 /** Every skill reachable upstream through requires. */

@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { isRouteErrorResponse, Link, NavLink, useRouteError } from "react-router";
+
+import { isSecondClick, useStep } from "../step";
 
 /**
  * The two button styles the app uses, written once. Primary is the one thing
@@ -17,6 +19,60 @@ export const primaryButton = `${primaryLook} px-4 py-2`;
 export const secondaryButton = `${secondaryLook} px-4 py-2`;
 export const primaryButtonTall = `${primaryLook} px-4 py-3`;
 export const secondaryButtonTall = `${secondaryLook} px-4 py-3`;
+
+/**
+ * The primary button that moves a run along, focused as it appears. See
+ * useStep for what counts as a press and what `top` means.
+ */
+export function StepButton({
+  onStep,
+  top,
+  describedBy,
+  className = "",
+  children,
+}: {
+  /** Leave out for a submit button, whose form does the work. */
+  onStep?: () => void;
+  top?: boolean;
+  /** Id of what to read out with the button, when focus skips past it. */
+  describedBy?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const step = useStep<HTMLButtonElement>({ top });
+  return (
+    <button
+      {...step}
+      type={onStep ? "button" : "submit"}
+      aria-describedby={describedBy}
+      onClick={(e) => {
+        if (isSecondClick(e)) e.preventDefault();
+        else onStep?.();
+      }}
+      className={`${primaryButton} ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * Text that mixes the two languages, with each run of Hangul marked Korean:
+ * the marking is what gives it the Hangul font and a Korean voice.
+ */
+export function Mixed({ children }: { children: string }) {
+  return children
+    .split(/((?:~|-)?[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+(?:[/ ][\u3130-\u318f\uac00-\ud7af]+)*)/)
+    .map((part, i) =>
+      i % 2 === 1 ? (
+        <span key={i} lang="ko">
+          {part}
+        </span>
+      ) : (
+        part
+      ),
+    );
+}
 
 /**
  * A typed-answer field. It goes read-only, not disabled, once answered, so
@@ -50,7 +106,7 @@ export function Page({
     <div className="min-h-screen bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       {title !== undefined && <DocTitle page={title} />}
       <header className="border-b border-stone-200 dark:border-stone-800">
-        <div className="mx-auto flex max-w-6xl items-baseline gap-4 px-6 sm:gap-5 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-4 gap-y-1 px-6 sm:gap-x-5 py-4">
           <Link to="/" className="text-lg font-semibold tracking-tight">
             korLearn
           </Link>
@@ -112,10 +168,19 @@ export function Loading({ what }: { what?: string }) {
  * people ("could not list chapters"). A request that never reached the server
  * gets a line saying so instead of the browser's "Failed to fetch".
  */
-export function ErrorBox({ error, title }: { error: unknown; title?: string }) {
+export function ErrorBox({
+  error,
+  title,
+  reload = true,
+}: {
+  error: unknown;
+  title?: string;
+  /** Whether reloading helps. In the middle of a run it would lose the run. */
+  reload?: boolean;
+}) {
   const detail =
     error instanceof TypeError
-      ? "korLearn isn't responding. Check that it's still running, then reload the page."
+      ? `korLearn isn't responding. Check that it's still running${reload ? ", then reload the page" : ""}.`
       : error instanceof Error
         ? error.message
         : String(error);
@@ -130,19 +195,29 @@ export function ErrorBox({ error, title }: { error: unknown; title?: string }) {
   );
 }
 
+/** An answer that has not reached the server, or never will. */
+export function SaveError({ error, className }: { error: unknown; className?: string }) {
+  if (error == null) return null;
+  return (
+    <div className={className}>
+      <ErrorBox error={error} title="Some answers may not have been saved" reload={false} />
+    </div>
+  );
+}
+
 /**
  * The calm version of "that does not exist": what was missing, and the way
  * back to somewhere that does. Used for unknown routes and unknown chapters.
  */
-export function NotFound({ what = "page" }: { what?: "page" | "chapter" }) {
-  const heading = what === "chapter" ? "Chapter not found" : "Page not found";
+export function NotFound({ what = "page" }: { what?: "page" | "lesson" }) {
+  const heading = what === "lesson" ? "Lesson not found" : "Page not found";
   return (
     <div>
       <DocTitle page={heading} />
       <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
       <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
-        {what === "chapter"
-          ? "There's no chapter at this address."
+        {what === "lesson"
+          ? "There's no lesson at this address."
           : "There's nothing at this address."}
       </p>
       <Link to="/" className={`${primaryButton} mt-5`}>
