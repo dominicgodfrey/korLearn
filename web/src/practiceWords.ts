@@ -1,0 +1,36 @@
+import type { PracticeStep } from "./api";
+
+/** "A", "A and B", or "A, B and C". */
+function list(steps: Pick<PracticeStep, "title">[]): string {
+  const titles = steps.map((s) => s.title);
+  const last = titles.pop() ?? "";
+  return titles.length > 0 ? `${titles.join(", ")} and ${last}` : last;
+}
+
+/**
+ * What a practice session is for, in a sentence or two under the title of the
+ * skill it is about: the one asked for when `focused`, else the first.
+ *
+ * The planner's reasons are its own words (see internal/skills/plan.go). What
+ * matters here is only what comes first, and why that is worth doing.
+ */
+export function whyThis(steps: Pick<PracticeStep, "title" | "reason">[], focused: boolean): string {
+  if (focused) {
+    const before = steps.slice(0, -1);
+    if (before.length === 0) return "Every question is about this one.";
+    const what = before.length > 2 ? `${before.length} earlier things` : list(before);
+    return `${what} ${before.length > 1 ? "come" : "comes"} first, because this builds on ${before.length > 1 ? "them" : "it"}.`;
+  }
+  const [first, ...rest] = steps;
+  if (!first) return "";
+  const untried = first.reason === "check";
+  if (rest.length === 0) {
+    return untried
+      ? "You have not tried this yet, and later patterns use it."
+      : "You keep missing this one, so every question is about it.";
+  }
+  const start = untried
+    ? "This comes first, because later patterns use it and you have not tried it yet."
+    : "This comes first, because you keep missing it and later patterns use it.";
+  return `${start} Then ${rest.length > 3 ? `${rest.length} others` : list(rest)}.`;
+}

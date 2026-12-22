@@ -388,7 +388,8 @@ day), and `GET /api/practice[?skill=]` (a practice plan).
   itself; with no skill given, `AutoPlan` drills the diagnosis (each root, then its follow-ups,
   so the session ends by checking whether fixing the root helped). Items per step favour the
   skill's own items, then last-missed, then never-tried, then oldest. Sessions run in mode
-  `skill_practice` and the end screen shows each step's mastery before and after.
+  `skill_practice`; the first screen says in a sentence what comes first and why, and the end
+  screen shows how many of each skill were right and offers another round if any were missed.
 - *Lessons.* The lesson list opens with the single most useful fix ("next up"). Each lesson shows
   its skills with status and the earlier skills it rests on, weakest first.
 

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
 import { acceptedForms, spokenText } from "../answers";
@@ -9,23 +9,24 @@ import {
   type Exercise,
   type PracticeItem,
   type PracticeStep,
-  type SkillMastery,
 } from "../api";
-import { PickedUpNote, SpeakButton, useSpeech } from "../components/Module";
+import { ModuleHeader, SpeakButton, useSpeech } from "../components/Module";
 import {
-  BackLink,
-  DocTitle,
+  Dock,
   ErrorBox,
   Loading,
+  mainButton,
+  Mixed,
   Page,
-  primaryButton,
+  PatternTitle,
+  quietButton,
   SaveError,
-  secondaryButton,
+  Sitting,
+  Stage,
   StepButton,
 } from "../components/Page";
 import { canAsk, PromptExtras } from "../components/PromptExtras";
 import { missLead, TypedAnswer } from "../components/TypedAnswer";
-import { REASON_LABEL, STATUS_COLOR, STATUS_LABEL, pctText, statusText } from "../skillUi";
 import { isSecondClick, useStep } from "../step";
 import {
   practiceCards,
@@ -35,8 +36,12 @@ import {
   type PracticeCard,
   type PracticePlace,
 } from "../place";
-import { findRun, langOf, refreshProgress, useLine, useStopwatch, type Pickup } from "../study";
+import { whyThis } from "../practiceWords";
+import { findRun, refreshProgress, useLine, useStopwatch, type Pickup } from "../study";
 import { Matching } from "./GrammarPage";
+
+/** Where leaving goes: a session is of no one lesson. */
+const PROGRESS = "/progress";
 
 /** A session to run: its steps, and the saved place it goes on from, if any. */
 interface Plan {
@@ -91,7 +96,7 @@ export function PracticePage() {
   const skill = params.get("skill") ?? undefined;
   // Each round is its own plan: "Another round" asks for a fresh one rather
   // than replaying the snapshot just finished.
-  // So does pressing Practice in the header, which leads to this same address.
+  // So does a link that leads to this same address.
   const { key: visit } = useLocation();
   const [again, setAgain] = useState(0);
   const round = `${visit}:${again}`;
@@ -119,33 +124,12 @@ export function PracticePage() {
 
   if (isNotFound(plan.error)) {
     return (
-      <Page title="Skill not found">
-        <h1 className="text-2xl font-semibold tracking-tight">Skill not found</h1>
-        <p className="mt-2 text-sm text-quiet">
-          There&rsquo;s no skill at this address to practice.
-        </p>
-        <Link to="/skills" className={`${primaryButton} mt-5`}>
-          See your skills
-        </Link>
-      </Page>
+      <Notice title="Skill not found">There&rsquo;s no skill at this address to practice.</Notice>
     );
   }
-
-  return (
-    <Page>
-      {!started && plan.isPending && (
-        <>
-          <DocTitle page="Practice" />
-          <Loading what="your practice session" />
-        </>
-      )}
-      {!started && plan.error && (
-        <>
-          <DocTitle page="Practice" />
-          <ErrorBox error={plan.error} title="Your practice session couldn't be planned" />
-        </>
-      )}
-      {started ? (
+  if (started) {
+    return (
+      <Sitting>
         <Run
           key={planKey}
           steps={run.steps}
@@ -153,29 +137,54 @@ export function PracticePage() {
           skill={skill}
           onAgain={() => setAgain((n) => n + 1)}
         />
+      </Sitting>
+    );
+  }
+  if (plan.data && plan.data.steps.length > 0) {
+    return (
+      <Sitting>
+        <Intro
+          steps={plan.data.steps}
+          focused={!!skill}
+          onStart={() => setRun({ ...plan.data, key: planKey })}
+        />
+      </Sitting>
+    );
+  }
+  if (plan.data) {
+    return (
+      <Notice title="Practice">
+        {skill
+          ? "There's nothing to practice for this one yet."
+          : "Nothing needs extra practice right now. Work through a lesson's patterns, and what you keep missing will show up here."}
+      </Notice>
+    );
+  }
+  return (
+    <Page title="Practice">
+      {plan.error ? (
+        <ErrorBox error={plan.error} title="Your practice session couldn't be planned" />
       ) : (
-        plan.data && (
-          <Intro
-            steps={plan.data.steps}
-            focused={!!skill}
-            onStart={() => setRun({ ...plan.data, key: planKey })}
-          />
-        )
+        <Loading what="your practice session" />
       )}
     </Page>
   );
 }
 
-function StatusDot({ status, size = 8 }: { status: SkillMastery["status"]; size?: number }) {
+/** Why there is no session to show, and where to go instead. */
+function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-block shrink-0 rounded-full"
-      style={{ width: size, height: size, background: STATUS_COLOR[status] }}
-    />
+    <Page title={title}>
+      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <p className="mt-3 max-w-[30rem]">{children}</p>
+      <Link to={PROGRESS} className={`${mainButton} mt-8`}>
+        See your progress
+      </Link>
+    </Page>
   );
 }
 
+/** What the session is about, why, and Start. */
 function Intro({
   steps,
   focused,
@@ -185,70 +194,30 @@ function Intro({
   focused: boolean;
   onStart: () => void;
 }) {
-  const total = steps.reduce((n, s) => n + s.items.length, 0);
-  const target = steps[steps.length - 1];
-  if (!target) {
-    return (
-      <>
-        <DocTitle page="Practice" />
-        <h1 className="text-2xl font-semibold tracking-tight">Practice</h1>
-        <p className="mt-3 text-sm text-quiet">
-          {focused
-            ? "There's nothing to drill for this skill yet."
-            : "Nothing is flagged, so there's nothing targeted to practice yet. Work through a lesson's grammar module, and weak spots will show up here."}
-        </p>
-        <Link to="/skills" className={`${secondaryButton} mt-6`}>
-          See your skills
-        </Link>
-      </>
-    );
-  }
-  const heading = focused ? target.title : "Fix the roots first";
+  const total = practiceCards(steps).length;
+  const about = focused ? steps[steps.length - 1]! : steps[0]!;
+  const id = useId();
   return (
     <>
-      <DocTitle page={focused ? `Practice: ${target.title}` : "Practice"} />
-      <div className="flex items-baseline justify-between gap-4">
-        <p className="text-sm text-quiet">
-          {focused ? "Focused practice" : "Your weak spots"}
-        </p>
-        <BackLink to="/skills">Skills</BackLink>
-      </div>
-      <h1 lang={langOf(heading)} className="mt-1 text-2xl font-semibold tracking-tight">
-        {heading}
-      </h1>
-      <p className="mt-2 text-sm text-quiet">
-        {total} {total === 1 ? "item" : "items"}, in this order. Foundations come first, because a
-        miss there makes every later step look worse than it is.
-      </p>
-
-      <ol className="mt-6 divide-y divide-line rounded-xl border border-line bg-paper">
-        {steps.map((s, i) => (
-          <li key={s.skill} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 sm:flex-nowrap">
-            <span className="w-5 text-xs tabular-nums text-quiet">
-              {i + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs text-quiet">
-                {REASON_LABEL[s.reason] ?? s.reason}
-              </p>
-              <p lang={langOf(s.title)} className="font-medium sm:truncate">
-                {s.title}
-              </p>
-            </div>
-            <span className="order-last flex w-full shrink-0 items-center gap-2 pl-9 text-sm sm:order-none sm:w-auto sm:pl-0 text-quiet">
-              <StatusDot status={s.mastery.status} />
-              {statusText(s.mastery)}
-            </span>
-            <span className="w-14 shrink-0 text-right text-xs tabular-nums text-quiet">
-              {s.items.length} {s.items.length === 1 ? "item" : "items"}
-            </span>
-          </li>
-        ))}
-      </ol>
-
-      <StepButton top onStep={onStart}>
-        Start
-      </StepButton>
+      <ModuleHeader title="Practice" to={PROGRESS} done={0} total={total} />
+      <Stage>
+        <div id={id}>
+          <h2>
+            <PatternTitle title={about.title} />
+          </h2>
+          <p className="mx-auto mt-5 max-w-[26rem] text-lg text-balance">
+            <Mixed>{whyThis(steps, focused)}</Mixed>
+          </p>
+          <p className="mt-3 text-quiet">
+            {total} {total === 1 ? "question" : "questions"}
+          </p>
+        </div>
+      </Stage>
+      <Dock>
+        <StepButton top onStep={onStart} describedBy={id}>
+          Start
+        </StepButton>
+      </Dock>
     </>
   );
 }
@@ -285,8 +254,7 @@ function Run({
     );
   }
 
-  const { step, item } = cards[i]!;
-  const s = steps[step]!;
+  const { item } = cards[i]!;
 
   const answer = (correct: boolean, typed: string, graderSaid: boolean) => {
     run.answer({
@@ -303,66 +271,20 @@ function Run({
 
   return (
     <>
-      <DocTitle page="Practice" />
-      <div className="flex items-baseline justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Practice</h1>
-        <BackLink to="/skills">Skills</BackLink>
-      </div>
-      {/* The count under it says the same thing in words. */}
-      <div
-        aria-hidden="true"
-        className="mt-2 h-1 overflow-hidden rounded bg-line"
-      >
-        <div
-          className="h-full bg-quiet transition-[width] duration-300"
-          style={{ width: `${(i / cards.length) * 100}%` }}
-        />
-      </div>
-      <p className="mt-1 text-xs tabular-nums text-quiet">
-        {i + 1} of {cards.length}
-        <PickedUpNote run={run.pickedUp} />
-      </p>
-      <SaveError error={error} className="mt-3" />
-      <StepTrack steps={steps} current={step} />
-
-      <div className="mt-6 rounded-xl border border-line bg-paper p-6">
-        <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-quiet">
-          <StatusDot status={s.mastery.status} size={6} />
-          <span>{REASON_LABEL[s.reason] ?? s.reason}</span>
-          <span aria-hidden="true">·</span>
-          <span lang={langOf(s.title)}>{s.title}</span>
-          {item.payload?.source && <span className="ml-auto">{item.payload.source}</span>}
-        </div>
-        {item.kind === "matching" ? (
-          <Matching key={i} exercise={asExercise(item)} onDone={(ok) => answer(ok, "", ok)} />
-        ) : (
-          <Typed key={i} item={item} onDone={answer} />
-        )}
-      </div>
+      <ModuleHeader
+        title="Practice"
+        to={PROGRESS}
+        done={i}
+        total={cards.length}
+        error={error}
+        pickedUp={run.pickedUp}
+      />
+      {item.kind === "matching" ? (
+        <Matching key={i} exercise={asExercise(item)} onDone={(ok) => answer(ok, "", ok)} />
+      ) : (
+        <Typed key={i} item={item} onDone={answer} />
+      )}
     </>
-  );
-}
-
-function StepTrack({ steps, current }: { steps: PracticeStep[]; current: number }) {
-  return (
-    <ol aria-label="Skills in this session" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-      {steps.map((s, i) => (
-        <li
-          key={s.skill}
-          lang={langOf(s.title)}
-          aria-current={i === current ? "step" : undefined}
-          className={
-            i === current
-              ? "font-medium text-ink"
-              : i < current
-                ? "text-quiet line-through decoration-bar"
-                : "text-quiet"
-          }
-        >
-          {s.title}
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -439,124 +361,94 @@ function Done({
   onAgain: () => void;
 }) {
   const qc = useQueryClient();
-  // undefined while saving and re-reading; null if the new figures could not
-  // be read, in which case the answers are still saved.
-  const [after, setAfter] = useState<Map<string, SkillMastery> | null | undefined>(undefined);
+  const [saved, setSaved] = useState(false);
   // Land on the next step, so leaving or going again is one keypress away.
-  const landing = useStep<HTMLAnchorElement>({ top: true });
+  const landing = useStep<HTMLAnchorElement & HTMLButtonElement>({ top: true });
 
   useEffect(() => {
     let live = true;
-    void (async () => {
-      await finish();
-      await refreshProgress(qc);
-      try {
-        const m = await api.skills();
-        if (live) setAfter(new Map(m.skills.map((s) => [s.id, s.mastery])));
-      } catch {
-        if (live) setAfter(null);
-      }
-    })();
+    void finish().then(() => {
+      if (live) setSaved(true);
+      void refreshProgress(qc);
+    });
     return () => {
       live = false;
     };
   }, [finish, qc]);
 
   const right = results.filter(Boolean).length;
+  const rows = steps.map((s, step) => {
+    const marks = results.filter((_, i) => cards[i]!.step === step);
+    return { ...s, asked: marks.length, right: marks.filter(Boolean).length };
+  });
+  // Missed most first: that is the one another round is for.
+  const missed = rows
+    .filter((r) => r.right < r.asked)
+    .sort((a, b) => a.right / a.asked - b.right / b.asked);
+  const again = missed.length > 0;
+
+  const leave = (look: string) => (
+    <Link
+      {...(again ? {} : landing)}
+      onClick={(e) => isSecondClick(e) && e.preventDefault()}
+      to={PROGRESS}
+      className={look}
+    >
+      See your progress
+    </Link>
+  );
+  const another = (look: string) => (
+    <button
+      type="button"
+      {...(again ? landing : {})}
+      onClick={(e) => !isSecondClick(e) && onAgain()}
+      className={look}
+    >
+      Another round
+    </button>
+  );
+
   return (
     <>
-      <DocTitle page="Practice complete" />
-      <p className="text-sm text-quiet">Session complete</p>
-      <h1 className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">
-        {right} / {cards.length}
-        <span className="sr-only"> right</span>
-      </h1>
-      <SaveError error={error} className="mt-4" />
-
-      <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-quiet">
-        What moved
-      </h2>
-      <p role="status" className="sr-only">
-        {right} / {cards.length} right. {after === undefined ? "Updating your skills…" : after === null ? "" : "Skills updated."}
-      </p>
-      <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-paper">
-        {steps.map((s, step) => {
-          const mine = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.step === step);
-          const ok = mine.filter(({ i }) => results[i]).length;
-          const now = after?.get(s.skill);
-          const before = s.mastery.status !== "untested";
-          const delta = now ? Math.round((now.mastery - s.mastery.mastery) * 100) : 0;
-          return (
-            <li key={s.skill} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5">
-              <div className="min-w-0">
-                <p className="text-xs text-quiet">
-                  {REASON_LABEL[s.reason] ?? s.reason}
-                </p>
-                <Link
-                  to={`/skills?focus=${encodeURIComponent(s.skill)}`}
-                  lang={langOf(s.title)}
-                  className="font-medium hover:underline"
-                >
-                  {s.title}
-                </Link>
-              </div>
-              <span className="ml-auto text-xs tabular-nums text-quiet">
-                {ok}/{mine.length} right
+      <ModuleHeader title="Practice complete" to={PROGRESS} done={cards.length} total={cards.length} />
+      <Stage high>
+        <h2 className="mt-[6dvh] text-3xl font-semibold tracking-tight">
+          {right} of {cards.length} right
+        </h2>
+        <p role="status" className="mt-3 max-w-[26rem] text-lg text-balance">
+          {again ? (
+            <>
+              <Mixed>{missed[0]!.title}</Mixed> gave you the most trouble. Go again while it is
+              fresh.
+            </>
+          ) : (
+            "Nothing missed. You can move on."
+          )}
+        </p>
+        <ul className="mt-8 w-full border-t border-line text-left">
+          {rows.map((r) => (
+            <li
+              key={r.skill}
+              className="flex min-h-14 items-center justify-between gap-4 border-b border-line py-2"
+            >
+              <span className="min-w-0 text-lg">
+                <Mixed>{r.title}</Mixed>
               </span>
-              <span className="w-44 shrink-0 text-right text-sm tabular-nums">
-                {now ? (
-                  <>
-                    {/* A skill with nothing behind it has no figure to start
-                        from; the 50% it is held at is only an assumption. */}
-                    <span className="text-quiet">
-                      {before ? pctText(s.mastery.mastery) : STATUS_LABEL.untested} →{" "}
-                    </span>
-                    <span className="font-medium">{pctText(now.mastery)}</span>
-                    {before && delta !== 0 && (
-                      <span
-                        className={
-                          delta > 0
-                            ? "ml-2 text-good"
-                            : "ml-2 text-bad"
-                        }
-                      >
-                        {delta > 0 ? "+" : "−"}
-                        {Math.abs(delta)}
-                      </span>
-                    )}
-                    <span className="ml-2 text-xs text-quiet">
-                      {STATUS_LABEL[now.status]}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-quiet">
-                    {after === undefined ? "…" : pctText(s.mastery.mastery)}
-                  </span>
-                )}
+              <span className="shrink-0 tabular-nums text-quiet">
+                {r.right} of {r.asked} right
               </span>
             </li>
-          );
-        })}
-      </ul>
-      {after === null && error == null && (
-        <p className="mt-2 text-sm text-quiet">
-          Your answers are saved. The new figures will show on the Skills page.
+          ))}
+        </ul>
+        <p className="mt-3 text-sm text-quiet">
+          {!saved ? "Saving…" : error == null ? "Your answers are saved." : ""}
         </p>
-      )}
-
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Link
-          {...landing}
-          onClick={(e) => isSecondClick(e) && e.preventDefault()}
-          to="/skills"
-          className={primaryButton}
-        >
-          See your skills
-        </Link>
-        <button type="button" onClick={onAgain} className={secondaryButton}>
-          Another round
-        </button>
-      </div>
+        <SaveError error={error} className="mt-3" />
+      </Stage>
+      <Dock>
+        {again ? another(mainButton) : leave(mainButton)}
+        {again ? leave(quietButton) : another(quietButton)}
+      </Dock>
     </>
   );
 }

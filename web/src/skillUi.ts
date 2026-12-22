@@ -27,14 +27,6 @@ export const KIND_LABEL: Record<Skill["kind"], string> = {
   script: "Hangul",
 };
 
-export const REASON_LABEL: Record<string, string> = {
-  foundation: "Foundation",
-  target: "Focus",
-  "weak spot": "Root cause",
-  check: "Check",
-  "follow-up": "Follow-up",
-};
-
 export function pctText(v: number): string {
   return `${Math.round(v * 100)}%`;
 }
