@@ -370,20 +370,22 @@ held and not just the label, so the screen never shows "Shaky · 95%". Three rig
 enough, as they always were; a test checks that one perfect run of the lessons makes every public
 skill solid, script skills included. A skill whose items are all matching can never be solid. Buckets: untested (evidence < 0.9, so one full answer counts until it has faded a little), weak (< 0.6), shaky (< 0.8), solid.
 
-**Diagnosis.** For each weak skill, look upstream through `requires`. Only the most upstream weak
+**Diagnosis.** For each weak skill, look upstream through `requires`, as far as the nearest solid
+skill: what is under something you get right is not why the thing above it fails. Only the most upstream weak
 or shaky skills become findings ("root"), each listing the weak skills it likely explains. Untested
 prerequisites of a root become "probe" findings: a suggestion to check, never an assumption. Shaky
 skills with nothing failing below them are ordinary learning and are not flagged.
 
 **Surface.** `GET /api/skills` (graph + mastery + diagnosis), `GET /api/skills/{id}/items` (each
 item with the learner's record on it), `GET /api/skills/{id}/history` (mastery replayed day by
-day), and `GET /api/practice[?skill=]` (a practice plan).
+day; no screen reads it at the moment), and `GET /api/practice[?skill=]` (a practice plan).
 
-- *Skills page.* A status summary, the top root causes as "start here" cards, and a layered graph
-  (foundations left, what builds on them right) with three views: your gaps plus their direct
-  prerequisites, one skill's lineage (everything upstream and downstream of it), or everything.
-  Hovering traces a skill's line. A side panel shows the mastery history chart, what it is built
-  on and unlocks, and every tagged item with the learner's record.
+- *Progress.* What the learner can read, write, say and hear, as words and patterns
+  (`GET /api/stats/can`; `internal/stats/can.go` says what counts), at most three root causes, and
+  the days practiced lately. Counts of first tries, never a percentage.
+- *All patterns and words.* Every skill by lesson with its state in words. Here and on Progress a
+  row opens to a short written chain (what the skill rests on, the skill, what uses it), which
+  replaced a drawn graph: that was wider than any screen and cut its labels short.
 - *Targeted practice.* `skills.PlanFor` orders a skill's non-solid ancestors before the skill
   itself; with no skill given, `AutoPlan` drills the diagnosis (each root, then its follow-ups,
   so the session ends by checking whether fixing the root helped). Items per step favour the
@@ -405,7 +407,8 @@ exercise can point at one with `payload.figure` to be answered from it (a campus
 words, a family tree for kinship terms) or carry `payload.speak` for listen-and-write items. Audio
 uses the TTS sidecar when it runs and the browser's Korean voice otherwise.
 
-**Practice planning, revised.** `PlanFor` drills weak and shaky ancestors at any depth but only
+**Practice planning, revised.** `PlanFor` drills weak and shaky ancestors as deep as the diagnosis
+looks but only
 checks untested *direct* prerequisites (two at most); the target's items are reserved before
 foundations share the rest of the 20. Without that, a Beginning 1 skill spent the whole session on
 untested Hangul.

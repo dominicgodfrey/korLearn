@@ -38,6 +38,7 @@ src/
   modules.ts        the five study modules, in flow order
   place.ts          where a run stands, and picking it up in a changed lesson
   writer.ts         sends one run's answers and places, in order
+  skillUi.ts        how a skill is going, in words, and what it hangs together with
   study.ts          the hooks a run is built on: useRun, useLine, usePickup
   answers.ts        whether a typed answer is right
   mistakes.ts       what is different when it is nearly right
@@ -58,7 +59,8 @@ conversation is still marked "Coming soon".
 
 ```
 /                            chapter list
-/progress                    dashboard: grades, heatmap, trouble spots
+/progress                    what you can do now, what to fix next, days practiced
+/skills                      every pattern and word set by lesson, and why each stands where it does
 /chapters/:id                chapter hub: intro, counts, module tiles
 /chapters/:id/words          the word list (reference — records nothing)
 /chapters/:id/flashcards     flip, in whichever direction you choose
