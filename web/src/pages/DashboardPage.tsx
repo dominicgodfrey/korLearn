@@ -1,221 +1,150 @@
-import { useQueries } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
 
-import { api, type CalendarDay, type WeakItem } from "../api";
-import { Heatmap, heatmapStart, isoDay, pct } from "../components/Charts";
-import { ErrorBox, Loading, Mixed, Page } from "../components/Page";
+import { api, type CanItem } from "../api";
+import { calendarStart, isoDay, PracticeDays } from "../components/Charts";
+import { ErrorBox, Loading, mainButton, Mixed, Page, quietButton } from "../components/Page";
+import { SkillList } from "../components/SkillList";
+import { gaps } from "../skillUi";
 import { hasHangul } from "../study";
 
-const WEEKS = 26;
+/** How far back "lately" goes, in weeks. */
+const WEEKS = 4;
+/** Words shown before asking for the rest. */
+const HANDFUL = 6;
+/** More than this many things to fix is a list to feel bad about, not a plan. */
+const GAPS = 3;
 
+/**
+ * Progress: what you can do now, what is worth fixing next and why, and the
+ * days you practiced. In words and counts; there is no score to chase here.
+ */
 export function DashboardPage() {
-  // From the first square the heatmap draws, so no square claims "no practice"
-  // for a day that was never asked about.
-  const from = isoDay(heatmapStart(WEEKS));
+  const from = isoDay(calendarStart(WEEKS));
+  const can = useQuery({ queryKey: ["can"], queryFn: api.can });
+  const map = useQuery({ queryKey: ["skills"], queryFn: api.skills });
+  const calendar = useQuery({ queryKey: ["calendar", from], queryFn: () => api.calendar(from) });
 
-  const [grades, calendar, weak, grammar] = useQueries({
-    queries: [
-      { queryKey: ["grades"], queryFn: api.chapterGrades },
-      { queryKey: ["calendar", from], queryFn: () => api.calendar(from) },
-      { queryKey: ["weak"], queryFn: () => api.weakItems(10) },
-      { queryKey: ["weakGrammar"], queryFn: () => api.weakGrammar(10) },
-    ],
-  });
+  // The gap that is open: the first, until one is pressed. null is none.
+  const [open, setOpen] = useState<string | null | undefined>(undefined);
 
-  const error = grades.error ?? calendar.error ?? weak.error ?? grammar.error;
+  const error = can.error ?? map.error ?? calendar.error;
+  // Shown together, so nothing already being read is pushed down.
+  const ready = can.data && map.data && calendar.data;
+  const abilities = can.data && [
+    { name: "Read", items: can.data.read },
+    { name: "Write", items: can.data.write },
+    { name: "Say", items: can.data.say },
+    { name: "Hear", items: can.data.hear },
+  ];
+  const nothing = abilities?.every((a) => a.items.length === 0);
+  const worst = map.data ? gaps(map.data).slice(0, GAPS) : [];
+  const tried = map.data?.skills.some((s) => s.mastery.attempts > 0) || calendar.data?.length !== 0;
 
-  // Only items with at least one miss are trouble. The server filters too;
-  // this keeps a perfect item off the list if it ever sends one.
-  const trouble = weak.data?.filter((w) => w.accuracy < 1);
-
-  // A fresh database: say where to start instead of leaving a wall of zeros
-  // to explain itself.
-  const first = grades.data?.[0];
-  // Practice rounds and unfinished runs close no chapter session but are on the
-  // calendar, so both have to be empty.
-  const fresh =
-    grades.data !== undefined &&
-    calendar.data?.length === 0 &&
-    grades.data.every((g) => g.sessions === 0);
+  if (ready && nothing && !tried) return <Fresh />;
 
   return (
     <Page title="Progress">
-      <h1 className="mb-1 text-2xl font-semibold tracking-tight">Progress</h1>
-      <p className="mb-6 text-sm text-quiet">
-        Everything here is first-try accuracy, derived from your answer history. Re-drilling
-        an item inside a session never changes it.
-      </p>
+      <h1 className="text-4xl font-semibold leading-tight tracking-tight">You can now</h1>
 
-      {error && <ErrorBox error={error} title="Progress couldn't be loaded" />}
-      {grades.isPending && <Loading what="progress" />}
-
-      {fresh && first && (
-        <p className="mb-6 rounded-lg border border-line bg-paper px-4 py-3 text-sm text-quiet">
-          Nothing studied yet. Start with{" "}
-          <Link
-            to={`/chapters/${first.chapterId}`}
-            className="font-medium text-ink underline decoration-bar underline-offset-4 hover:decoration-ink"
-          >
-            {first.title}
-          </Link>{" "}
-          and your progress will show up here.
-        </p>
+      {error && (
+        <div className="mt-6">
+          <ErrorBox error={error} title="Progress couldn't be loaded" />
+        </div>
+      )}
+      {!error && !ready && (
+        <div className="mt-6">
+          <Loading what="progress" />
+        </div>
       )}
 
-      {calendar.data && <Totals days={calendar.data} />}
-
-      {grades.data && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-quiet">
-            Lessons
-          </h2>
-          {grades.data.length === 0 ? (
-            <Empty>No lessons yet.</Empty>
+      {ready && (
+        <>
+          {nothing ? (
+            <p className="mt-4 text-quiet">Words and patterns show up here once you get them right on the first try.</p>
           ) : (
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-line text-xs uppercase tracking-wide text-quiet">
-                  <th className="py-2 pr-4 font-medium">Lesson</th>
-                  <th className="py-2 pr-4 text-right font-medium">Sessions</th>
-                  <th className="py-2 pr-4 text-right font-medium">Average</th>
-                  <th className="py-2 text-right font-medium">Best</th>
-                </tr>
-              </thead>
-              <tbody>
-                {grades.data.map((g, i) => (
-                  <tr
-                    key={g.chapterId}
-                    className="border-b border-line last:border-0"
-                  >
-                    <td className="py-2 pr-4">
-                      <Link to={`/chapters/${g.chapterId}`} className="hover:underline">
-                        <span className="mr-2 text-xs tabular-nums text-quiet">
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
-                        <Mixed>{g.title}</Mixed>
-                      </Link>
-                    </td>
-                    <td className="py-2 pr-4 text-right tabular-nums text-quiet">
-                      {g.sessions}
-                    </td>
-                    <td className="py-2 pr-4 text-right tabular-nums">{pct(g.averageScore)}</td>
-                    <td className="py-2 text-right tabular-nums">{pct(g.bestScore)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <dl className="mt-4 border-b border-line">
+              {abilities!.map((a) => a.items.length > 0 && <Ability key={a.name} {...a} />)}
+            </dl>
           )}
-        </section>
-      )}
 
-      {calendar.data && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-quiet">
-            Last {WEEKS} weeks
-          </h2>
-          <Heatmap days={calendar.data} weeks={WEEKS} />
-          <p className="mt-2 text-xs text-quiet">
-            Each square is a day. Darker squares mean more answers that day.
-          </p>
-        </section>
-      )}
-
-      {trouble && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-quiet">
-            Trouble spots
-          </h2>
-          {trouble.length === 0 ? (
-            <Empty>
-              {fresh
-                ? "Nothing yet. This fills in once you have answered a few things."
-                : "Nothing missed so far."}
-            </Empty>
+          <h2 className="mt-9 text-xl font-semibold">Worth fixing next</h2>
+          {worst.length === 0 ? (
+            <p className="mt-2 text-quiet">Nothing right now.</p>
           ) : (
-            <ul className="space-y-1 text-sm">
-              {trouble.map((w) => (
-                <li
-                  key={`${w.itemType}-${w.itemId}`}
-                  className="flex flex-wrap items-baseline gap-x-3 border-b border-line py-1.5 last:border-0"
-                >
-                  <span lang={hasHangul(w.label) ? "ko" : undefined} className="text-base">
-                    {w.label}
-                  </span>
-                  <span className="text-xs text-quiet">{kind(w)}</span>
-                  <span className="ml-auto shrink-0 tabular-nums text-quiet">
-                    {w.correct}/{w.attempts} · {pct(w.accuracy)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-3">
+              <SkillList
+                gaps
+                rows={worst}
+                map={map.data!}
+                open={open === undefined ? worst[0]!.id : open}
+                onOpen={setOpen}
+              />
+            </div>
           )}
-        </section>
-      )}
+          <Link to="/skills" className={`${quietButton} -ml-1 mt-2 self-start`}>
+            All patterns and words
+          </Link>
 
-      {grammar.data && grammar.data.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-quiet">
-            Grammar points
-          </h2>
-          <ul className="space-y-1 text-sm">
-            {grammar.data.map((p) => (
-              <li
-                key={p.grammarPointId}
-                className="flex items-baseline gap-3 border-b border-line py-1.5 last:border-0"
-              >
-                <span lang={hasHangul(p.title) ? "ko" : undefined} className="text-base">
-                  {p.title}
-                </span>
-                <span className="ml-auto shrink-0 tabular-nums text-quiet">
-                  {p.correct}/{p.attempts} · {pct(p.accuracy)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+          <h2 className="mb-2 mt-9 text-xl font-semibold">Lately</h2>
+          <PracticeDays days={calendar.data!} weeks={WEEKS} />
+        </>
       )}
     </Page>
   );
 }
 
-/** The three numbers worth reading before anything else. */
-function Totals({ days }: { days: CalendarDay[] }) {
-  const attempts = days.reduce((n, d) => n + d.attempts, 0);
-  const items = days.reduce((n, d) => n + d.items, 0);
-  const correct = days.reduce((n, d) => n + d.correct, 0);
-  const sessions = days.reduce((n, d) => n + d.newSessions, 0);
-
+/** One thing you can do, as the words and patterns you can do it with. */
+function Ability({ name, items }: { name: string; items: CanItem[] }) {
+  const [all, setAll] = useState(false);
+  const fresh = items.filter((i) => i.new).length;
+  const shown = all ? items : items.slice(0, HANDFUL);
   return (
-    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-      <Stat label="Days practiced" value={String(days.length)} />
-      <Stat label="Sessions" value={String(sessions)} />
-      <Stat label="Answers" value={String(attempts)} />
-      <Stat label="First try" value={items === 0 ? "—" : pct(correct / items)} />
-    </dl>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-line bg-paper px-4 py-3">
-      <dt className="text-xs uppercase tracking-wide text-quiet">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
+    <div className="grid grid-cols-[4rem_1fr] items-baseline border-t border-line py-3">
+      <dt className="text-quiet">{name}</dt>
+      <dd>
+        <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-2xl font-medium leading-snug">
+          {shown.map((i) => (
+            // A name in English gives way to the Korean around it.
+            <li key={i.text} className={hasHangul(i.text) ? undefined : "text-lg"}>
+              <Mixed>{i.text}</Mixed>
+            </li>
+          ))}
+        </ul>
+        {(fresh > 0 || items.length > HANDFUL) && (
+          <p className="flex flex-wrap items-center gap-x-4 text-sm text-quiet">
+            {fresh > 0 && <span className="py-1">{fresh} new today</span>}
+            {items.length > HANDFUL && (
+              <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={quietButton}>
+                {all ? "Show fewer" : `Show all ${items.length}`}
+              </button>
+            )}
+          </p>
+        )}
+      </dd>
     </div>
   );
 }
 
-function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-quiet">{children}</p>;
-}
-
-function kind(w: WeakItem): string {
-  switch (w.itemType) {
-    case "vocab":
-      return "word";
-    case "exercise":
-      return "exercise";
-    case "passage_question":
-      return "question";
-  }
+/** Before any practice: where to start, instead of empty lists. */
+function Fresh() {
+  const chapters = useQuery({ queryKey: ["chapters"], queryFn: api.chapters });
+  const first = chapters.data?.[0];
+  return (
+    <Page title="Progress">
+      <h1 className="text-4xl font-semibold leading-tight tracking-tight">Progress</h1>
+      {chapters.data && !first && <p className="mt-4 text-quiet">No lessons yet.</p>}
+      {first && (
+        <>
+          <p className="mt-4 text-lg">
+            Nothing studied yet. Start with <Mixed>{first.title}</Mixed> and your progress will show up here.
+          </p>
+          <Link to={`/chapters/${first.id}`} className={`${mainButton} mt-8`}>
+            Start
+          </Link>
+        </>
+      )}
+    </Page>
+  );
 }

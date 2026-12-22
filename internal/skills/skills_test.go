@@ -402,3 +402,46 @@ func TestEveryStepOfAWordIsEvidence(t *testing.T) {
 		t.Errorf("got %+v, want 1 right out of 2", e)
 	}
 }
+
+// The plain counts are what the screens read out, so a miss shared between
+// skills is a whole miss for each of them.
+func TestMissesArePlainCounts(t *testing.T) {
+	tags := map[ItemRef][]string{{ItemExercise, 1}: {"a", "b"}, {ItemExercise, 2}: {"b"}}
+	est := Mastery([]Attempt{
+		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: false, At: now},
+		{ItemType: ItemExercise, ItemID: 1, Stage: "typed", Correct: true, At: now},
+		{ItemType: ItemExercise, ItemID: 2, Stage: "typed", Correct: false, At: now},
+	}, tags, now)
+	if a := est["a"]; a.Misses != 1 || a.Attempts != 2 {
+		t.Errorf("a missed %d of %d, want 1 of 2", a.Misses, a.Attempts)
+	}
+	if b := est["b"]; b.Misses != 2 || b.Attempts != 3 {
+		t.Errorf("b missed %d of %d, want 2 of 3", b.Misses, b.Attempts)
+	}
+}
+
+// A chain vowels → finals → linking with the finals solid: a slip with the
+// vowels cannot be why linking fails, so linking is the thing to fix.
+func TestSolidSkillEndsTheSearchForACause(t *testing.T) {
+	g := FromStored([]Skill{
+		{ID: "vowels"}, {ID: "finals", Requires: []string{"vowels"}}, {ID: "linking", Requires: []string{"finals"}},
+	}, nil)
+	est := map[string]Estimate{
+		"vowels":  {Skill: "vowels", Status: StatusShaky, Mastery: 0.7, Attempts: 9, Misses: 2},
+		"finals":  {Skill: "finals", Status: StatusSolid, Mastery: 0.9, Attempts: 9},
+		"linking": {Skill: "linking", Status: StatusWeak, Mastery: 0.3, Attempts: 6, Misses: 4},
+	}
+	fs := Diagnose(g, est)
+	if len(fs) != 1 || fs[0].Skill.Skill != "linking" {
+		t.Errorf("findings = %+v, want linking alone", fs)
+	}
+	if steps := PlanFor(g, est, "linking"); len(steps) != 1 {
+		t.Errorf("plan = %+v, want linking alone", steps)
+	}
+
+	// With the finals shaky too, the trouble does go all the way down.
+	est["finals"] = Estimate{Skill: "finals", Status: StatusShaky, Mastery: 0.7, Attempts: 9, Misses: 2}
+	if fs := Diagnose(g, est); len(fs) != 1 || fs[0].Skill.Skill != "vowels" {
+		t.Errorf("findings = %+v, want vowels alone", fs)
+	}
+}

@@ -43,6 +43,7 @@ src/
   audio.ts          every sound the app makes, one at a time
   place.ts          where a run stands, and picking it up in a changed lesson
   writer.ts         sends one run's answers and places, in order
+  skillUi.ts        how a skill is going, in words, and what it hangs together with
   study.ts          the hooks a run is built on: useRun, useLine, usePickup
   answers.ts        whether a typed answer is right
   mistakes.ts       what is different when it is nearly right, and what is a slip
@@ -66,7 +67,8 @@ has no screen yet, so it is not listed.
 /                            Today: the words due, then the next step of the lesson
 /review                      those words, typed; ?short for at most eight
 /lessons                     the lessons, by book, and how far each is done
-/progress                    dashboard: grades, heatmap, trouble spots
+/progress                    what you can do now, what to fix next, days practiced
+/skills                      every pattern and word set by lesson, and why each stands where it does
 /chapters/:id                one lesson: its steps, then its charts to look things up in
 /chapters/:id/words          the word list (reference, records nothing)
 /chapters/:id/listen         hear a sound and pick it out (Hangul lessons)
