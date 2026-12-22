@@ -45,7 +45,8 @@ func TestSessionFlow(t *testing.T) {
 		t.Fatalf("create session status = %d, want 201", code)
 	}
 
-	// First item missed then corrected, second right first time: 0.5.
+	// The first item is picked wrong and then typed right, which is half of it.
+	// The second is right first time: 0.75.
 	attempts := []string{
 		`{"sessionId":%d,"itemType":"vocab","itemId":` + strconv.FormatInt(vocab[0].ID, 10) + `,"stage":"mc","correct":false,"originalCorrect":false,"userAnswer":"wrong","rubric":null,"elapsedMs":1200}`,
 		`{"sessionId":%d,"itemType":"vocab","itemId":` + strconv.FormatInt(vocab[0].ID, 10) + `,"stage":"typed","correct":true,"originalCorrect":true,"userAnswer":"하나","rubric":null,"elapsedMs":900}`,
@@ -63,8 +64,8 @@ func TestSessionFlow(t *testing.T) {
 	if code := post(t, srv, path, "", &result); code != http.StatusOK {
 		t.Fatalf("end session status = %d, want 200", code)
 	}
-	if result.Score == nil || *result.Score != 0.5 {
-		t.Errorf("score = %v, want 0.5", result.Score)
+	if result.Score == nil || *result.Score != 0.75 {
+		t.Errorf("score = %v, want 0.75", result.Score)
 	}
 	if result.EndedAt == "" {
 		t.Error("endedAt is empty")

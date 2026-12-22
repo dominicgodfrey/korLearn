@@ -236,27 +236,20 @@ func (db *DB) OpenSession(ctx context.Context) (int64, error) {
 	return id, err
 }
 
-// sessionScoreSQL is the single definition of what a score means, so no other
-// query can drift from it.
+// sessionScoreSQL is a session's score: the mean over its items of how each one
+// went on the first try at each step. Picking a word's meaning and typing the
+// word are two steps, so a word picked right and misspelled scores a half.
 //
-// A session scores the share of distinct items answered correctly on the FIRST
-// attempt. That measures what was known walking in, and stays comparable
-// between sessions regardless of how much re-drilling happened afterward — in
-// mastery mode you repeat an item until it is right, so counting every attempt
-// would punish thoroughness and counting final state would always be ~100%.
+// First tries measure what was known walking in, and stay comparable between
+// sessions regardless of how much re-drilling happened afterward — in mastery
+// mode you repeat an item until it is right, so counting every attempt would
+// punish thoroughness and counting final state would always be ~100%.
 //
-// It reads correct rather than original_correct: a manual override is the
-// user's final say, and original_correct remains for auditing how often it is
-// used. AVG returns NULL for a session with no attempts, which is stored as
-// NULL rather than zero — nothing attempted is not the same as nothing right.
-const sessionScoreSQL = `
-	WITH firsts AS (
-		SELECT MIN(id) AS id
-		FROM attempts
-		WHERE session_id = ?
-		GROUP BY item_type, item_id
-	)
-	SELECT AVG(a.correct) FROM attempts a JOIN firsts f ON a.id = f.id`
+// What a first try is, and what an item's result is, are defined once, by the
+// views in migration 008 that every figure in the app reads. AVG returns NULL
+// for a session with no attempts, which is stored as NULL rather than zero —
+// nothing attempted is not the same as nothing right.
+const sessionScoreSQL = `SELECT AVG(result) FROM item_results WHERE session_id = ?`
 
 type SessionResult struct {
 	ID      int64    `json:"id"`

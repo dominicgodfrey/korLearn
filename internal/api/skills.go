@@ -43,7 +43,7 @@ func (s *Server) skillState(ctx context.Context, now time.Time) (SkillMap, *skil
 	if err != nil {
 		return SkillMap{}, nil, nil, err
 	}
-	attempts, err := s.db.FirstAttempts(ctx)
+	attempts, err := s.db.FirstTries(ctx)
 	if err != nil {
 		return SkillMap{}, nil, nil, err
 	}
@@ -261,7 +261,7 @@ func (s *Server) skillHistory(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read tags", err)
 		return
 	}
-	attempts, err := s.db.FirstAttempts(r.Context())
+	attempts, err := s.db.FirstTries(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read attempts", err)
 		return

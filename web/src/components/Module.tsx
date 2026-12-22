@@ -135,7 +135,7 @@ export function ModuleDone({
         {result?.score != null && (
           <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">
             Scored <span className="font-semibold">{Math.round(result.score * 100)}%</span>, the
-            share of items you got right on the first try.
+            share of first tries you got right.
           </p>
         )}
         {result != null && result.score == null && (

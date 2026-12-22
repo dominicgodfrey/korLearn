@@ -47,7 +47,7 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
   // Every write goes on the end of this chain, so attempts reach the server in
   // the order they were made and the last one has landed before the session
   // ends. Firing them in parallel loses the final answer to a race with
-  // endSession, and scrambles the row ids that MIN(id) reads as "first try".
+  // endSession, and scrambles the row order that decides which was the first try.
   const chain = useRef<Promise<unknown>>(Promise.resolve());
 
   const persist = useCallback(async <T,>(send: () => Promise<T>): Promise<T> => {

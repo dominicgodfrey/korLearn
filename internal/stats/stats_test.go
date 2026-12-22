@@ -570,3 +570,134 @@ func TestCalendarBucketsByLocalDay(t *testing.T) {
 		t.Errorf("range 2026-03-10 = %+v, want just that day", days)
 	}
 }
+
+// learn runs Learn vocabulary with every word picked right, misspelled once and
+// then drilled until right. finish leaves it open or closes it.
+func (f *fixture) learn(finish bool) *float64 {
+	f.t.Helper()
+	ctx := context.Background()
+	id, err := f.db.CreateSession(ctx, &f.chapter, store.ModeVocabLearn)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	for _, step := range []struct {
+		stage   string
+		correct bool
+	}{{store.StageMC, true}, {store.StageTyped, false}, {store.StageMC, true}, {store.StageTyped, true}} {
+		for _, word := range f.vocab {
+			if _, err := f.db.RecordAttempt(ctx, store.Attempt{
+				SessionID: id, ItemType: store.ItemVocab, ItemID: word,
+				Stage: step.stage, Correct: step.correct, OriginalCorrect: step.correct,
+			}); err != nil {
+				f.t.Fatal(err)
+			}
+		}
+	}
+	if !finish {
+		return nil
+	}
+	res, err := f.db.EndSession(ctx, id)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return res.Score
+}
+
+// The end screen shows the stored score. Every place the dashboard reports the
+// same run has to say the same thing.
+func TestMisspellingEveryWordReadsHalfEverywhere(t *testing.T) {
+	f := newFixture(t, "하나", "둘")
+	ctx := context.Background()
+	score := f.learn(true)
+	if score == nil || *score != 0.5 {
+		t.Fatalf("score = %v, want 0.5", score)
+	}
+
+	grades, err := f.stats.ChapterGrades(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *grades[0].AverageScore != *score || *grades[0].BestScore != *score {
+		t.Errorf("average %v, best %v; want %v", *grades[0].AverageScore, *grades[0].BestScore, *score)
+	}
+	trend, err := f.stats.ChapterTrend(ctx, f.chapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(trend) != 1 || trend[0].Score != *score {
+		t.Errorf("trend = %+v, want one point at %v", trend, *score)
+	}
+	days, err := f.stats.Calendar(ctx, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := days[0]; d.Items != 2 || d.Correct != 1 || d.Accuracy != *score || d.Attempts != 8 {
+		t.Errorf("day = %+v, want 8 answers on 2 items, half right", d)
+	}
+	weak, err := f.stats.WeakItems(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(weak) != 2 {
+		t.Fatalf("%d weak items, want both misspelled words", len(weak))
+	}
+	for _, w := range weak {
+		if w.Attempts != 2 || w.Correct != 1 || w.Accuracy != *score || w.LastMissedAt == nil {
+			t.Errorf("weak item = %+v, want 1 of 2", w)
+		}
+	}
+}
+
+// A day is scored like a session: each item counts the same, however many steps
+// of it were reached.
+func TestCalendarScoresLikeASession(t *testing.T) {
+	f := newFixture(t, "하나", "둘")
+	ctx := context.Background()
+	id, err := f.db.CreateSession(ctx, &f.chapter, store.ModeVocabLearn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []store.Attempt{
+		{ItemID: f.vocab[0], Stage: store.StageMC},
+		{ItemID: f.vocab[0], Stage: store.StageTyped},
+		{ItemID: f.vocab[1], Stage: store.StageMC, Correct: true, OriginalCorrect: true},
+	} {
+		a.SessionID, a.ItemType = id, store.ItemVocab
+		if _, err := f.db.RecordAttempt(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := f.db.EndSession(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	days, err := f.stats.Calendar(ctx, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *res.Score != 0.5 || days[0].Accuracy != *res.Score {
+		t.Errorf("session scored %v, its day %v; want 0.5 for both", *res.Score, days[0].Accuracy)
+	}
+}
+
+// A run left open has no score, but its misses were still misses.
+func TestUnfinishedRunCountsItsMissesNotItsScore(t *testing.T) {
+	f := newFixture(t, "하나")
+	ctx := context.Background()
+	f.learn(false)
+
+	grades, err := f.stats.ChapterGrades(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if grades[0].Sessions != 0 || grades[0].AverageScore != nil {
+		t.Errorf("grade = %+v, want none from an open session", grades[0])
+	}
+	weak, err := f.stats.WeakItems(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(weak) != 1 || weak[0].Correct != 1 || weak[0].Attempts != 2 {
+		t.Errorf("weak items = %+v, want the misspelled word at 1 of 2", weak)
+	}
+}

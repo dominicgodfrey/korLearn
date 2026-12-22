@@ -10,12 +10,14 @@ import (
 // review, it belongs to no chapter.
 const ModeSkillPractice = "skill_practice"
 
-// ItemRecord is how an item has gone, on the first-attempt-per-session basis
-// every other figure uses.
+// ItemRecord is how an item has gone, counted in first tries like every other
+// figure.
 type ItemRecord struct {
 	Attempts int `json:"attempts"`
 	Correct  int `json:"correct"`
-	// LastCorrect is null for an item never attempted.
+	// LastCorrect is whether the latest session with the item got every step
+	// right first try, so a word picked right but misspelled reads as missed.
+	// Null for an item never attempted.
 	LastCorrect *bool   `json:"lastCorrect"`
 	LastAt      *string `json:"lastAt"`
 }
@@ -35,19 +37,18 @@ type PracticeItem struct {
 	Record    ItemRecord      `json:"record"`
 }
 
-// firstAttemptsByItem aggregates first attempts per (item_type, item_id).
-const firstAttemptsByItem = `
+// itemRecords adds up each item's results over every session. SQLite takes a
+// bare column beside MAX from the row that holds the maximum, so last_ok is
+// about the latest session.
+const itemRecords = `
 	stats AS (
-		SELECT a.item_type, a.item_id,
-		       COUNT(*) AS n,
-		       SUM(a.correct) AS ok,
-		       MAX(a.id) AS last_id
-		FROM attempts a
-		JOIN (
-			SELECT session_id, item_type, item_id, MIN(id) AS id
-			FROM attempts GROUP BY session_id, item_type, item_id
-		) f ON a.id = f.id
-		GROUP BY a.item_type, a.item_id
+		SELECT item_type, item_id,
+		       SUM(tries) AS n,
+		       SUM(correct) AS ok,
+		       MAX(last_id) AS last_id,
+		       correct = tries AS last_ok
+		FROM item_results
+		GROUP BY item_type, item_id
 	)`
 
 // SkillPracticeItems returns every live exercise and vocab item tagged with a
@@ -55,7 +56,7 @@ const firstAttemptsByItem = `
 // passage and a grader, and the comprehension module already does that.
 func (db *DB) SkillPracticeItems(ctx context.Context, slug string) ([]PracticeItem, error) {
 	rows, err := db.QueryContext(ctx, `
-		WITH `+firstAttemptsByItem+`
+		WITH `+itemRecords+`
 		SELECT i.item_type, i.item_id, i.rank = 0,
 		       COALESCE(e.chapter_id, v.chapter_id),
 		       COALESCE(e.kind, 'recall'),
@@ -63,7 +64,7 @@ func (db *DB) SkillPracticeItems(ctx context.Context, slug string) ([]PracticeIt
 		       COALESCE(e.answer_json, json_array(v.korean)),
 		       COALESCE(e.payload_json, ''),
 		       COALESCE(st.n, 0), COALESCE(st.ok, 0),
-		       la.correct, la.created_at
+		       st.last_ok, la.created_at
 		FROM item_skills i
 		JOIN skills s ON s.id = i.skill_id
 		LEFT JOIN exercises e ON i.item_type = 'exercise' AND e.id = i.item_id AND e.retired_at IS NULL

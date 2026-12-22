@@ -5,6 +5,11 @@
 // so each of these is a pure function of it — which means no counter can drift
 // out of sync, and a metric can be redefined later by changing one query rather
 // than by backfilling a table.
+//
+// Every accuracy here is over first tries, one per step (item and stage) per
+// session, read from the views in store's migration 008. A session's own score
+// comes from the same views, so the dashboard and the end-of-session screen can
+// never disagree. Re-drilling within a session changes none of these figures.
 package stats
 
 import (
@@ -29,23 +34,6 @@ type Stats struct {
 func New(db *store.DB) *Stats {
 	return &Stats{db: db, loc: time.Local}
 }
-
-// firstAttemptsCTE selects the first attempt at each item within each session.
-//
-// It is the shared basis of every accuracy number here, and it matches how a
-// session's own score is computed, so the dashboard and the end-of-session
-// screen can never disagree. Re-drilling an item within a session does not
-// change any of these figures.
-const firstAttemptsCTE = `
-	WITH firsts AS (
-		SELECT a.*
-		FROM attempts a
-		JOIN (
-			SELECT session_id, item_type, item_id, MIN(id) AS id
-			FROM attempts
-			GROUP BY session_id, item_type, item_id
-		) f ON a.id = f.id
-	)`
 
 // ChapterGrade is the headline per-chapter figure: how you have done over time,
 // and the best you have ever done.
@@ -136,8 +124,9 @@ type WeakItem struct {
 	ItemID   int64  `json:"itemId"`
 	// Label is the Korean text or exercise prompt, so the UI needs no second
 	// lookup to render the row.
-	Label        string  `json:"label"`
-	ChapterID    int64   `json:"chapterId"`
+	Label     string `json:"label"`
+	ChapterID int64  `json:"chapterId"`
+	// Attempts counts first tries: two for a word picked and then typed.
 	Attempts     int     `json:"attempts"`
 	Correct      int     `json:"correct"`
 	Accuracy     float64 `json:"accuracy"`
@@ -166,14 +155,14 @@ func (s *Stats) WeakItems(ctx context.Context, limit int) ([]WeakItem, error) {
 	// belongs to: "you keep missing this question" is actionable and "you keep
 	// missing this passage" is not. The chapter still comes from the passage,
 	// which is the row that has one.
-	rows, err := s.db.QueryContext(ctx, firstAttemptsCTE+`
+	rows, err := s.db.QueryContext(ctx, `
 		SELECT f.item_type, f.item_id,
 		       COALESCE(v.korean, e.prompt, q.q, '') AS label,
 		       COALESCE(v.chapter_id, e.chapter_id, p.chapter_id, 0) AS chapter_id,
 		       COUNT(*)      AS attempts,
 		       SUM(f.correct) AS correct,
 		       MAX(CASE WHEN f.correct = 0 THEN f.created_at END) AS last_missed
-		FROM firsts f
+		FROM first_tries f
 		LEFT JOIN vocab             v ON f.item_type = 'vocab'            AND v.id = f.item_id
 		LEFT JOIN exercises         e ON f.item_type = 'exercise'         AND e.id = f.item_id
 		LEFT JOIN passage_questions q ON f.item_type = 'passage_question' AND q.id = f.item_id
@@ -226,9 +215,9 @@ func (s *Stats) WeakGrammarPoints(ctx context.Context, limit int) ([]WeakGrammar
 	if limit <= 0 {
 		limit = 20
 	}
-	rows, err := s.db.QueryContext(ctx, firstAttemptsCTE+`
+	rows, err := s.db.QueryContext(ctx, `
 		SELECT g.id, g.slug, g.title, COUNT(*), SUM(f.correct)
-		FROM firsts f
+		FROM first_tries f
 		JOIN exercises      e ON f.item_type = 'exercise' AND e.id = f.item_id
 		JOIN grammar_points g ON g.id = e.grammar_point_id
 		JOIN chapters       c ON c.id = g.chapter_id
@@ -259,9 +248,9 @@ func (s *Stats) WeakGrammarPoints(ctx context.Context, limit int) ([]WeakGrammar
 // CalendarDay is one cell of the contribution-style heatmap.
 //
 // Attempts counts everything done that day, including re-drills, because heat
-// should reflect effort. Accuracy deliberately does not: it is first-try over
-// Items, the same basis as every other figure here, so a day's accuracy cannot
-// disagree with the sessions that made it up.
+// should reflect effort. Accuracy deliberately does not: it is the mean over
+// Items of how each went on its first tries, which is how a session is scored,
+// so a day's accuracy cannot disagree with the sessions that made it up.
 type CalendarDay struct {
 	Day      string `json:"day"`
 	Sessions int    `json:"sessions"`
@@ -269,9 +258,12 @@ type CalendarDay struct {
 	// adding days up counts one that crossed midnight once.
 	NewSessions int `json:"newSessions"`
 	Attempts    int `json:"attempts"`
-	// Items is the number of distinct items seen, which is what Accuracy is over.
-	Items    int     `json:"items"`
-	Correct  int     `json:"correct"`
+	// Items is the number of items tried in each session, which is what Accuracy
+	// is over.
+	Items int `json:"items"`
+	// Correct adds up the items' results. A word picked right but misspelled is
+	// half right, so it need not be a whole number.
+	Correct  float64 `json:"correct"`
 	Accuracy float64 `json:"accuracy"`
 }
 
@@ -304,11 +296,10 @@ func (s *Stats) Calendar(ctx context.Context, from, to string) ([]CalendarDay, e
 		hi = d.AddDate(0, 0, 2).Format(time.DateOnly)
 	}
 
-	// first marks the attempts every accuracy figure is computed over: the
-	// first try at each item within each session, as in firstAttemptsCTE.
+	// first marks the attempts every accuracy figure is computed over.
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT a.created_at, a.session_id, a.correct,
-		       a.id IN (SELECT MIN(id) FROM attempts GROUP BY session_id, item_type, item_id) AS first
+		SELECT a.created_at, a.session_id, a.item_type, a.item_id, a.correct,
+		       a.id IN (SELECT id FROM first_tries) AS first
 		FROM attempts a
 		WHERE (? = '' OR a.created_at >= ?)
 		  AND (? = '' OR a.created_at < ?)
@@ -318,9 +309,16 @@ func (s *Stats) Calendar(ctx context.Context, from, to string) ([]CalendarDay, e
 	}
 	defer rows.Close()
 
+	type item struct {
+		session int64
+		kind    string
+		id      int64
+	}
+	type result struct{ tries, right int }
 	type bucket struct {
 		day      CalendarDay
 		sessions map[int64]struct{}
+		items    map[item]result
 	}
 	var order []string
 	buckets := map[string]*bucket{}
@@ -329,10 +327,12 @@ func (s *Stats) Calendar(ctx context.Context, from, to string) ([]CalendarDay, e
 		var (
 			createdAt string
 			sessionID int64
+			itemType  string
+			itemID    int64
 			correct   bool
 			first     bool
 		)
-		if err := rows.Scan(&createdAt, &sessionID, &correct, &first); err != nil {
+		if err := rows.Scan(&createdAt, &sessionID, &itemType, &itemID, &correct, &first); err != nil {
 			return nil, err
 		}
 		at, err := time.Parse(time.RFC3339Nano, createdAt)
@@ -348,7 +348,7 @@ func (s *Stats) Calendar(ctx context.Context, from, to string) ([]CalendarDay, e
 
 		b := buckets[day]
 		if b == nil {
-			b = &bucket{day: CalendarDay{Day: day}, sessions: map[int64]struct{}{}}
+			b = &bucket{day: CalendarDay{Day: day}, sessions: map[int64]struct{}{}, items: map[item]result{}}
 			buckets[day] = b
 			order = append(order, day)
 		}
@@ -359,10 +359,13 @@ func (s *Stats) Calendar(ctx context.Context, from, to string) ([]CalendarDay, e
 		}
 		b.day.Attempts++
 		if first {
-			b.day.Items++
+			it := item{sessionID, itemType, itemID}
+			r := b.items[it]
+			r.tries++
 			if correct {
-				b.day.Correct++
+				r.right++
 			}
+			b.items[it] = r
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -376,8 +379,12 @@ func (s *Stats) Calendar(ctx context.Context, from, to string) ([]CalendarDay, e
 	for _, day := range order {
 		b := buckets[day]
 		b.day.Sessions = len(b.sessions)
+		b.day.Items = len(b.items)
+		for _, r := range b.items {
+			b.day.Correct += float64(r.right) / float64(r.tries)
+		}
 		if b.day.Items > 0 {
-			b.day.Accuracy = float64(b.day.Correct) / float64(b.day.Items)
+			b.day.Accuracy = b.day.Correct / float64(b.day.Items)
 		}
 		days = append(days, b.day)
 	}

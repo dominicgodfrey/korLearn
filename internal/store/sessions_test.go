@@ -39,6 +39,14 @@ func fixture(t *testing.T, db *DB, words ...string) (int64, []int64) {
 	return chapterID, ids
 }
 
+// show prints a score that may be null.
+func show(score *float64) any {
+	if score == nil {
+		return nil
+	}
+	return *score
+}
+
 func attempt(sessionID, itemID int64, stage string, correct bool) Attempt {
 	return Attempt{
 		SessionID:       sessionID,
@@ -51,8 +59,8 @@ func attempt(sessionID, itemID int64, stage string, correct bool) Attempt {
 }
 
 // The defining property: a session scores what was known on the first try, so
-// re-drilling an item until it is right must not raise the score.
-func TestScoreUsesFirstAttemptPerItem(t *testing.T) {
+// re-drilling a step until it is right must not raise the score.
+func TestScoreUsesFirstTryPerStep(t *testing.T) {
 	db := open(t)
 	ctx := context.Background()
 	chapterID, ids := fixture(t, db, "하나", "둘")
@@ -62,7 +70,8 @@ func TestScoreUsesFirstAttemptPerItem(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// First item: missed, then drilled until correct. Second: correct at once.
+	// First item: missed, drilled until correct, then typed. Second: correct at
+	// once.
 	for _, a := range []Attempt{
 		attempt(sessionID, ids[0], StageMC, false),
 		attempt(sessionID, ids[0], StageMC, true),
@@ -78,8 +87,8 @@ func TestScoreUsesFirstAttemptPerItem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Score == nil || *res.Score != 0.5 {
-		t.Errorf("score = %v, want 0.5 (one of two items right first try)", res.Score)
+	if res.Score == nil || *res.Score != 0.75 {
+		t.Errorf("score = %v, want 0.75 (half of one item, all of the other)", show(res.Score))
 	}
 }
 

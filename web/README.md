@@ -71,4 +71,7 @@ A session is created lazily, on the first recorded attempt, so opening a module
 and backing out leaves nothing behind. Attempts go through a promise chain in
 `study.ts` rather than firing in parallel: the last answer of a module has to
 reach the server before `endSession` does — otherwise it is refused and lost —
-and the row order is what `MIN(id)` reads as "first try".
+and the row order decides which try at a step was the first. Scores and accuracy
+are over first tries, one per stage of an item in a session; the server's
+`first_tries` and `item_results` views define both, and no screen works out its
+own.

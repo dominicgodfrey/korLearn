@@ -179,6 +179,7 @@ export interface CalendarDay {
   newSessions: number;
   attempts: number;
   items: number;
+  /** Adds up the items' results; a word picked right but misspelled is half. */
   correct: number;
   accuracy: number;
 }

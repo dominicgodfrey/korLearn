@@ -227,18 +227,13 @@ func (db *DB) ItemSkillTags(ctx context.Context) (map[skills.ItemRef][]string, e
 	return out, rows.Err()
 }
 
-// FirstAttempts returns the first attempt at each item within each session —
-// the same basis every other accuracy figure uses — for items that carry at
-// least one skill tag.
-func (db *DB) FirstAttempts(ctx context.Context) ([]skills.Attempt, error) {
+// FirstTries returns the first try at each step — the same basis every other
+// accuracy figure uses — for items that carry at least one skill tag. A word
+// picked and then typed is two tries, each weighed by its stage in the model.
+func (db *DB) FirstTries(ctx context.Context) ([]skills.Attempt, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT a.item_type, a.item_id, a.stage, a.correct, a.created_at
-		FROM attempts a
-		JOIN (
-			SELECT session_id, item_type, item_id, MIN(id) AS id
-			FROM attempts
-			GROUP BY session_id, item_type, item_id
-		) f ON a.id = f.id
+		FROM first_tries a
 		WHERE EXISTS (SELECT 1 FROM item_skills i WHERE i.item_type = a.item_type AND i.item_id = a.item_id)
 		ORDER BY a.id`)
 	if err != nil {
@@ -276,11 +271,11 @@ type SkillItem struct {
 // SkillItems lists the live items tagged with a skill, primary-tagged first.
 func (db *DB) SkillItems(ctx context.Context, slug string) ([]SkillItem, error) {
 	rows, err := db.QueryContext(ctx, `
-		WITH `+firstAttemptsByItem+`
+		WITH `+itemRecords+`
 		SELECT i.item_type, i.item_id, i.rank = 0,
 		       COALESCE(v.chapter_id, e.chapter_id, p.chapter_id),
 		       COALESCE(v.korean, e.prompt, pq.q),
-		       COALESCE(st.n, 0), COALESCE(st.ok, 0), la.correct, la.created_at
+		       COALESCE(st.n, 0), COALESCE(st.ok, 0), st.last_ok, la.created_at
 		FROM item_skills i
 		LEFT JOIN stats st ON st.item_type = i.item_type AND st.item_id = i.item_id
 		LEFT JOIN attempts la ON la.id = st.last_id

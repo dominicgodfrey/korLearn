@@ -282,7 +282,7 @@ func TestRewordedItemsKeepTheirEvidence(t *testing.T) {
 	load("가다 → ___ (polite)")
 	load("가다 → ___ (polite)")
 
-	first, err := db.FirstAttempts(ctx)
+	first, err := db.FirstTries(ctx)
 	if err != nil || len(first) != 1 {
 		t.Errorf("%d answers still count toward the skill (%v), want 1", len(first), err)
 	}
@@ -299,5 +299,48 @@ func TestRewordedItemsKeepTheirEvidence(t *testing.T) {
 	}
 	if len(items) != 1 || items[0].Text != "가다 → ___ (polite)" {
 		t.Errorf("items = %+v, want only the reworded one", items)
+	}
+}
+
+// The skill map and an item's record read the same first tries the score does:
+// one per step, however often the step was repeated.
+func TestSkillsCountBothStepsOfAWord(t *testing.T) {
+	srv := newSkillServer(t)
+	var created struct {
+		ID int64 `json:"id"`
+	}
+	post(t, srv, "/api/sessions", `{"chapterId":1,"mode":"vocab_learn"}`, &created)
+	answer := func(stage string, correct bool) {
+		t.Helper()
+		body := fmt.Sprintf(`{"sessionId":%d,"itemType":"vocab","itemId":1,"stage":%q,"correct":%t,"originalCorrect":%t,"userAnswer":"","rubric":null,"elapsedMs":0}`,
+			created.ID, stage, correct, correct)
+		if code := post(t, srv, "/api/attempts", body, nil); code != http.StatusCreated {
+			t.Fatalf("attempt status = %d", code)
+		}
+	}
+	answer("mc", true)
+	answer("typed", false)
+	answer("mc", true)
+	answer("typed", true)
+
+	var m SkillMap
+	get(t, srv, "/api/skills", &m)
+	for _, s := range m.Skills {
+		if s.Slug == "go" && (s.Mastery.Attempts != 2 || s.Mastery.Status != skills.StatusWeak) {
+			t.Errorf("mastery = %+v, want two answers and weak", s.Mastery)
+		}
+	}
+	var items []store.SkillItem
+	get(t, srv, "/api/skills/go/items", &items)
+	var plan Practice
+	get(t, srv, "/api/practice?skill=go", &plan)
+	if len(items) != 1 || len(plan.Steps) == 0 {
+		t.Fatalf("items = %+v, plan = %+v", items, plan)
+	}
+	last := plan.Steps[len(plan.Steps)-1]
+	for where, r := range map[string]store.ItemRecord{"skill page": items[0].Record, "practice": last.Items[0].Record} {
+		if r.Attempts != 2 || r.Correct != 1 || r.LastCorrect == nil || *r.LastCorrect || r.LastAt == nil {
+			t.Errorf("%s: record = %+v, want 1 of 2 and last missed", where, r)
+		}
 	}
 }
