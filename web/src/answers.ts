@@ -93,7 +93,7 @@ export function acceptedForms(korean: string): string[] {
 const EU_WITH_FINAL: Record<string, string> = { ㄴ: "은", ㄹ: "을", ㅁ: "음", ㅂ: "읍" };
 
 /** A gloss without its parenthesised hint: "yes (polite)" is "yes". */
-function bareGloss(gloss: string): string {
+export function bareGloss(gloss: string): string {
   return normalize(gloss.replace(/\([^()]*\)/g, " "));
 }
 

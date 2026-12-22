@@ -5,6 +5,7 @@ import type { OpenRun, PracticeItem, PracticeStep, SkillMastery } from "./api.ts
 import {
   climb,
   dismissCheckpoint,
+  ladderFraction,
   ladderProgress,
   pack,
   pickRun,
@@ -19,6 +20,7 @@ import {
   type Ladder,
   type Line,
   type PracticePlace,
+  type Steps,
 } from "./place.ts";
 
 /** What comes back from the server is what JSON makes of what was sent. */
@@ -71,7 +73,7 @@ test("a place from another version, or no place at all, is not read", () => {
   }
   // The right version around the wrong shape must start fresh, not throw.
   assert.equal(restoreLine({} as Line, items(1), id), null);
-  assert.equal(restoreLadder({} as Ladder, [1]), null);
+  assert.equal(restoreLadder({} as Ladder, [1], always), null);
   assert.equal(restorePractice({} as PracticePlace, []), null);
 });
 
@@ -94,8 +96,15 @@ test("only a run with something left is picked up", () => {
 });
 
 /** Answers the head of the queue, over and over. */
-const answers = (ladder: Ladder, ...correct: boolean[]) =>
-  correct.reduce((l, ok) => climb(l, ok, ok ? "맞다" : "틀리다"), ladder);
+const answers = (ladder: Ladder, ...correct: boolean[]) => climbAs(PLAIN, ladder, ...correct);
+const climbAs = (steps: Steps, ladder: Ladder, ...correct: boolean[]) =>
+  correct.reduce((l, ok) => climb(l, { correct: ok, given: ok ? "맞다" : "틀리다" }, steps), ladder);
+
+/** A word of one syllable, which has no tiles to build it from. */
+const PLAIN: Steps = { buildable: false, typedBefore: false };
+const BUILT: Steps = { buildable: true, typedBefore: false };
+const KNOWN: Steps = { buildable: true, typedBefore: true };
+const always = () => true;
 
 test("a word is picked, typed, and sent back to picking when it is mistyped", () => {
   let l = answers(startLadder([1, 2]), true, false);
@@ -106,13 +115,44 @@ test("a word is picked, typed, and sent back to picking when it is mistyped", ()
   assert.deepEqual(l.queue, []);
   assert.deepEqual(l.mastered, [2, 1]);
   assert.deepEqual(ladderProgress(l), { done: 2, total: 2 });
-  assert.equal(climb(l, true, ""), l, "nothing left to answer");
+  assert.equal(answers(l, true), l, "nothing left to answer");
+});
+
+test("a word is picked, built, then typed, and a miss goes one rung down", () => {
+  const path = (steps: Steps, ...correct: boolean[]) => {
+    let l = startLadder([1]);
+    return correct.map((ok) => (l = climbAs(steps, l, ok)).queue[0]?.stage ?? "done");
+  };
+  assert.deepEqual(path(BUILT, true, true, true), ["tiles", "typed", "done"]);
+  assert.deepEqual(path(BUILT, true, true, false, true, true), ["tiles", "typed", "tiles", "typed", "done"]);
+  assert.deepEqual(path(BUILT, true, false, false, true), ["tiles", "mc", "mc", "tiles"]);
+  assert.deepEqual(path(KNOWN, true, true), ["typed", "done"], "typed before: no tiles");
+  assert.deepEqual(path(KNOWN, true, false, true), ["typed", "tiles", "typed"], "until it is missed");
+});
+
+test("a slip put right moves on, and is still not a right answer", () => {
+  const l = climb(
+    { ...startLadder([1]), queue: [{ word: 1, stage: "typed" }] },
+    { correct: false, given: "하생", fixed: true },
+    BUILT,
+  );
+  assert.deepEqual([l.queue, l.mastered], [[], [1]]);
+  assert.deepEqual(l.recent, [{ word: 1, stage: "typed", correct: false, given: "하생", fixed: true }]);
+});
+
+test("the bar counts the rungs behind a word", () => {
+  let l = startLadder([1, 2]);
+  const bar = () => Math.round(ladderFraction(l) * 6);
+  assert.equal(bar(), 0);
+  assert.equal(((l = climbAs(BUILT, l, true)), bar()), 1);
+  assert.equal(((l = climbAs(BUILT, l, true, true)), bar()), 3);
+  assert.equal(((l = climbAs(BUILT, l, true, true, true)), bar()), 6);
 });
 
 test("a checkpoint is a place of its own", () => {
   let l = answers(startLadder([1, 2, 3, 4, 5, 6]), ...Array<boolean>(9).fill(true));
   assert.equal(l.checkpoint, false);
-  l = restoreLadder(stored(answers(l, false)), [1, 2, 3, 4, 5, 6])!;
+  l = restoreLadder(stored(answers(l, false)), [1, 2, 3, 4, 5, 6], always)!;
   assert.equal(l.checkpoint, true);
   assert.equal(l.recent.length, 10);
   assert.deepEqual(l.recent.at(-1), { word: 4, stage: "typed", correct: false, given: "틀리다" });
@@ -123,18 +163,24 @@ test("a checkpoint is a place of its own", () => {
 test("the ladder follows the lesson", () => {
   const l = stored(answers(startLadder([1, 2, 3]), true, true, false, true));
   // 1 is mastered; 2 is to be typed, 3 is back to picking.
-  assert.deepEqual(restoreLadder(l, [1, 2, 3]), l);
+  assert.deepEqual(restoreLadder(l, [1, 2, 3], always), l);
 
-  const edited = restoreLadder(l, [3, 4])!;
+  const edited = restoreLadder(l, [3, 4], always)!;
   assert.deepEqual(edited.queue, [{ word: 3, stage: "mc" }, { word: 4, stage: "mc" }]);
   assert.deepEqual(edited.mastered, []);
   assert.deepEqual(edited.recent.map((r) => r.word), [3]);
   assert.equal(edited.answered, 4);
-  assert.equal(restoreLadder(l, []), null);
+  assert.equal(restoreLadder(l, [], always), null);
+
+  // Waiting to be built, then cut to one syllable.
+  const built = climbAs(BUILT, startLadder([1, 2]), true);
+  assert.equal(built.queue.at(-1)?.stage, "tiles");
+  assert.deepEqual(restoreLadder(stored(built), [1, 2], always), built);
+  assert.equal(restoreLadder(built, [1, 2], () => false)!.queue.at(-1)?.stage, "typed");
 
   // Every answer a checkpoint would show is gone, so there is nothing to show.
   const paused = { ...l, checkpoint: true };
-  assert.equal(restoreLadder(paused, [4])!.checkpoint, false);
+  assert.equal(restoreLadder(paused, [4], always)!.checkpoint, false);
 });
 
 const card = (itemId: number, prompt = `q${itemId}`): PracticeItem => ({

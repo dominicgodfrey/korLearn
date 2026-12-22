@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { acceptedForms } from "./answers.ts";
-import { explainMistake, type Piece } from "./mistakes.ts";
+import { explainMistake, slipOf, type Piece } from "./mistakes.ts";
 
 /** Marks what differs with brackets: 학[셍]. A gap is an empty pair. */
 const show = (pieces: Piece[]) => pieces.map((p) => (p.same ? p.text : `[${p.text}]`)).join("");
@@ -76,4 +76,51 @@ test("many small differences are marked, not listed", () => {
 
 test("composed or not, it is the same text", () => {
   assert.deepEqual(explained("학셍".normalize("NFD"), "학생"), explained("학셍", "학생"));
+});
+
+const TAUGHT = ["학생", "이", "일", "안녕하세요", "까만"];
+
+test("a slip is one thing out of place", () => {
+  const slips: [typed: string, answer: string, slip: string][] = [
+    ["하생", "학생", "missing"],
+    ["아녕하세요", "안녕하세요", "missing"],
+    ["ㅏ니요", "아니요", "missing"],
+    ["학생일", "학생이", "extra"],
+    ["학생ㅇ", "학생", "extra"],
+    ["머거요", "먹어요", "moved"],
+    ["한국어", "한구거", "moved"],
+    ["학새ㅇ", "학생", "moved"],
+    ["비가오다", "비가 오다", "spacing"],
+    ["갈수있다", "갈 수 있다", "spacing"],
+  ];
+  for (const [typed, answer, slip] of slips) assert.equal(slipOf(typed, [answer], TAUGHT), slip, typed);
+});
+
+test("what there is to learn is never a slip", () => {
+  const misses: [typed: string, answer: string, why: string][] = [
+    ["학셍", "학생", "ㅐ or ㅔ"],
+    ["머리", "모리", "ㅓ or ㅗ"],
+    ["그", "구", "ㅡ or ㅜ"],
+    ["까만", "가만", "tense"],
+    ["코기", "고기", "aspirated"],
+    ["부억", "부엌", "a final that sounds the same"],
+    ["업다", "없다", "half of a double final"],
+    ["조아요", "좋아요", "a final not heard"],
+    ["으자", "의자", "a different vowel"],
+    ["이", "일", "another word"],
+    ["안녕하세", "안녕하세요", "a whole syllable"],
+    ["하셍", "학생", "two things"],
+    ["하생 이", "학생이", "a letter and a space"],
+    ["사과", "학생", "nothing alike"],
+    ["", "학생", "nothing at all"],
+    ["학생.", "학생", "right"],
+  ];
+  for (const [typed, answer, why] of misses) assert.equal(slipOf(typed, [answer], TAUGHT), null, why);
+});
+
+test("in a grammar question a letter too few may be the question", () => {
+  assert.equal(slipOf("예쁘", ["예쁜"]), null);
+  assert.equal(slipOf("가어요", ["갔어요"]), null);
+  assert.equal(slipOf("머거요", ["먹어요"]), "moved");
+  assert.equal(slipOf("할수있어요", ["할 수 있어요"]), "spacing");
 });

@@ -3,7 +3,7 @@
  * letter, so a near miss can be shown as the near miss it is.
  */
 
-import { normalize } from "./answers.ts";
+import { isCorrect, normalize } from "./answers.ts";
 import { keysOf, lettersOf, type Letters } from "./hangul.ts";
 
 /** A piece of an answer, and whether the other one has it too. */
@@ -32,13 +32,8 @@ const MOST_REASONS = 2;
  */
 export function explainMistake(typed: string, accepted: string[]): Mistake | null {
   const got = normalize(typed);
-  if (got === "") return null;
-  let best: { pairs: Pair[]; cost: number; answer: string } | null = null;
-  for (const answer of writtenForms(accepted)) {
-    const { pairs, cost } = align(got, answer);
-    if (!best || cost < best.cost) best = { pairs, cost, answer };
-  }
-  if (!best || best.cost === 0) return null;
+  const best = nearest(got, accepted);
+  if (!best) return null;
 
   const spacingOnly = bare(got) === bare(best.answer);
   const size = [...bare(best.answer)].reduce((n, c) => n + weight(c), 0);
@@ -51,6 +46,71 @@ export function explainMistake(typed: string, accepted: string[]): Mistake | nul
     reasons: reasons.length > MOST_REASONS ? [] : reasons,
   };
 }
+
+/** The accepted form closest to a wrong answer, lined up with it. */
+function nearest(got: string, accepted: string[]) {
+  if (got === "") return null;
+  let best: { pairs: Pair[]; cost: number; answer: string } | null = null;
+  for (const answer of writtenForms(accepted)) {
+    const { pairs, cost } = align(got, answer);
+    if (!best || cost < best.cost) best = { pairs, cost, answer };
+  }
+  return best && best.cost > 0 ? best : null;
+}
+
+export type Slip = "missing" | "extra" | "moved" | "spacing";
+
+/**
+ * What kind of slip a wrong answer is, if it is one: the finger's mistake
+ * rather than the learner's. A slip is worth a second look before it is called
+ * wrong, so this errs toward null.
+ *
+ * Exactly one thing may be off, and never one letter for another. ㅐ for ㅔ, ㄱ
+ * for ㅋ or ㅂ for ㅍ under a syllable is what there is to learn, even where the
+ * two keys are neighbors. A final ㅎ left out is one of those too, since it is
+ * not heard, and so is half of a double final such as ㄺ.
+ *
+ * `words` is what has been taught, and says that the answer is itself a word.
+ * Without it a letter too few or too many is not called a slip: in a grammar
+ * question the ㄴ of 예쁜 is the answer. With it, 이 for 일 is still not one,
+ * being another word.
+ */
+export function slipOf(
+  typed: string,
+  accepted: string[],
+  words?: readonly string[],
+): Slip | null {
+  const got = normalize(typed);
+  const best = nearest(got, accepted);
+  if (!best) return null;
+  if (bare(got) === bare(best.answer)) return "spacing";
+  // 학새ㅇ is every letter of 학생, in order, with one left outside.
+  if (strokes(got) === strokes(best.answer)) return "moved";
+
+  const at = best.pairs.findIndex(([t, a]) => t !== a);
+  const off = best.pairs.filter(([t, a]) => t !== a);
+  if (off.length === 2 && movedFinal(best.pairs[at]!, best.pairs[at + 1])) return "moved";
+  if (off.length !== 1) return null;
+
+  const [t, a] = off[0]!;
+  const [lt, la] = [lettersOf(t), lettersOf(a)];
+  // A letter that never joined a syllable is a stray key whatever was asked.
+  if (lt && a === "" && weight(t) === 1) return "extra";
+  if (!lt || !la || !words || isCorrect(got, [...words])) return null;
+  const [part, ...more] = differing(lt, la);
+  if (!part || more.length > 0) return null;
+  const [was, is] = [lt[part], la[part]];
+  if ((was !== "" && is !== "") || was + is === "ㅎ" || keysOf(was + is).length > 1) return null;
+  return was === "" ? "missing" : "extra";
+}
+
+const strokes = (text: string) =>
+  [...bare(text)]
+    .flatMap((c) => {
+      const l = lettersOf(c);
+      return l ? [l.onset, l.vowel, l.final].flatMap(keysOf) : [c];
+    })
+    .join("");
 
 const bare = (text: string) => text.replace(/\s/g, "");
 
