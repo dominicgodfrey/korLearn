@@ -18,7 +18,7 @@ const reviewMax = 20
 // Today is what the first screen is built from. The next step of a lesson is
 // not in it: which steps there are to take is the client's to say, since it is
 // the one with the screens. It works that out from LessonID and the progress on
-// each lesson, in next.ts.
+// each lesson, in lesson.ts.
 type Today struct {
 	// Due is how many words are due, and Review how many of them the next
 	// review will ask.
