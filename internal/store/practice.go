@@ -42,6 +42,10 @@ type PracticeItem struct {
 // itemRecords adds up each item's results over every session. SQLite takes a
 // bare column beside MAX from the row that holds the maximum, so last_ok is
 // about the latest session.
+//
+// Speak sessions are left out, as they are from scores. A record says what to
+// ask again in writing, and how a word sounded to the one who said it is no
+// answer to that.
 const itemRecords = `
 	stats AS (
 		SELECT item_type, item_id,
@@ -50,6 +54,7 @@ const itemRecords = `
 		       MAX(last_id) AS last_id,
 		       correct = tries AS last_ok
 		FROM item_results
+		WHERE session_id NOT IN (SELECT id FROM sessions WHERE mode = '` + ModeSpeak + `')
 		GROUP BY item_type, item_id
 	)`
 

@@ -36,6 +36,42 @@ func TestSpokenAnswersAreKeptAndNotScored(t *testing.T) {
 	}
 }
 
+// Listen and repeat comes right after a lesson's words are learned. "Got it"
+// about how one sounded must not hide that it was misspelled a minute before,
+// or practice stops asking it.
+func TestSpokenMarksLeaveAnItemsRecordAlone(t *testing.T) {
+	db := open(t)
+	ctx := context.Background()
+	if err := db.LoadLessons(ctx, []seed.Lesson{fullLesson(1, "하나")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO skills (slug, kind, title) VALUES ('words', 'vocab', 'Words')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO item_skills (item_type, item_id, skill_id, rank) VALUES ('vocab', 1, 1, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	scored(t, db, ModeVocabLearn, attempt(0, 1, StageMC, true), attempt(0, 1, StageTyped, false))
+	scored(t, db, ModeSpeak, attempt(0, 1, StageSpoken, true))
+
+	practice, err := db.SkillPracticeItems(ctx, "words")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := db.SkillItems(ctx, "words")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(practice) != 1 || len(listed) != 1 {
+		t.Fatalf("%d to practice and %d listed, want 1 of each", len(practice), len(listed))
+	}
+	for _, r := range []ItemRecord{practice[0].Record, listed[0].Record} {
+		if r.Attempts != 2 || r.Correct != 1 || r.LastCorrect == nil || *r.LastCorrect {
+			t.Errorf("record = %+v, want 1 of 2 right and missed last time", r)
+		}
+	}
+}
+
 // Each exercise is counted for the one module that asks it, or a lesson would
 // offer a step that opens on nothing.
 func TestByEarIsCountedApart(t *testing.T) {
