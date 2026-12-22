@@ -19,8 +19,9 @@ import (
 //   - A word: the latest first try at it was right. One right answer is enough
 //     to be listed and one miss takes it off again until it is next right.
 //     Read looks at picking the meaning or turning the card, and also takes
-//     writing the word as proof. Write looks at typing it, Say at saying it,
-//     and Hear at writing down what was played.
+//     writing the word or building it from tiles as proof, though a miss there
+//     says nothing about reading. Write looks at typing it, Say at saying it,
+//     and Hear at writing down or picking out what was played.
 //   - A pattern: its skill is solid, by the same estimate the diagnosis reads,
 //     since a single right answer about a pattern can be luck. So nothing is
 //     ever listed here and as something to fix at the same time. Grammar is
@@ -58,8 +59,6 @@ func (s *Stats) Can(ctx context.Context, now time.Time) (Can, error) {
 
 	read, write, say, hear := newTally(), newTally(), newTally(), newTally()
 
-	// Say reads tries at stage 'spoken', of a word or of a grammar point. Until
-	// something records those nothing matches, and the list is empty.
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT f.item_type, f.stage, f.correct, f.created_at,
 		       COALESCE(v.korean, g.title, ''),
@@ -93,11 +92,13 @@ func (s *Stats) Can(ctx context.Context, now time.Time) (Can, error) {
 			}
 		case text == "":
 			// An exercise: it shows its pattern, which the estimate covers.
-		case stage == "spoken":
+		case stage == store.StageSpoken:
 			say.add(text, right, at)
 		case kind != store.ItemVocab:
-		case stage == store.StageTyped:
-			write.add(text, right, at)
+		case stage == store.StageTyped, stage == store.StageTiles:
+			if stage == store.StageTyped {
+				write.add(text, right, at)
+			}
 			if right {
 				read.add(text, true, at)
 			}

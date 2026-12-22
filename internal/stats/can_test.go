@@ -141,6 +141,19 @@ func TestCanCountsWritingAWordAsReadingIt(t *testing.T) {
 	wantList(t, "write", c.Write)
 }
 
+// Building a word starts from its English, so like typing it that proves it can
+// be read and a slip in the order of the tiles does not say that it can't.
+func TestCanTakesTilesAsWritingNotReading(t *testing.T) {
+	f := canFixture(t)
+	f.try("vocab", "mc", 1, true, 1)
+	f.try("vocab", "tiles", 1, false, 0)
+	f.try("vocab", "tiles", 2, true, 0)
+	c := f.can()
+	wantList(t, "read", c.Read, "이름*", "학생")
+	// Its syllables were given, so it is not one you can write.
+	wantList(t, "write", c.Write)
+}
+
 // Only the first try at a step in a session says anything; the repeats that
 // follow it are practice.
 func TestCanIgnoresRepeats(t *testing.T) {
