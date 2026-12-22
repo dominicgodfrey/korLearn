@@ -96,6 +96,8 @@ export interface VocabItem {
   speechLevel: string;
   irregular: string | null;
   notes: string;
+  /** Typed right at least once before, in any run. */
+  typedBefore: boolean;
 }
 
 export interface GrammarPoint {
@@ -185,7 +187,7 @@ export interface CalendarDay {
 }
 
 /** Which rung of the mastery ladder an attempt was made on. */
-export type Stage = "flip" | "mc" | "typed";
+export type Stage = "flip" | "mc" | "tiles" | "typed";
 
 /**
  * What is recorded as typed when the learner said "I don't know". Nothing

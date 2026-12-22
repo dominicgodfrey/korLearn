@@ -8,7 +8,8 @@ import (
 // Attempt is the slice of an attempts row the mastery model reads. Callers pass
 // only the first try at each step (a stage of an item, within a session), the
 // same basis the rest of the stats use, so re-drilling within a session does not
-// count twice. A word picked and then typed is two answers, at two weights.
+// count twice. A word picked, built and then typed is three answers, each at its
+// stage's weight.
 type Attempt struct {
 	ItemType string
 	ItemID   int64
@@ -74,9 +75,11 @@ const (
 )
 
 // recognized reports whether a stage only shows the answer was recognized. A
-// flip card is self-graded and multiple choice can be guessed; neither says as
-// much as producing the answer.
-func recognized(stage string) bool { return stage == "flip" || stage == "mc" }
+// flip card is self-graded, multiple choice can be guessed, and a word built from
+// tiles was spelled by whoever cut the tiles; none says as much as producing it.
+func recognized(stage string) bool {
+	return stage == "flip" || stage == "mc" || stage == "tiles"
+}
 
 // stageWeight discounts recognition-level evidence.
 func stageWeight(stage string) float64 {

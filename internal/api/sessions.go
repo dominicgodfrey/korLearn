@@ -61,7 +61,7 @@ func (s *Server) createAttempt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !store.ValidStage(a.Stage) {
-		writeError(w, http.StatusBadRequest, "stage must be flip, mc, or typed", nil)
+		writeError(w, http.StatusBadRequest, "stage must be flip, mc, tiles, or typed", nil)
 		return
 	}
 	// The rubric is stored verbatim and parsed by the dashboard later, so a

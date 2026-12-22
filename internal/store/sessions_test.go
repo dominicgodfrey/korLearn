@@ -372,3 +372,24 @@ func TestAttemptsCannotLandAfterTheScore(t *testing.T) {
 		}
 	}
 }
+
+// Learn skips a step for a word typed right before. Only typing counts, and only
+// getting it right.
+func TestVocabKnowsWhatWasTypedBefore(t *testing.T) {
+	db := open(t)
+	ctx := context.Background()
+	chapterID, ids := fixture(t, db, "하나", "둘", "셋")
+	scored(t, db, ModeVocabLearn,
+		attempt(0, ids[0], StageTyped, false), attempt(0, ids[0], StageTyped, true),
+		attempt(0, ids[1], StageTiles, true), attempt(0, ids[1], StageTyped, false),
+	)
+	words, err := db.ChapterVocab(ctx, chapterID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, false, false} {
+		if words[i].TypedBefore != want {
+			t.Errorf("%s: typed before = %v, want %v", words[i].Korean, words[i].TypedBefore, want)
+		}
+	}
+}

@@ -53,11 +53,17 @@ type VocabItem struct {
 	SpeechLevel string   `json:"speechLevel"`
 	Irregular   *string  `json:"irregular"`
 	Notes       string   `json:"notes"`
+	// TypedBefore is whether it has ever been typed right, in any run. Learn
+	// leaves out the step that leads up to typing for a word that has.
+	TypedBefore bool `json:"typedBefore"`
 }
 
 func (db *DB) ChapterVocab(ctx context.Context, chapterID int64) ([]VocabItem, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT id, korean, english_json, pos, speech_level, irregular, notes
+		SELECT id, korean, english_json, pos, speech_level, irregular, notes,
+		       EXISTS (SELECT 1 FROM attempts a
+		               WHERE a.item_type = 'vocab' AND a.item_id = vocab.id
+		                 AND a.stage = 'typed' AND a.correct = 1)
 		FROM vocab
 		WHERE chapter_id = ? AND retired_at IS NULL
 		ORDER BY ord, id`, chapterID)
@@ -72,7 +78,7 @@ func (db *DB) ChapterVocab(ctx context.Context, chapterID int64) ([]VocabItem, e
 			v       VocabItem
 			english string
 		)
-		if err := rows.Scan(&v.ID, &v.Korean, &english, &v.POS, &v.SpeechLevel, &v.Irregular, &v.Notes); err != nil {
+		if err := rows.Scan(&v.ID, &v.Korean, &english, &v.POS, &v.SpeechLevel, &v.Irregular, &v.Notes, &v.TypedBefore); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(english), &v.English); err != nil {
