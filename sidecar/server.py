@@ -54,7 +54,7 @@ log = logging.getLogger("tts")
 
 # Bounds the work a single request can ask for. The Go side caps text length
 # too; this is the backstop for anything else that talks to the sidecar.
-MAX_TEXT_LEN = 500
+MAX_TEXT_LEN = 2000
 
 
 class Synthesizer:
@@ -83,6 +83,19 @@ class Synthesizer:
         self._model = TTS(language=self.language, device=self.device)
         self._speakers = dict(self._model.hps.data.spk2id)
         log.info("loaded; speakers=%s", list(self._speakers))
+
+    def preload(self) -> None:
+        """Load the model before the first request needs it.
+
+        Loading takes far longer than korlearn waits for one clip, so without
+        this the first click after startup always timed out. A failure is only
+        logged: the next request tries again and reports it properly.
+        """
+        try:
+            with self._lock:
+                self._ensure_loaded()
+        except Exception:
+            log.exception("could not preload the model")
 
     def synthesize(self, text: str, voice: str = "") -> bytes:
         with self._lock:
@@ -177,6 +190,8 @@ def main() -> None:
     Handler.synth = Synthesizer(args.language, args.device)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     log.info("tts sidecar listening on http://%s:%d", args.host, args.port)
+    # In the background, so /health answers while the model loads.
+    threading.Thread(target=Handler.synth.preload, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

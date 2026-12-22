@@ -34,3 +34,36 @@ func TestLoadDirsRejectsPositionCollision(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// Chapters are keyed by book and lesson number, so the second of two such
+// files would silently replace the first.
+func TestLoadDirsRejectsRepeatedLesson(t *testing.T) {
+	file := func(position string) *fstest.MapFile {
+		return &fstest.MapFile{Data: []byte(`{"schemaVersion":3,"book":"B","lesson":1,"position":` + position +
+			`,"title":"T","intro":"I","vocab":[]}`)}
+	}
+	one, two := fstest.MapFS{"a.json": file("1")}, fstest.MapFS{"b.json": file("2")}
+	if _, err := LoadDirs(one, two); err == nil {
+		t.Error("the same lesson in two directories was accepted")
+	}
+	if _, err := LoadDirs(fstest.MapFS{"a.json": file("1"), "b.json": file("2")}); err == nil {
+		t.Error("the same lesson twice in one directory was accepted")
+	}
+}
+
+func TestParseMatchingAndBOM(t *testing.T) {
+	lesson := func(payload string) []byte {
+		return []byte("\xef\xbb\xbf" + `{"schemaVersion":3,"book":"B","lesson":1,"position":1,"title":"T","intro":"I","vocab":[],
+			"exercises":[{"kind":"matching","prompt":"P","answer":["a"],"payload":` + payload + `}]}`)
+	}
+	if _, err := Parse("ok", lesson(`{"pairs":[["a","1"],["b","2"]]}`)); err != nil {
+		t.Errorf("good pairs behind a byte order mark: %v", err)
+	}
+	for _, bad := range []string{
+		`{}`, `{"pairs":[]}`, `{"pairs":[["a"]]}`, `{"pairs":[["a","1"],["a","2"]]}`, `{"pairs":[["a","1"],["b","1"]]}`,
+	} {
+		if _, err := Parse("bad", lesson(bad)); err == nil {
+			t.Errorf("payload %s was accepted; the exercise could never be finished", bad)
+		}
+	}
+}

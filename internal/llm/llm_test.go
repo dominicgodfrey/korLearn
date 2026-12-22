@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeOllama replies with the given strings in order, one per request, and
@@ -240,5 +241,72 @@ func TestDemoteOnDroppedClaim(t *testing.T) {
 	already := Rubric{Score: 0, Corrected: "아니요, 중국 사람이에요."}
 	if got := demoteOnDroppedClaim(req, already); got.Score != 0 || len(got.VocabIssues) != 0 {
 		t.Error("an already-failed rubric was modified")
+	}
+}
+
+// A right answer must not be recorded as wrong because the model left the
+// score out of its reply.
+func TestGradeRepairsMissingScore(t *testing.T) {
+	for _, bad := range []string{
+		`{"comprehension":true,"grammarIssues":[],"vocabIssues":[],"corrected":"네."}`,
+		`{"comprehension":true,"grammarIssues":[],"vocabIssues":[],"corrected":"네.","score":null}`,
+	} {
+		c, prompts := fakeOllama(t, bad, goodReply)
+		r, err := c.Grade(context.Background(), Request{Question: "?", Reference: "네.", Answer: "네"})
+		if err != nil || r.Score != 2 || len(*prompts) != 2 {
+			t.Errorf("reply %s: rubric %+v, err %v, %d prompts", bad, r, err, len(*prompts))
+		}
+	}
+}
+
+func TestGradeGivesUpOnAHungModel(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-release }))
+	defer srv.Close()
+	defer close(release)
+
+	c := New(srv.URL, "test-model")
+	c.GradeTimeout = 50 * time.Millisecond
+	start := time.Now()
+	if _, err := c.Grade(context.Background(), Request{Question: "?", Reference: "네.", Answer: "네"}); err == nil {
+		t.Error("a model that never answers graded something")
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("gave up after %s", took)
+	}
+}
+
+func TestAvailableAcceptsUntaggedName(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"models":[{"name":"gemma3:latest"}]}`))
+	}))
+	defer srv.Close()
+	if err := New(srv.URL, "gemma3").Available(context.Background()); err != nil {
+		t.Error(err)
+	}
+	if err := New(srv.URL, "gemma").Available(context.Background()); err == nil {
+		t.Error("a different model was accepted")
+	}
+}
+
+func TestDroppedClaimMatchesWholeStems(t *testing.T) {
+	req := func(answer string) Request {
+		return Request{Answer: answer, ContentWords: []string{"아이", "일본", "학생", "1학년"}}
+	}
+	// 아이에요 is a misspelled 아니에요, not a claim about a child.
+	if got := demoteOnDroppedClaim(req("2학년이 아이에요."), Rubric{Score: 2, Corrected: "2학년이 아니에요."}); got.Score != 2 {
+		t.Errorf("typo demoted to %d: %v", got.Score, got.VocabIssues)
+	}
+	for answer, corrected := range map[string]string{
+		"일본 사람이에요.": "중국 사람이에요.",
+		"1학년이에요.":   "2학년이에요.",
+		"아이예요.":     "학생이에요.",
+	} {
+		if got := demoteOnDroppedClaim(req(answer), Rubric{Score: 2, Corrected: corrected}); got.Score != 0 {
+			t.Errorf("%s corrected to %s kept score %d", answer, corrected, got.Score)
+		}
+	}
+	if got := demoteOnPolarityFlip("아뇨, 학생이에요.", Rubric{Score: 2, Corrected: "네, 학생이에요."}); got.Score != 0 {
+		t.Errorf("아뇨 against 네 kept score %d", got.Score)
 	}
 }

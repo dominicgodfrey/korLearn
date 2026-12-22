@@ -31,8 +31,9 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Synthesis is deterministic for a given voice and text, and the text is
-	// the cache key, so this response can never go stale.
-	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	// Revalidate rather than cache for good: the voice is a server setting and
+	// not part of the URL, so after a change of -tts-voice a cached response
+	// would keep playing the old one. An unchanged clip costs a 304.
+	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFile(w, r, path)
 }

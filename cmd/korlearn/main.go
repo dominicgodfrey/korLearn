@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,6 +17,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -98,7 +101,28 @@ func run(cfg config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	db, err := store.Open(cfg.dbPath)
+	// Bind before touching the database. Loading content retires whatever the
+	// given directories do not contain, so a second korlearn started with
+	// different ones and then stopped by "port in use" used to take the
+	// private lessons out from under the first.
+	var ln net.Listener
+	dbPath := cfg.dbPath
+	if cfg.prewarm {
+		// Prewarming needs the lessons and no history, so it works on its own
+		// copy and can run beside the app for the same reason.
+		dbPath = ":memory:"
+	} else {
+		var err error
+		ln, err = net.Listen("tcp", cfg.addr)
+		if err != nil {
+			return fmt.Errorf("cannot listen on %s: %w\n"+
+				"  port in use — is korlearn already running? pass -addr to use another port, e.g. -addr localhost:8081", cfg.addr, err)
+		}
+		// Shutdown closes it too; this covers an error on the way there.
+		defer ln.Close()
+	}
+
+	db, err := store.Open(dbPath)
 	if err != nil {
 		return err
 	}
@@ -108,7 +132,7 @@ func run(cfg config) error {
 	if err != nil {
 		return err
 	}
-	log.Printf("loaded %d lessons from %s into %s", lessons, strings.Join(cfg.contentPaths, ", "), cfg.dbPath)
+	log.Printf("loaded %d lessons from %s into %s", lessons, strings.Join(cfg.contentPaths, ", "), dbPath)
 
 	// The sidecar is a separate process, so it can be started, stopped, or
 	// missing independently. Serving uses short timeouts and remembers an
@@ -145,14 +169,6 @@ func run(cfg config) error {
 	// Registered last and at the root, so every /api pattern above wins by
 	// specificity and only unmatched paths reach the frontend.
 	mux.Handle("/", api.StaticHandler(cfg.webDir))
-
-	// Bind before announcing anything, so "listening" is never printed for a
-	// port that turned out to be taken.
-	ln, err := net.Listen("tcp", cfg.addr)
-	if err != nil {
-		return fmt.Errorf("cannot listen on %s: %w\n"+
-			"  port in use — is korlearn already running? pass -addr to use another port, e.g. -addr localhost:8081", cfg.addr, err)
-	}
 
 	srv := &http.Server{
 		Handler:           mux,
@@ -264,9 +280,9 @@ func runLint(dirs []string) error {
 	return nil
 }
 
-// prewarmAudio synthesizes every vocab word up front so that no card in a study
-// session ever waits on the model. Cached words are skipped by the cache
-// itself, which makes reruns cheap after adding a lesson.
+// prewarmAudio synthesizes everything with a play button up front so that no
+// card in a study session ever waits on the model. Cached clips are skipped by
+// the cache itself, which makes reruns cheap after adding a lesson.
 //
 // Failures are counted and reported rather than fatal: one word the sidecar
 // chokes on should not abandon the other several hundred.
@@ -308,7 +324,22 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 			texts = append(texts, p.Korean)
 		}
 
-		for _, text := range texts {
+		exercises, err := db.ChapterExercises(ctx, c.ID)
+		if err != nil {
+			return err
+		}
+		for _, e := range exercises {
+			texts = append(texts, exerciseTexts(e)...)
+		}
+
+		detail, err := db.ChapterByID(ctx, c.ID)
+		if err != nil {
+			return err
+		}
+		texts = append(texts, figureTexts(detail.Figures)...)
+
+		slices.Sort(texts)
+		for _, text := range slices.Compact(texts) {
 			// Ctrl-C ends the batch rather than logging a failure for every
 			// remaining word against a cancelled context.
 			if err := ctx.Err(); err != nil {
@@ -321,15 +352,91 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 			}
 			done++
 		}
-		log.Printf("chapter %d (%s): %d words, %d examples, %d passages",
-			c.Position, c.Title, len(vocab), len(points), len(passages))
+		log.Printf("chapter %d (%s): %d words, %d examples, %d exercises, %d passages",
+			c.Position, c.Title, len(vocab), len(points), len(exercises), len(passages))
 	}
 
 	log.Printf("prewarm complete: %d synthesized or cached, %d failed", done, failed)
 	if failed > 0 {
-		return fmt.Errorf("%d words could not be synthesized", failed)
+		return fmt.Errorf("%d clips could not be synthesized", failed)
 	}
 	return nil
+}
+
+// hangulText matches text worth sending to the voice.
+var hangulText = regexp.MustCompile(`[가-힣]`)
+
+// exerciseTexts is what an exercise can play: the sound a listening drill asks
+// about, and the answer, which practice reads out once it is checked.
+func exerciseTexts(e store.ExerciseItem) []string {
+	var out []string
+	var payload struct {
+		Speak string `json:"speak"`
+	}
+	if len(e.Payload) > 0 && json.Unmarshal(e.Payload, &payload) == nil && payload.Speak != "" {
+		out = append(out, payload.Speak)
+	}
+	if e.Kind == seed.KindFillBlank && len(e.Answer) > 0 && hangulText.MatchString(e.Answer[0]) {
+		out = append(out, e.Answer[0])
+	}
+	return out
+}
+
+// spokenCell matches the notes in a table cell that are shown and not read
+// aloud. Keep in step with spokenText in web/src/study.ts.
+var spokenCell = regexp.MustCompile(`\[.*?\]|\(.*?\)`)
+
+// figureTexts is every Korean label a lesson's figures can play.
+func figureTexts(raw json.RawMessage) []string {
+	var figures []struct {
+		Data struct {
+			Rows   json.RawMessage `json:"rows"`
+			Places []struct{ Ko string }
+			People []struct{ Ko string }
+			Events []struct{ Ko string }
+		} `json:"data"`
+	}
+	if json.Unmarshal(raw, &figures) != nil {
+		return nil
+	}
+	var out []string
+	add := func(s string) {
+		if s = strings.TrimSpace(s); hangulText.MatchString(s) {
+			out = append(out, s)
+		}
+	}
+	for _, f := range figures {
+		for _, set := range [][]struct{ Ko string }{f.Data.Places, f.Data.People, f.Data.Events} {
+			for _, x := range set {
+				add(x.Ko)
+			}
+		}
+		// A letter chart's rows are objects and a table's are lists of cells.
+		var letters []struct {
+			Cells []struct{ Say string }
+		}
+		var table [][]string
+		switch {
+		case json.Unmarshal(f.Data.Rows, &letters) == nil:
+			for _, row := range letters {
+				for _, c := range row.Cells {
+					add(c.Say)
+				}
+			}
+		case json.Unmarshal(f.Data.Rows, &table) == nil:
+			for _, row := range table {
+				for _, cell := range row {
+					spoken := strings.TrimSpace(spokenCell.ReplaceAllString(cell, ""))
+					if spoken == "" {
+						// Only a pronunciation, like [으막]: read what it says.
+						spoken = strings.Trim(cell, "[]() ")
+					}
+					add(spoken)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // loadContent parses and loads every lesson file, returning how many it found.
@@ -349,7 +456,14 @@ func loadContent(ctx context.Context, db *store.DB, paths []string) (int, error)
 			}
 			return 0, fmt.Errorf("cannot read content directory %s: %w", path, err)
 		}
-		fsyss = append(fsyss, os.DirFS(path))
+		fsys := os.DirFS(path)
+		// Each directory has to hold something. An empty private pack beside
+		// a good public one would otherwise start normally with every private
+		// lesson gone.
+		if own, err := seed.LoadDir(fsys); err == nil && len(own) == 0 {
+			return 0, fmt.Errorf("content directory %s contains no lessons: pass -content with the path to the lesson files", path)
+		}
+		fsyss = append(fsyss, fsys)
 	}
 
 	lessons, err := seed.LoadDirs(fsyss...)
@@ -357,9 +471,6 @@ func loadContent(ctx context.Context, db *store.DB, paths []string) (int, error)
 		// Bad content is fatal. Starting anyway would serve a curriculum that
 		// silently disagrees with the files on disk.
 		return 0, err
-	}
-	if len(lessons) == 0 {
-		return 0, fmt.Errorf("content directory %s contains no lessons: pass -content with the path to the lesson files", strings.Join(paths, ", "))
 	}
 	list, err := skills.LoadDirs(fsyss...)
 	if err != nil {

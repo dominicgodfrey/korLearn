@@ -8,6 +8,7 @@
 package seed
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -167,7 +168,7 @@ type PassageQuestion struct {
 // insert duplicate rows that never match a user's typed answer.
 func Parse(name string, data []byte) (Lesson, error) {
 	var l Lesson
-	dec := json.NewDecoder(strings.NewReader(string(norm.NFC.Bytes(data))))
+	dec := json.NewDecoder(strings.NewReader(string(norm.NFC.Bytes(TrimBOM(data)))))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&l); err != nil {
 		return Lesson{}, fmt.Errorf("%s: %w", name, err)
@@ -294,6 +295,11 @@ func (l Lesson) validate() error {
 		if len(e.Answer) == 0 {
 			bad("exercises[%d]: needs at least one accepted answer", i)
 		}
+		if e.Kind == KindMatching {
+			if err := checkPairs(e.Payload); err != nil {
+				bad("exercises[%d]: %w", i, err)
+			}
+		}
 		if e.GrammarPoint != "" && !points[e.GrammarPoint] {
 			bad("exercises[%d]: grammarPoint %q is not declared in this lesson", i, e.GrammarPoint)
 		}
@@ -328,4 +334,41 @@ func (l Lesson) validate() error {
 	}
 
 	return errors.Join(errs...)
+}
+
+// checkPairs rejects a matching exercise that cannot be finished. The grammar
+// module moves on once every left item is matched to its right one, so with no
+// pairs, or with the same text twice on one side, "Continue" never appears.
+func checkPairs(payload json.RawMessage) error {
+	var p struct {
+		Pairs [][]string `json:"pairs"`
+	}
+	if len(payload) > 0 {
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return fmt.Errorf("matching payload: %w", err)
+		}
+	}
+	if len(p.Pairs) == 0 {
+		return errors.New("matching needs payload.pairs")
+	}
+	var seen [2]map[string]bool
+	seen[0], seen[1] = map[string]bool{}, map[string]bool{}
+	for i, pair := range p.Pairs {
+		if len(pair) != 2 || strings.TrimSpace(pair[0]) == "" || strings.TrimSpace(pair[1]) == "" {
+			return fmt.Errorf("pairs[%d] needs a left and a right text", i)
+		}
+		for side, text := range pair {
+			if seen[side][text] {
+				return fmt.Errorf("pairs[%d]: %q appears twice on one side", i, text)
+			}
+			seen[side][text] = true
+		}
+	}
+	return nil
+}
+
+// TrimBOM drops a leading UTF-8 byte order mark, which Windows editors and
+// PowerShell add and encoding/json refuses.
+func TrimBOM(data []byte) []byte {
+	return bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 }

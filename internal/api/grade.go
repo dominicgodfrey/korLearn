@@ -65,9 +65,10 @@ func (s *Server) grade(w http.ResponseWriter, r *http.Request) {
 	content := make([]string, 0, len(set.Words))
 	for _, word := range set.Words {
 		words = append(words, word.Korean)
-		// Particles and counters never stand alone as a claim, so they are
-		// left out of the dropped-claim check.
-		if word.POS != "particle" && word.POS != "counter" {
+		// Particles, counters and the copula never stand alone as a claim, so
+		// they are left out of the dropped-claim check. 이다 corrected to
+		// 이에요 is a change of ending, not of what was said.
+		if word.POS != "particle" && word.POS != "counter" && word.POS != "copula" {
 			content = append(content, word.Korean)
 		}
 	}

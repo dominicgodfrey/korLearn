@@ -1,0 +1,136 @@
+package main
+
+import (
+	"context"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"encoding/json"
+
+	"github.com/dominicgodfrey/korLearn/internal/store"
+)
+
+const publicLesson = `{"schemaVersion":3,"book":"Public","lesson":1,"position":1,"title":"One","intro":"Intro.",
+ "vocab":[{"korean":"하나","english":["one"],"pos":"number"}],
+ "grammarPoints":[{"id":"g","title":"G","explanation":"","example":{"korean":"예문","english":"Example"}}],
+ "exercises":[
+  {"kind":"fill_blank","grammarPoint":"g","prompt":"Listen","answer":["어"],"payload":{"speak":"어"}},
+  {"kind":"fill_blank","grammarPoint":"g","prompt":"Sound","answer":["k"]}],
+ "figures":[
+  {"id":"l","kind":"letters","title":"L","data":{"rows":[{"label":"x","cells":[{"glyph":"ㅏ","say":"아"}]}]}},
+  {"id":"t","kind":"table","title":"T","data":{"columns":["a","b"],"rows":[["비(가) 오다","[으막]"],["plain","학생 (student)"]]}},
+  {"id":"p","kind":"tree","title":"P","data":{"people":[{"id":"a","ko":"엄마","en":"mom","row":0,"col":0}]}}]}`
+
+const privateLesson = `{"schemaVersion":3,"book":"Private","lesson":1,"position":2,"title":"Two","intro":"Intro.",
+ "vocab":[{"korean":"둘","english":["two"],"pos":"number"}]}`
+
+func contentDir(t *testing.T, files ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for i, f := range files {
+		if err := os.WriteFile(filepath.Join(dir, string(rune('a'+i))+".json"), []byte(f), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func loadedDB(t *testing.T, dirs ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "korlearn.db")
+	db, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := loadContent(context.Background(), db, dirs); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func liveChapters(t *testing.T, path string) int {
+	t.Helper()
+	db, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	chapters, err := db.Chapters(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(chapters)
+}
+
+// Loading content retires every lesson the given directories lack, so a second
+// process that never gets to serve must not have loaded anything.
+func TestPortInUseLeavesTheDatabaseAlone(t *testing.T) {
+	public, private := contentDir(t, publicLesson), contentDir(t, privateLesson)
+	path := loadedDB(t, public, private)
+
+	ln, err := net.Listen("tcp", "localhost:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	err = run(config{addr: ln.Addr().String(), dbPath: path, contentPaths: dirList{public}})
+	if err == nil || !strings.Contains(err.Error(), "cannot listen") {
+		t.Fatalf("run on a taken port = %v", err)
+	}
+	if n := liveChapters(t, path); n != 2 {
+		t.Errorf("%d live chapters after a failed start, want 2", n)
+	}
+}
+
+func TestPrewarmCoversEveryPlayButtonAndLeavesTheDatabaseAlone(t *testing.T) {
+	var mu sync.Mutex
+	var spoken []string
+	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Text string }
+		json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		spoken = append(spoken, body.Text)
+		mu.Unlock()
+		io.WriteString(w, "RIFFfake")
+	}))
+	defer sidecar.Close()
+
+	public, private := contentDir(t, publicLesson), contentDir(t, privateLesson)
+	path := loadedDB(t, public, private)
+	err := run(config{dbPath: path, contentPaths: dirList{public}, ttsCache: t.TempDir(), ttsURL: sidecar.URL, prewarm: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	slices.Sort(spoken)
+	want := []string{"비 오다", "아", "어", "엄마", "예문", "으막", "하나", "학생"}
+	if !slices.Equal(spoken, want) {
+		t.Errorf("prewarmed %q\n     want %q", spoken, want)
+	}
+	if n := liveChapters(t, path); n != 2 {
+		t.Errorf("%d live chapters after prewarming part of the content, want 2", n)
+	}
+}
+
+func TestEveryContentDirectoryMustHoldLessons(t *testing.T) {
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	empty := t.TempDir()
+	_, err = loadContent(context.Background(), db, []string{contentDir(t, publicLesson), empty})
+	if err == nil || !strings.Contains(err.Error(), empty) {
+		t.Errorf("empty pack beside a good one = %v, want an error naming it", err)
+	}
+}

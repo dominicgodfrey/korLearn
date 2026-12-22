@@ -57,7 +57,15 @@ type Client struct {
 	BaseURL string
 	Model   string
 	HTTP    *http.Client
+	// GradeTimeout bounds one answer from start to finish, repairs included.
+	// Zero means no limit beyond the request's own context.
+	GradeTimeout time.Duration
 }
+
+// GradeTimeout is how long a learner waits before marking the answer
+// themselves. Long enough for a cold model to load and reply; without it, a
+// wedged Ollama held the question for the transport timeout times three.
+const GradeTimeout = 60 * time.Second
 
 func New(baseURL, model string) *Client {
 	return &Client{
@@ -65,7 +73,8 @@ func New(baseURL, model string) *Client {
 		Model:   model,
 		// Generous: a cold model loads from disk on the first request, and the
 		// alternative to waiting is a study session that cannot grade at all.
-		HTTP: &http.Client{Timeout: 180 * time.Second},
+		HTTP:         &http.Client{Timeout: 180 * time.Second},
+		GradeTimeout: GradeTimeout,
 	}
 }
 
@@ -108,6 +117,12 @@ func (c *Client) Grade(ctx context.Context, req Request) (Rubric, error) {
 			Corrected:     req.Reference,
 			Score:         0,
 		}, nil
+	}
+
+	if c.GradeTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, c.GradeTimeout)
+		defer cancel()
 	}
 
 	prompt := buildPrompt(req)
@@ -160,7 +175,8 @@ func (c *Client) Available(ctx context.Context) error {
 		return fmt.Errorf("decode model list: %w", err)
 	}
 	for _, m := range body.Models {
-		if m.Name == c.Model {
+		// Ollama lists a model pulled without a tag as name:latest.
+		if m.Name == c.Model || m.Name == c.Model+":latest" {
 			return nil
 		}
 	}
@@ -177,6 +193,10 @@ func (c *Client) generate(ctx context.Context, prompt string) (string, error) {
 		// guarantee about the shape, only the syntax, which is why parsing is
 		// still defensive — but it removes most of the prose wrapping.
 		"format": "json",
+		// Reading a passage and writing an answer takes longer than Ollama's
+		// default five minutes often enough that the next grade would wait
+		// for the model to load again.
+		"keep_alive": "30m",
 		"options": map[string]any{
 			// Grading the same answer twice should not give two verdicts.
 			"temperature": 0,
@@ -218,7 +238,7 @@ func (c *Client) generate(ctx context.Context, prompt string) (string, error) {
 // affirmative answer, and treating it as "no" would flip correct answers.
 var (
 	yes = []string{"네", "예"}
-	no  = []string{"아니요", "아니오"}
+	no  = []string{"아니요", "아니오", "아뇨"}
 )
 
 // demoteOnPolarityFlip scores an answer 0 when the correction reverses its
@@ -286,7 +306,7 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 		if len([]rune(word)) < 2 {
 			continue
 		}
-		if strings.Contains(req.Answer, word) && !strings.Contains(r.Corrected, word) {
+		if claims(req.Answer, word) && !claims(r.Corrected, word) {
 			dropped = append(dropped, word)
 		}
 	}
@@ -299,4 +319,19 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 	r.VocabIssues = append(r.VocabIssues,
 		"The passage does not say "+strings.Join(dropped, ", ")+".")
 	return r
+}
+
+// claims reports whether text uses word as a word: at the start of a token,
+// where Korean puts the stem, rather than anywhere inside one.
+//
+// A noun followed directly by 에요 is not counted. The copula there is 이에요
+// or 예요, so 아이에요 is a misspelled 아니에요 far more often than it is a
+// claim about a child.
+func claims(text, word string) bool {
+	for _, tok := range lexicon.Tokens(text) {
+		if rest, ok := strings.CutPrefix(tok, word); ok && !strings.HasPrefix(rest, "에요") {
+			return true
+		}
+	}
+	return false
 }

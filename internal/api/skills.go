@@ -133,36 +133,59 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 	}
 
 	out := Practice{Steps: []PracticeStep{}}
-	// The skills a session is for get their items first: foundations share
-	// whatever is left, so a long chain of prerequisites can never crowd the
-	// target out of its own session.
-	focus := 0
-	for _, st := range steps {
-		if st.Reason == skills.ReasonTarget || st.Reason == skills.ReasonRoot {
-			focus++
-		}
+	isFocus := func(st skills.Step) bool {
+		return st.Reason == skills.ReasonTarget || st.Reason == skills.ReasonRoot
 	}
-	otherBudget := max(itemsMax-focus*itemsForFocus, 0)
+
+	// Items are chosen in two passes, though the steps keep their order. The
+	// skills a session is for choose first: foundations share whatever is
+	// left, so a long chain of prerequisites can never crowd the target out
+	// of its own session. An item tagged with several skills is drilled once,
+	// under the first step that chose it; seeing it again right after its
+	// answer was shown tests nothing, and the repeat would not be scored.
+	picked := make([][]store.PracticeItem, len(steps))
+	used := map[skills.ItemRef]bool{}
 	total := 0
-	for _, st := range steps {
-		if total >= itemsMax {
-			break
-		}
-		items, err := s.db.SkillPracticeItems(r.Context(), st.Skill)
+	choose := func(i, n int) error {
+		items, err := s.db.SkillPracticeItems(r.Context(), steps[i].Skill)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "could not read practice items", err)
-			return
+			return err
 		}
-		isFocus := st.Reason == skills.ReasonTarget || st.Reason == skills.ReasonRoot
-		n := min(itemsOther, otherBudget)
-		if isFocus {
+		items = slices.DeleteFunc(items, func(p store.PracticeItem) bool {
+			return used[skills.ItemRef{Type: p.ItemType, ID: p.ItemID}]
+		})
+		picked[i] = pickItems(items, max(min(n, itemsMax-total), 0))
+		for _, p := range picked[i] {
+			used[skills.ItemRef{Type: p.ItemType, ID: p.ItemID}] = true
+		}
+		total += len(picked[i])
+		return nil
+	}
+	for _, focus := range []bool{true, false} {
+		n := itemsOther
+		if focus {
 			n = itemsForFocus
 		}
-		picked := pickItems(items, min(n, itemsMax-total))
-		if !isFocus {
-			otherBudget -= len(picked)
+		for i, st := range steps {
+			if isFocus(st) != focus {
+				continue
+			}
+			if err := choose(i, n); err != nil {
+				writeError(w, http.StatusInternalServerError, "could not read practice items", err)
+				return
+			}
 		}
-		if len(picked) == 0 {
+	}
+
+	for i, st := range steps {
+		if len(picked[i]) == 0 {
+			if st.Reason == skills.ReasonTarget {
+				// Nothing drills the skill that was asked for. Offering its
+				// prerequisites instead would be a session about something
+				// else under this one's name.
+				out.Steps = []PracticeStep{}
+				break
+			}
 			continue // a skill with nothing to drill yet cannot be practiced
 		}
 		sk, _ := g.Get(st.Skill)
@@ -170,8 +193,7 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			e = skills.Untested(st.Skill)
 		}
-		out.Steps = append(out.Steps, PracticeStep{Step: st, Title: sk.Title, Mastery: e, Items: picked})
-		total += len(picked)
+		out.Steps = append(out.Steps, PracticeStep{Step: st, Title: sk.Title, Mastery: e, Items: picked[i]})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

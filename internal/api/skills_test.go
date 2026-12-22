@@ -148,3 +148,61 @@ func TestPracticeAndHistoryEndpoints(t *testing.T) {
 		t.Errorf("record = %+v", items[0].Record)
 	}
 }
+
+func TestPracticeDrillsEachItemOnce(t *testing.T) {
+	srv := newSkillServer(t)
+	var p Practice
+	if code := get(t, srv, "/api/practice?skill=eodo", &p); code != http.StatusOK {
+		t.Fatalf("status = %d", code)
+	}
+	seen := map[string]string{}
+	for _, st := range p.Steps {
+		for _, it := range st.Items {
+			key := fmt.Sprint(it.ItemType, it.ItemID)
+			if first, dup := seen[key]; dup {
+				t.Errorf("%q drilled under both %s and %s", it.Prompt, first, st.Skill)
+			}
+			seen[key] = st.Skill
+		}
+	}
+	if last := p.Steps[len(p.Steps)-1]; last.Skill != "eodo" || len(last.Items) == 0 {
+		t.Errorf("the target should end the session with its own items: %+v", last)
+	}
+}
+
+// A skill only passages test has nothing to drill, and its prerequisites are
+// not a stand-in for it.
+func TestPracticeWithNothingToDrill(t *testing.T) {
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	l := seed.Lesson{
+		SchemaVersion: seed.SchemaVersion, Book: "B", LessonNo: 1, Position: 1, Title: "T", Intro: "I",
+		Exercises: []seed.Exercise{{Kind: seed.KindFillBlank, Skills: []string{"base"}, Prompt: "___", Answer: []string{"가"}}},
+		Passages:  []seed.Passage{{Korean: "글", Questions: []seed.PassageQuestion{{Q: "?", Reference: "네", Skills: []string{"read"}}}}},
+	}
+	g, err := skills.Resolve([]seed.Lesson{l}, []skills.Skill{
+		{ID: "base", Kind: skills.KindGrammar, Title: "Base", Book: "B", Lesson: 1},
+		{ID: "read", Kind: skills.KindGrammar, Title: "Read", Book: "B", Lesson: 1, Requires: []string{"base"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := db.LoadLessons(ctx, []seed.Lesson{l}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.LoadSkills(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(New(db, nil, nil).Routes())
+	defer srv.Close()
+
+	var p Practice
+	get(t, srv, "/api/practice?skill=read", &p)
+	if len(p.Steps) != 0 {
+		t.Errorf("steps = %+v, want none", p.Steps)
+	}
+}

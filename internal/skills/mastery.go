@@ -53,8 +53,11 @@ const (
 	// A month is long enough that a quiet week does not erase what you knew,
 	// and short enough that last semester's mistakes stop defining you.
 	HalfLife = 30 * 24 * time.Hour
-	// MinEvidence below this is "untested" rather than weak or solid.
-	MinEvidence = 1.0
+	// MinEvidence below this is "untested" rather than weak or solid. A shade
+	// under one full answer, because evidence decays from the moment it is
+	// recorded: at exactly 1, a single typed answer would read "untested" a
+	// millisecond later instead of for the few days it should count.
+	MinEvidence = 0.9
 	// Thresholds on Mastery for the status buckets.
 	SolidAt = 0.8
 	ShakyAt = 0.6
@@ -180,13 +183,18 @@ func pass(attempts []Attempt, tags map[ItemRef][]string, now time.Time, prior ma
 	return out
 }
 
+// status buckets the estimate by its whole percentage, which is what the
+// screen shows. Whole-number evidence lands exactly on the thresholds — three
+// right answers are 0.8 — and any decay at all then falls a hair short, so
+// comparing the raw figure labelled a skill "Shaky · 80%".
 func status(e Estimate) string {
+	mastery := math.Round(e.Mastery*100) / 100
 	switch {
 	case e.Evidence < MinEvidence:
 		return StatusUntested
-	case e.Mastery >= SolidAt:
+	case mastery >= SolidAt:
 		return StatusSolid
-	case e.Mastery >= ShakyAt:
+	case mastery >= ShakyAt:
 		return StatusShaky
 	default:
 		return StatusWeak

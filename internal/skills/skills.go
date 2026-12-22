@@ -81,7 +81,7 @@ type Skill struct {
 // Parse reads one skill map. name is used only in error messages.
 func Parse(name string, data []byte) (File, error) {
 	var f File
-	dec := json.NewDecoder(strings.NewReader(string(norm.NFC.Bytes(data))))
+	dec := json.NewDecoder(strings.NewReader(string(norm.NFC.Bytes(seed.TrimBOM(data)))))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&f); err != nil {
 		return File{}, fmt.Errorf("%s: %w", name, err)
@@ -261,9 +261,11 @@ func Resolve(lessons []seed.Lesson, list []Skill) (*Graph, error) {
 	}
 
 	for _, s := range g.Skills {
-		for _, r := range s.Requires {
+		for i, r := range s.Requires {
 			req, ok := g.byID[r]
 			switch {
+			case slices.Contains(s.Requires[:i], r):
+				bad("skill %q: requires %q twice", s.ID, r)
 			case !ok:
 				bad("skill %q: requires unknown skill %q", s.ID, r)
 			case r == s.ID:

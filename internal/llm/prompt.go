@@ -168,10 +168,21 @@ func parseRubric(raw string) (Rubric, error) {
 		return Rubric{}, fmt.Errorf("no JSON object in the reply")
 	}
 
-	var r Rubric
-	if err := json.Unmarshal([]byte(body), &r); err != nil {
+	// The score is read through a pointer so that a reply without one is sent
+	// back for repair. Decoded straight into an int, a missing score is a 0,
+	// and a right answer would be recorded as wrong.
+	reply := struct {
+		Rubric
+		Score *int `json:"score"`
+	}{}
+	if err := json.Unmarshal([]byte(body), &reply); err != nil {
 		return Rubric{}, fmt.Errorf("invalid JSON: %w", err)
 	}
+	if reply.Score == nil {
+		return Rubric{}, fmt.Errorf("score is missing")
+	}
+	r := reply.Rubric
+	r.Score = *reply.Score
 	if r.Score < 0 || r.Score > 3 {
 		return Rubric{}, fmt.Errorf("score %d is outside 0-3", r.Score)
 	}

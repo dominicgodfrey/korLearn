@@ -289,3 +289,31 @@ func TestHistoryUsesLocalDays(t *testing.T) {
 		t.Fatalf("nil loc: got %+v", utc)
 	}
 }
+
+// Evidence decays from the moment it is recorded, and whole-number evidence
+// lands exactly on the thresholds, so the labels have to hold a minute later.
+func TestStatusJustAfterAnswering(t *testing.T) {
+	ref := ItemRef{"exercise", 1}
+	tags := map[ItemRef][]string{ref: {"s"}}
+	for _, tc := range []struct {
+		name    string
+		answers []bool
+		want    string
+	}{
+		{"one right", []bool{true}, StatusShaky},
+		{"one wrong", []bool{false}, StatusWeak},
+		{"three right", []bool{true, true, true}, StatusSolid},
+		{"two of three", []bool{true, true, false}, StatusShaky},
+	} {
+		now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+		var attempts []Attempt
+		for _, ok := range tc.answers {
+			attempts = append(attempts, Attempt{ItemType: ref.Type, ItemID: ref.ID, Stage: "typed", Correct: ok, At: now})
+		}
+		for _, later := range []time.Duration{0, time.Minute, 6 * time.Hour} {
+			if got := Mastery(attempts, tags, now.Add(later))["s"]; got.Status != tc.want {
+				t.Errorf("%s, %s later: %s at %.4f (evidence %.4f), want %s", tc.name, later, got.Status, got.Mastery, got.Evidence, tc.want)
+			}
+		}
+	}
+}

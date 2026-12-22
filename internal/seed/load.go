@@ -25,9 +25,23 @@ func LoadDirs(fsyss ...fs.FS) ([]Lesson, error) {
 		}
 		all = append(all, ls...)
 	}
+	type lessonKey struct {
+		book   string
+		lesson int
+	}
 	seen := make(map[int]Lesson, len(all))
+	numbers := make(map[lessonKey]int, len(all))
 	var errs []error
 	for _, l := range all {
+		// Chapters are stored by book and lesson number, so a second file with
+		// the same pair would replace the first one's content on load.
+		key := lessonKey{l.Book, l.LessonNo}
+		if prev, dup := numbers[key]; dup {
+			errs = append(errs, fmt.Errorf("%s lesson %d appears twice, at positions %d and %d",
+				l.Book, l.LessonNo, prev, l.Position))
+			continue
+		}
+		numbers[key] = l.Position
 		if prev, dup := seen[l.Position]; dup {
 			errs = append(errs, fmt.Errorf("position %d used by both %s lesson %d and %s lesson %d",
 				l.Position, prev.Book, prev.LessonNo, l.Book, l.LessonNo))

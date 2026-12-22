@@ -293,5 +293,14 @@ func (c *Cache) write(path string, audio []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		// Two requests for one uncached clip both synthesize it. On Windows
+		// the second rename is refused while the first request is still
+		// reading the file, but the clip it wanted is there.
+		if _, statErr := os.Stat(path); statErr == nil {
+			return nil
+		}
+		return err
+	}
+	return nil
 }
