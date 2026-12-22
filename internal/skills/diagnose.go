@@ -35,12 +35,20 @@ func suspect(e Estimate) bool {
 	return e.Status == StatusWeak || (e.Status == StatusShaky && e.Misses > 0)
 }
 
+// causes returns the upstream skills that could be behind trouble with id,
+// nearest first. It does not look past a solid one: someone who gets final
+// consonants right has what final consonants need, so a slip with the vowels
+// under them is not why linking fails.
+func causes(g *Graph, est map[string]Estimate, id string) []string {
+	return g.upstream(id, func(a string) bool { return lookup(est, a).Status == StatusSolid })
+}
+
 // Diagnose turns mastery estimates into a short, ordered list of what to work
 // on, pointing upstream the way a tutor would.
 //
 // A skill being weak is a symptom; the question is whether its cause is local.
 // So for every weak skill the diagnosis looks at everything it requires,
-// transitively. If something upstream is also weak or shaky, the upstream
+// transitively, as far as the nearest solid skill. If something upstream is also weak or shaky, the upstream
 // skill is the finding and the weak one is listed under it as something it
 // explains. Only the most upstream suspects become findings, so practising
 // them in the order given never means practising something whose own
@@ -56,12 +64,12 @@ func Diagnose(g *Graph, est map[string]Estimate) []Finding {
 		return Untested(id)
 	}
 
-	// Descendants that are weak, per skill, via the ancestor closure.
+	// Descendants that are weak, per skill, via what could be their cause.
 	weakBelow := map[string][]string{}
-	ancestors := map[string][]string{}
+	upstream := map[string][]string{}
 	for _, s := range g.Skills {
-		anc := g.Ancestors(s.ID)
-		ancestors[s.ID] = anc
+		anc := causes(g, est, s.ID)
+		upstream[s.ID] = anc
 		if get(s.ID).Status != StatusWeak {
 			continue
 		}
@@ -71,7 +79,7 @@ func Diagnose(g *Graph, est map[string]Estimate) []Finding {
 	}
 
 	hasSuspectAbove := func(id string) bool {
-		return slices.ContainsFunc(ancestors[id], func(a string) bool { return suspect(get(a)) })
+		return slices.ContainsFunc(upstream[id], func(a string) bool { return suspect(get(a)) })
 	}
 
 	var out []Finding

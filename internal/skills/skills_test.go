@@ -415,3 +415,29 @@ func TestMissesArePlainCounts(t *testing.T) {
 		t.Errorf("b missed %d of %d, want 2 of 3", b.Misses, b.Attempts)
 	}
 }
+
+// A chain vowels → finals → linking with the finals solid: a slip with the
+// vowels cannot be why linking fails, so linking is the thing to fix.
+func TestSolidSkillEndsTheSearchForACause(t *testing.T) {
+	g := FromStored([]Skill{
+		{ID: "vowels"}, {ID: "finals", Requires: []string{"vowels"}}, {ID: "linking", Requires: []string{"finals"}},
+	}, nil)
+	est := map[string]Estimate{
+		"vowels":  {Skill: "vowels", Status: StatusShaky, Mastery: 0.7, Attempts: 9, Misses: 2},
+		"finals":  {Skill: "finals", Status: StatusSolid, Mastery: 0.9, Attempts: 9},
+		"linking": {Skill: "linking", Status: StatusWeak, Mastery: 0.3, Attempts: 6, Misses: 4},
+	}
+	fs := Diagnose(g, est)
+	if len(fs) != 1 || fs[0].Skill.Skill != "linking" {
+		t.Errorf("findings = %+v, want linking alone", fs)
+	}
+	if steps := PlanFor(g, est, "linking"); len(steps) != 1 {
+		t.Errorf("plan = %+v, want linking alone", steps)
+	}
+
+	// With the finals shaky too, the trouble does go all the way down.
+	est["finals"] = Estimate{Skill: "finals", Status: StatusShaky, Mastery: 0.7, Attempts: 9, Misses: 2}
+	if fs := Diagnose(g, est); len(fs) != 1 || fs[0].Skill.Skill != "vowels" {
+		t.Errorf("findings = %+v, want vowels alone", fs)
+	}
+}

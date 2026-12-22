@@ -420,6 +420,12 @@ func findCycle(g *Graph) []string {
 // Ancestors returns every skill id reachable through requires from id, nearest
 // first (breadth-first), not including id itself.
 func (g *Graph) Ancestors(id string) []string {
+	return g.upstream(id, func(string) bool { return false })
+}
+
+// upstream is Ancestors, going no further past the skills stop names, which are
+// left out themselves.
+func (g *Graph) upstream(id string, stop func(string) bool) []string {
 	var out []string
 	seen := map[string]bool{id: true}
 	queue := []string{id}
@@ -431,7 +437,7 @@ func (g *Graph) Ancestors(id string) []string {
 			continue
 		}
 		for _, r := range s.Requires {
-			if !seen[r] {
+			if !seen[r] && !stop(r) {
 				seen[r] = true
 				out = append(out, r)
 				queue = append(queue, r)
