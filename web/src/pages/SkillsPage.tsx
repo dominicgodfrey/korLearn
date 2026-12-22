@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
-import { useNavigationType, useSearchParams } from "react-router";
+import { Link, useNavigationType, useSearchParams } from "react-router";
 
 import { api, type Skill } from "../api";
-import { BackLink, ErrorBox, Loading, Page } from "../components/Page";
+import { ErrorBox, Loading, Page } from "../components/Page";
 import { rowId, SkillList } from "../components/SkillList";
 import { lessonLabel } from "../skillUi";
 
@@ -42,9 +42,9 @@ export function SkillsPage() {
 
   return (
     <Page title="All patterns and words">
-      <div className="flex min-h-11 items-center">
-        <BackLink to="/progress">Progress</BackLink>
-      </div>
+      <Link to="/progress" className="flex min-h-11 items-center gap-1 self-start text-quiet hover:underline">
+        <span aria-hidden="true">←</span> Progress
+      </Link>
       <h1 className="text-4xl font-semibold leading-tight tracking-tight">All patterns and words</h1>
 
       {map.error && (

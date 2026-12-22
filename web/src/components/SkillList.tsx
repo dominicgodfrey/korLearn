@@ -62,7 +62,7 @@ export function SkillList({
                 pressed.current = { button, top: button.getBoundingClientRect().top };
                 onOpen(isOpen ? null : s.id);
               }}
-              className={`group flex w-full items-center gap-4 text-left ${gaps ? "min-h-20 py-3" : "min-h-14 py-2"}`}
+              className={`group flex w-full scroll-mt-6 items-center gap-4 text-left ${gaps ? "min-h-20 py-3" : "min-h-14 py-2"}`}
             >
               <span className={`min-w-0 grow ${gaps ? "" : "flex flex-wrap items-baseline justify-between gap-x-4"}`}>
                 <span className={`block text-lg decoration-1 underline-offset-[5px] group-hover:underline ${gaps || isOpen ? "font-semibold" : ""}`}>

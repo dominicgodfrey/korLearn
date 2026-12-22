@@ -10,11 +10,11 @@ import (
 )
 
 type fixture struct {
-	db       *store.DB
-	stats    *Stats
-	chapter  int64
-	vocab    []int64
-	t        *testing.T
+	db      *store.DB
+	stats   *Stats
+	chapter int64
+	vocab   []int64
+	t       *testing.T
 }
 
 // newFixture loads one chapter of vocab plus a grammar point and an exercise.
