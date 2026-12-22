@@ -187,6 +187,13 @@ export interface CalendarDay {
 /** Which rung of the mastery ladder an attempt was made on. */
 export type Stage = "flip" | "mc" | "typed";
 
+/**
+ * What is recorded as typed when the learner said "I don't know". Nothing
+ * typed cannot be checked, so a typed attempt with an empty answer is always
+ * this and never a wrong answer. It was a blank before the button existed too.
+ */
+export const DONT_KNOW = "";
+
 export interface AttemptInput {
   sessionId: number;
   itemType: "vocab" | "exercise" | "passage_question";
@@ -195,6 +202,7 @@ export interface AttemptInput {
   correct: boolean;
   /** The grader's verdict before any manual override. */
   originalCorrect: boolean;
+  /** What was chosen or typed; on a typed attempt, DONT_KNOW when given up on. */
   userAnswer: string;
   elapsedMs: number;
   /** The grader's rubric as JSON, stored on the attempt so the dashboard can

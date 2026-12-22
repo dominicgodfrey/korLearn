@@ -31,6 +31,22 @@ export function isCorrect(typed: string, accepted: string[]): boolean {
   return got !== "" && accepted.some((a) => normalize(a) === got);
 }
 
+/** Whether there is nothing to check: spaces and full stops are not an answer. */
+export function isBlank(typed: string): boolean {
+  return normalize(typed) === "";
+}
+
+/**
+ * Whether a question is answered in Korean, going by what it accepts. A few
+ * lessons ask for a sound ("k, t or p") or for an explanation in English, and
+ * those must stay typeable; an English note in parentheses does not count.
+ */
+export function wantsHangul(accepted: string[]): boolean {
+  const text = accepted.join(" ").replace(/\([^()]*\)/g, "");
+  const count = (letters: RegExp) => text.match(letters)?.length ?? 0;
+  return count(/[ㄱ-ㅣ가-힣]/g) > count(/[a-z]/gi);
+}
+
 /**
  * The forms a typed Korean answer may take, the written one first.
  *

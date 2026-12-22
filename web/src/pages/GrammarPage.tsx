@@ -7,7 +7,7 @@ import { api, type Exercise, type GrammarPoint } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton, useSpeech } from "../components/Module";
 import { eyebrow, isChapterId, Mixed, StepButton } from "../components/Page";
 import { canAsk, PromptExtras } from "../components/PromptExtras";
-import { TypedAnswer } from "../components/TypedAnswer";
+import { missLead, TypedAnswer } from "../components/TypedAnswer";
 import type { Key, Line } from "../place";
 import { hasHangul, shuffle, useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
@@ -424,14 +424,14 @@ function FillBlank({
       extras={<PromptExtras payload={exercise.payload} chapterId={chapterId} />}
       placeholder="___"
       promptClass="mt-2 text-2xl"
-      inputClass="mt-4 text-xl"
+      inputClass="text-xl"
       onDone={onDone}
-      verdict={(correct) =>
-        correct ? (
+      verdict={(outcome) =>
+        outcome === "right" ? (
           "Correct."
         ) : (
           <>
-            Not quite. The answer is{" "}
+            {missLead(outcome)}
             <span lang="ko" className="text-stone-800 dark:text-stone-200">
               {exercise.answer.join(" / ")}
             </span>

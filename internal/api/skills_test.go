@@ -342,6 +342,8 @@ func TestSkillsCountBothStepsOfAWord(t *testing.T) {
 		if r.Attempts != 2 || r.Correct != 1 || r.LastCorrect == nil || *r.LastCorrect || r.LastAt == nil {
 			t.Errorf("%s: record = %+v, want 1 of 2 and last missed", where, r)
 		}
+	}
+}
 
 // A practice session is found again by the skill it was for, and rebuilt from
 // what drills each of its steps.
