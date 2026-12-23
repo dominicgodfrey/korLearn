@@ -168,7 +168,7 @@ export function PracticePage() {
   return (
     <Page title="Practice">
       {plan.error ? (
-        <ErrorBox error={plan.error} title="Your practice session couldn’t be planned" />
+        <ErrorBox error={plan.error} title="Your practice session couldn’t be loaded" />
       ) : (
         <Loading what="your practice session" />
       )}
@@ -283,7 +283,7 @@ function Run({
       {item.kind === "recall" ? (
         <TypedAnswer
           key={i}
-          label="Type it in Korean"
+          label="Type this in Korean"
           prompt={item.prompt}
           // A word is answered as Learn accepts it, in any form its entry stands for.
           accepted={[...item.answer.flatMap(acceptedForms), ...item.accept]}
@@ -380,7 +380,7 @@ function Done({
         </h2>
         <p role="status" className="mt-3 max-w-[26rem] text-lg text-balance">
           {asked === 0 ? (
-            "Nothing was answered, so there is no score for this run."
+            "Nothing was answered, so there is no score."
           ) : (
             <Mixed>{howItWent(rows)}</Mixed>
           )}

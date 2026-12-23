@@ -71,7 +71,7 @@ export function LearnPage() {
       chapterId={chapterId}
       loading={loading}
       error={error}
-      empty={vocab.data && vocab.data.length === 0 ? "This lesson has no vocabulary yet." : undefined}
+      empty={vocab.data && vocab.data.length === 0 ? "This lesson has no words yet." : undefined}
     >
       {chapter.data && vocab.data && lexicon.data && (
         <Ladder
@@ -177,7 +177,7 @@ function Ladder({
           error={error}
           summary={
             <>
-              All {total} words typed correctly, over {answered} answers.
+              All {total} words typed correctly, in {answered} answers.
               <Missed results={missed} />
             </>
           }
@@ -278,7 +278,7 @@ function Checkpoint({
         <p id={summary} className="mt-3 text-quiet">
           {mastered} of {total} words done.
           <br />
-          {missed.length === 0 ? "Nothing missed in these." : "These gave you some trouble."}
+          {missed.length === 0 ? "Nothing missed in these." : "Worth another look:"}
         </p>
         <Missed results={missed} />
       </Stage>

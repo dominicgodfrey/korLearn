@@ -94,7 +94,8 @@ export function afterwards(next: Step, at: number | null, begun: Progress | unde
  */
 export function whyNothingNext(lessons: Chapter[], sound: string[]): string {
   if (sound.length > 0) {
-    return `Only listening steps are left: ${sound.join(" and ")}. They need a Korean voice, and there isn\u2019t one here right now.`;
+    const [left, need] = sound.length === 1 ? ["Only listening is left", "It needs"] : ["Only listening steps are left", "They need"];
+    return `${left}: ${sound.join(" and ")}. ${need} a Korean voice, and there isn\u2019t one here right now.`;
   }
   return lessons.every((l) => stepLeft(l, true) === null)
     ? "Every lesson is finished."

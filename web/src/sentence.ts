@@ -80,7 +80,7 @@ export function particleReason(prompt: string, accepted: string[], typed: string
     // Only where the sentence says that it is "too": in 아무도 it is not.
     if (!/\((also|too)\)/i.test(prompt) || !REPLACED_BY_DO.includes(got)) return null;
     const pair = PAIRS.find((p) => p.includes(got))!;
-    return `도 means \u201ctoo\u201d and replaces ${pair.join("/")}.`;
+    return `${TOO}${pair.join("/")}.`;
   }
   const pair = PAIRS.find((p) => p.includes(answer));
   // Where both spellings are right there is nothing to explain.
@@ -136,24 +136,84 @@ export function soundReason(prompt: string, accepted: string[], typed: string): 
   return elsewhere ? null : soundRule(word);
 }
 
+const TOO = "도 means \u201ctoo\u201d and replaces ";
+/** What a word ends in once it is in a sentence, longest first, to get at the noun. */
+const ENDS = [...PAIRS.flat(), "도"].sort((a, b) => b.length - a.length);
+const nounOf = (word: string) => {
+  const end = ENDS.find((e) => word.length > e.length && word.endsWith(e));
+  return end ? word.slice(0, -end.length) : word;
+};
+
+/** Words that answer a question before the sentence does. */
+const YES_NO = ["네", "아니요"];
+
+/** More than this is a list to study, not a hint to glance at. */
+const MOST_RULES = 2;
+
 /**
- * Why a word of a sentence takes its particle in that spelling, where the other
- * one was written: "학생 ends in a consonant (ㅇ), so 이에요." Null unless that is
- * all there is between the two sentences.
+ * What to know to put a sentence right, word by word: which rule each wrong word
+ * broke, or which word is not there. Two at most, the first ones first. Empty
+ * where it is only letters that are off, or nothing certain can be said.
  */
-export function twinReason(typed: string, answer: string): string | null {
+export function sentenceReasons(typed: string, answer: string): string[] {
   const [got, want] = [wordsOf(typed), wordsOf(answer)];
-  if (want.length < 2 || got.length !== want.length) return null;
-  const reasons = want.flatMap((word, i) => {
-    const was = got[i]!;
-    if (was === word) return [];
-    for (const pair of PAIRS) {
-      const own = pair.find((p) => word.endsWith(p));
-      const noun = own && word.slice(0, -own.length);
-      const other = pair.find((p) => p !== own)!;
-      if (own && was === noun + other) return [particleReason(`${noun}___`, [own], other)];
+  if (want.length < 2) return [];
+  // 중국이에요 for 중국 사람이에요: all that is missing is the noun in between.
+  for (const [i, word] of want.entries()) {
+    const noun = nounOf(word);
+    if (noun.length > 1 && noun !== word && got.join("") === want.map((w, j) => (j === i ? w.slice(noun.length) : w)).join("")) {
+      return [`${noun} is missing.`];
     }
-    return [null];
+  }
+  const reasons = pairUp(got, want).flatMap(([was, word], i, pairs) => {
+    if (was === word) return [];
+    if (YES_NO.includes(word)) return [`Start with ${word}.`];
+    if (word === "") return [`Leave out ${was}.`];
+    if (was === "") return [`${word} is missing.`];
+    const noun = nounOf(word);
+    const end = word.slice(noun.length);
+    const other = was.startsWith(noun) ? was.slice(noun.length) : null;
+    if (other !== null && end === "도") {
+      const pair = PAIRS.slice(0, 3).find((p) => p.some((x) => other === x || other === `${x}도`));
+      if (pair) return [`${TOO}${pair.join("/")}.`];
+    }
+    const next = pairs[i + 1]?.[1] ?? "";
+    if (["이", "가"].includes(end) && /^아(니에|녜)요$/.test(next) && /^(이에|예)요$/.test(other ?? "")) {
+      return [`${next} takes 이/가 before it, not 이에요/예요.`];
+    }
+    const pair = PAIRS.find((p) => p.includes(end));
+    if (pair && other !== null && other !== end && pair.includes(other)) {
+      return particleReason(`${noun}___`, [end], other) ?? [];
+    }
+    const [short, long] = [nounOf(was), noun].sort((a, b) => a.length - b.length) as [string, string];
+    if (long === `${short}어`) return [`${short} is the country, and ${long} is the language.`];
+    return [];
   });
-  return reasons.length > 0 && !reasons.includes(null) ? reasons.join(" ") : null;
+  return [...new Set(reasons)].slice(0, MOST_RULES);
+}
+
+/** Lines up the words of two sentences: the same ones, then those that look alike. "" stands for none. */
+function pairUp(got: string[], want: string[]): [was: string, word: string][] {
+  const swap = (a: string, b: string) => {
+    if (a === b) return 0;
+    let [head, tail] = [0, 0];
+    const most = Math.min(a.length, b.length);
+    while (head < most && a[head] === b[head]) head++;
+    while (tail < most - head && a.at(-1 - tail) === b.at(-1 - tail)) tail++;
+    // Unlike each other they still cost less than one word gone and one too many.
+    return head + tail >= Math.max(a.length, b.length) / 2 ? 0.5 : 1.75;
+  };
+  const best = Array.from({ length: got.length + 1 }, () => new Array<[number, [string, string][]]>());
+  for (let i = 0; i <= got.length; i++) {
+    for (let j = 0; j <= want.length; j++) {
+      const ways: [number, [string, string][]][] = [];
+      const step = (from: [number, [string, string][]], cost: number, pair: [string, string]) =>
+        ways.push([from[0] + cost, [...from[1], pair]]);
+      if (i > 0 && j > 0) step(best[i - 1]![j - 1]!, swap(got[i - 1]!, want[j - 1]!), [got[i - 1]!, want[j - 1]!]);
+      if (i > 0) step(best[i - 1]![j]!, 1, [got[i - 1]!, ""]);
+      if (j > 0) step(best[i]![j - 1]!, 1, ["", want[j - 1]!]);
+      best[i]!.push(ways.length ? ways.reduce((a, b) => (b[0] < a[0] ? b : a)) : [0, []]);
+    }
+  }
+  return best[got.length]![want.length]![1];
 }

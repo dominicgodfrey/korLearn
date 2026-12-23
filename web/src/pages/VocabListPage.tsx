@@ -52,7 +52,7 @@ export function VocabListPage() {
           )}
         </div>
       ) : data.length === 0 ? (
-        <p className="mt-3 text-quiet">This lesson has no vocabulary yet.</p>
+        <p className="mt-3 text-quiet">This lesson has no words yet.</p>
       ) : (
         <>
           <button

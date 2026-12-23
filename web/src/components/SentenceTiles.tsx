@@ -39,7 +39,7 @@ export function SentenceTiles({
       ready={placed.length > 0}
       judge={() => (matchSentence(built, answer) ? "right" : "wrong")}
       shownFor={(outcome) => ({ outcome, ...heldAgainst(outcome, built, answer) })}
-      soundOf={(outcome) => heldAgainst(outcome, built, answer).accepted[0]!}
+      soundOf={(outcome) => heldAgainst(outcome, built, answer).whole}
       onPick={(tile) => !placed.includes(tile) && setPlaced([...placed, tile])}
       takeBack={() => takeBack(placed.length - 1)}
       onDone={onDone}

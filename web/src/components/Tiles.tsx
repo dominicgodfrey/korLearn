@@ -72,6 +72,7 @@ export function Tiles({
       prompt={prompt}
       label={cut === "letter" ? "Tap the letters in order" : "Tap the syllables in order"}
       tiles={tiles}
+      nameOf={cut === "letter" ? letterName : undefined}
       used={(i) => placed.includes(i)}
       built={built}
       ready={full}

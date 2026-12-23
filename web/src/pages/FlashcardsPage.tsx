@@ -60,7 +60,7 @@ export function FlashcardsPage() {
       chapterId={chapterId}
       loading={isPending || pickup.isPending}
       error={(data ? null : error) || pickup.error}
-      empty={data && data.length === 0 ? "This lesson has no vocabulary yet." : undefined}
+      empty={data && data.length === 0 ? "This lesson has no words yet." : undefined}
     >
       {!direction && (
         <DirectionPicker

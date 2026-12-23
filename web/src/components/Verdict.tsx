@@ -32,6 +32,8 @@ export interface Shown {
   accepted: string[];
   /** It is a whole sentence, set as one however short it is. */
   sentence?: boolean;
+  /** That sentence as it is written, with the punctuation nothing is held against. */
+  whole?: string;
   /** What has been taught, when the answer is itself a word. See explainMistake. */
   words?: readonly TaughtWord[];
   /** What was asked, where it may be a sentence with a blank in it. */
@@ -80,7 +82,8 @@ export function Verdict(shown: Shown) {
   const lined = mistake?.lined;
   const long = shown.sentence || isLong(typed, answer);
   const Row = long ? LongRow : ShortRow;
-  const sound = lined ? spokenText(lined.answer.map((p) => p.text).join("")) : spokenAnswer(accepted);
+  const sound =
+    shown.whole ?? (lined ? spokenText(lined.answer.map((p) => p.text).join("")) : spokenAnswer(accepted));
   const play = sound ? <SpeakButton text={sound} label="Play the answer" /> : null;
   const reason = whyMissed(shown, mistake) || (outcome === "wrong" ? "Not quite" : "");
 
@@ -93,7 +96,8 @@ export function Verdict(shown: Shown) {
       )}
       {alsoShown && (
         <Row name="Answer" lang={langOf(answer)} play={play}>
-          {lined ? <Marked pieces={lined.answer} beside={lined.typed} mark={RIGHT} /> : answer}
+          {lined ? <Marked pieces={lined.answer} beside={lined.typed} mark={RIGHT} /> : (shown.whole ?? answer)}
+          {lined && /[.?!]$/.exec(shown.whole ?? "")?.[0]}
         </Row>
       )}
       <p aria-hidden="true" className="flex min-h-8 items-center justify-center gap-1.5 text-lg sm:min-h-12">

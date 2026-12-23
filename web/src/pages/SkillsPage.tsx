@@ -59,8 +59,7 @@ export function SkillsPage() {
       )}
       {map.data?.skills.length === 0 && (
         <p className="mt-6 text-quiet">
-          Nothing to show yet. Patterns and words appear here once lessons that come with a skill
-          map are added to korLearn&rsquo;s content folder and korLearn is restarted.
+          Nothing to show yet. Patterns and words appear here once lessons are added to korLearn&rsquo;s content folder and korLearn is restarted.
         </p>
       )}
 

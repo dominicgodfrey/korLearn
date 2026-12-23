@@ -135,7 +135,7 @@ export function TypedAnswer({
     setOutcome(outcome);
     if (!speech.available || (!sentence && (outcome === "right" || outcome === "fixed"))) return;
     const sound = sentence
-      ? heldAgainst(outcome, value, accepted).accepted[0]
+      ? heldAgainst(outcome, value, accepted).whole
       : fillIn(prompt, accepted[0] ?? "")?.korean || spokenAnswer(accepted);
     if (sound) void speak(sound, { sidecar: speech.sidecar });
   }

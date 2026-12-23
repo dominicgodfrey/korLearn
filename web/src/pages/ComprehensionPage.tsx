@@ -7,6 +7,7 @@ import { api, DONT_KNOW, type Passage, type PassageQuestion, type Rubric } from 
 import { speak } from "../audio";
 import { CHECK, CROSS, Icon } from "../components/Icon";
 import { DontKnowButton, useKoreanField, type Field } from "../components/KoreanField";
+import { Missed } from "../components/Missed";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import { useSpeech } from "../speech";
 import {
@@ -19,6 +20,7 @@ import {
   StepButton,
 } from "../components/Page";
 import { healthQuery, useHealth } from "../health";
+import type { Asked } from "../missed";
 import { stepName } from "../modules";
 import type { Line } from "../place";
 import { isSecondClick } from "../step";
@@ -28,6 +30,15 @@ interface Step {
   passage: Passage;
   question: PassageQuestion;
 }
+
+/** A question as the finish screen lists it: the model answer, over what was asked. */
+const asked = ({ q, reference }: PassageQuestion): Asked => ({
+  kind: "sentence",
+  prompt: q,
+  answer: [reference],
+  payload: null,
+  english: "",
+});
 
 const stepKey = (step: Step) => step.question.id;
 
@@ -134,7 +145,14 @@ function Run({
           mode="comprehension"
           finish={run.finish}
           error={error}
-          summary={`${run.right} of ${steps.length} answers marked correct.`}
+          summary={
+            <>
+              <p>
+                {run.right} of {steps.length} answers marked correct.
+              </p>
+              <Missed items={steps.filter((_, i) => run.marks[i] === false).map(({ question }) => asked(question))} />
+            </>
+          }
         />
       </>
     );

@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import { useId, useMemo } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 
 import { spokenText } from "../answers";
 import { api, type Exercise, type GrammarPoint } from "../api";
@@ -8,12 +8,13 @@ import { Ask } from "../components/Ask";
 import { Missed } from "../components/Missed";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import { useSpeech } from "../speech";
-import { Dock, isChapterId, Mixed, PatternTitle, Stage, StepButton } from "../components/Page";
+import { Dock, isChapterId, Mixed, PatternTitle, quietButton, Stage, StepButton } from "../components/Page";
 import { byEar } from "../components/Pick";
 import { canAsk } from "../components/PromptExtras";
 import { sentences } from "../explain";
 import { stepName } from "../modules";
 import { firstTries, turnAfter, turnKey, turnsOf, type Key, type Line, type Turn } from "../place";
+import { isSecondClick } from "../step";
 import { useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
 /**
@@ -134,6 +135,7 @@ function Run({
   );
   const { items: turns, index, progress, error } = run;
   const watch = useStopwatch();
+  const navigate = useNavigate();
   const turn = turns[index];
 
   if (!turn) {
@@ -172,7 +174,13 @@ function Run({
         pickedUp={run.pickedUp}
       />
       {step.kind === "teach" ? (
-        <Teach key={index} point={step.point} onNext={run.pass} />
+        <Teach
+          key={index}
+          point={step.point}
+          onNext={run.pass}
+          // A new pattern is a good place to stop, once there is one behind it.
+          onStop={index > 0 ? () => void navigate(`/chapters/${chapterId}`) : undefined}
+        />
       ) : (
         <Ask
           key={index}
@@ -202,7 +210,7 @@ function Run({
  * explanation follows whole, but sentence by sentence, since a paragraph of it
  * is a wall on a phone.
  */
-function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
+function Teach({ point, onNext, onStop }: { point: GrammarPoint; onNext: () => void; onStop?: () => void }) {
   const spoken = spokenText(point.exampleKorean);
   const [first = "", ...rest] = sentences(point.explanation);
   const id = useId();
@@ -242,6 +250,11 @@ function Teach({ point, onNext }: { point: GrammarPoint; onNext: () => void }) {
         <StepButton top onStep={onNext} describedBy={`${id} ${id}-more`}>
           Practice this
         </StepButton>
+        {onStop && (
+          <button type="button" onClick={(e) => !isSecondClick(e) && onStop()} className={quietButton}>
+            Stop here for now
+          </button>
+        )}
       </Dock>
     </>
   );

@@ -19,6 +19,7 @@ export function TileForm({
   prompt,
   label,
   tiles,
+  nameOf,
   used,
   numbered = false,
   line,
@@ -36,6 +37,8 @@ export function TileForm({
   /** What to do: "Tap the syllables in order". */
   label: string;
   tiles: string[];
+  /** What to call a tile that most voices would skip in silence, as a lone ㅂ. */
+  nameOf?: (tile: string) => string;
   /** Whether a tile is on the line. */
   used: (tile: number) => boolean;
   /** Its number picks a tile, for those who have the keys. */
@@ -134,6 +137,7 @@ export function TileForm({
         <button
           key={i}
           type="button"
+          aria-label={nameOf?.(tile)}
           // Stays where it was, empty, so that no other tile moves and the
           // keyboard keeps its place.
           aria-disabled={used(i) || undefined}

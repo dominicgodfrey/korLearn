@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { matchSentence } from "./mistakes.ts";
-import { fillIn, particleReason, soundReason, twinReason, wordsOf } from "./sentence.ts";
+import { fillIn, particleReason, sentenceReasons, soundReason, wordsOf } from "./sentence.ts";
 
 test("a sentence is put together with its answer, and said without its notes", () => {
   assert.deepEqual(fillIn("케빈___ 미국 사람이에요. (topic)", "은"), {
@@ -126,18 +126,33 @@ test("a sentence is its words", () => {
   assert.deepEqual(wordsOf(" . "), []);
 });
 
-test("a word in a sentence with its particle spelled the other way is told why", () => {
-  assert.equal(twinReason("저는 엠마이에요", "저는 엠마예요."), "엠마 ends in a vowel, so 예요.");
+test("a sentence missed is told which rules it broke, two at most", () => {
+  const why = (typed: string, answer: string) => sentenceReasons(typed, answer).join(" ");
+  assert.equal(why("저는 엠마이에요", "저는 엠마예요."), "엠마 ends in a vowel, so 예요.");
   assert.equal(
-    twinReason("메이 씨은 대학생예요", "메이 씨는 대학생이에요"),
+    why("메이 씨은 대학생예요", "메이 씨는 대학생이에요"),
     "씨 ends in a vowel, so 는. 대학생 ends in a consonant (ㅇ), so 이에요.",
   );
-  assert.equal(twinReason("저는 1학년가 아니에요", "저는 1학년이 아니에요"), "1학년 ends in a consonant (ㄴ), so 이.");
-  // Something else is off as well, or instead.
-  assert.equal(twinReason("저는 엠바이에요", "저는 엠마예요"), null);
-  assert.equal(twinReason("엠마이에요 저는", "저는 엠마예요"), null);
-  assert.equal(twinReason("엠마이에요", "저는 엠마예요"), null);
-  assert.equal(twinReason("저는 엠마예요", "저는 엠마예요"), null);
+  assert.equal(why("저는 1학년가 아니에요", "저는 1학년이 아니에요"), "1학년 ends in a consonant (ㄴ), so 이.");
+  assert.equal(
+    why("케빈 씨는도 3학년예요", "케빈 씨도 3학년이에요"),
+    "도 means \u201ctoo\u201d and replaces 은/는. 3학년 ends in a consonant (ㄴ), so 이에요.",
+  );
+  assert.equal(why("저는 선생님이에요", "저도 선생님이에요"), "도 means \u201ctoo\u201d and replaces 은/는.");
+  assert.equal(
+    why("유키은 일본 선생님예요", "유키는 일본어 선생님이에요"),
+    "유키 ends in a vowel, so 는. 일본 is the country, and 일본어 is the language.",
+  );
+  assert.equal(why("저는 1학년이에요 아니에요", "저는 1학년이 아니에요"), "아니에요 takes 이/가 before it, not 이에요/예요.");
+  assert.equal(why("저는 중국이에요", "저는 중국 사람이에요"), "사람 is missing.");
+  assert.equal(why("아니요 영국 이에요", "아니요, 영국 사람이에요"), "사람 is missing.");
+  assert.equal(why("네, 2학년이에요", "아니요, 2학년이에요"), "Start with 아니요.");
+  assert.equal(why("2학년이에요", "아니요, 2학년이에요"), "Start with 아니요.");
+  assert.equal(why("엠마이에요", "저는 엠마예요"), "저는 is missing. 엠마 ends in a vowel, so 예요.");
+  // Only letters or a number are off, or nothing is.
+  assert.equal(why("저는 엠바예요", "저는 엠마예요"), "");
+  assert.equal(why("케빈도 2학년이에요", "케빈도 3학년이에요"), "");
+  assert.equal(why("저는 엠마예요", "저는 엠마예요"), "");
 });
 
 test("the tiles of every sentence make a right answer, and no other order of the same words does", () => {

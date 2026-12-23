@@ -189,7 +189,7 @@ export function ModuleDone({
           )}
           {result === null && error == null && (
             <p className="text-quiet">
-              Nothing was answered, so there is no score for this run.
+              Nothing was answered, so there is no score.
             </p>
           )}
         </div>

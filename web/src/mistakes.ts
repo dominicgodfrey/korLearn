@@ -5,7 +5,7 @@
 
 import { acceptedForms, bareGloss, isCorrect, normalize } from "./answers.ts";
 import { keysOf, lettersOf, strokes, withoutShift, type Letters } from "./hangul.ts";
-import { twinReason, wordsOf } from "./sentence.ts";
+import { sentenceReasons, wordsOf } from "./sentence.ts";
 import { pronounce } from "./sounds.ts";
 
 /**
@@ -62,6 +62,8 @@ export function explainMistake(
     answer: pairs.map(([t, a]) => ({ text: a, same: t === a })),
   });
 
+  if (/[a-z]/i.test(got) && lettersOnly(got) === "" && !accepted.some((a) => /[a-z]/i.test(a))) return { lined: null, reasons: ["Write it in Korean."] };
+
   const spacingOnly = bare(got) === bare(best.answer);
   // 머 for 머리 is half the word, and still plainly that word with its end left off.
   const cutShort = best.answer.length === got.length + 1 && best.answer.startsWith(got);
@@ -74,8 +76,8 @@ export function explainMistake(
   if (got.includes(" ") && writtenForms(accepted).some((a) => sameWords(got, a))) {
     return { lined: null, reasons: ["The words are right, but not their order."] };
   }
-  const twin = twinReason(got, best.answer);
-  if (twin) return { lined: lined(best), reasons: [twin] };
+  const rules = words || spacingOnly ? [] : sentenceReasons(got, best.answer);
+  if (rules.length > 0) return { lined: near ? lined(best) : null, reasons: [rules.join(" ")] };
   const doubled = doubledIn(got, accepted);
   if (doubled) return { lined: near ? lined(best) : null, reasons: [howToShift(doubled)] };
   const heard = writtenForms(accepted).find((a) => soundsAs(got, a, words !== undefined));
@@ -87,7 +89,9 @@ export function explainMistake(
   }
   if (!near) return null;
 
-  const reasons = reasonsFor(best.pairs);
+  const found = reasonsFor(best.pairs);
+  // Whatever else is off in a sentence usually leaves a space off with it.
+  const reasons = words || found.length < 2 ? found : found.filter((r) => r !== SPACING);
   return { lined: lined(best), reasons: reasons.length > MOST_REASONS ? [] : reasons.map(alone) };
 
   /** A pair nobody can tell apart by ear, which is worth saying when it is all there is to say. */
@@ -185,34 +189,35 @@ export function matchSentence(typed: string, accepted: string[]): "right" | "spa
 /**
  * What was written and the one accepted sentence it is held against, for a verdict.
  * A miss is set beside the nearest, by its words alone: a comma left out would be
- * marked as a mistake otherwise. "I don't know" gets the one the lesson teaches.
+ * marked as a mistake otherwise. `whole` has them back. "I don't know" gets the one the lesson teaches.
  */
 export function heldAgainst(outcome: Outcome, typed: string, accepted: string[]) {
   const answer = outcome === "unknown" ? (accepted[0] ?? "") : closest(typed, accepted);
   if (outcome === "wrong" || outcome === "spaced") {
-    return { typed: plainSentence(typed), accepted: [plainSentence(answer)], sentence: true };
+    return { typed: plainSentence(typed), accepted: [plainSentence(answer)], sentence: true, whole: answer };
   }
-  return { typed: answer, accepted: [answer], sentence: true };
+  return { typed: answer, accepted: [answer], sentence: true, whole: answer };
 }
 
 /** Whether two sentences are the same words in some order. */
 const sameWords = (a: string, b: string) => wordsOf(a).sort().join(" ") === wordsOf(b).sort().join(" ");
 
-/** Short and spoken forms of a word that a lesson teaches in full: 아뇨 for 아니요. */
-const SHORT = ["아뇨", "아녜요", "전", "예"];
+/** Other ways to say what a lesson teaches in full: 아뇨 for 아니요, 한국인 for 한국 사람. */
+const OTHER_WAYS = ["아뇨", "아녜요", "전", "예", "일어"];
+const otherWay = (word: string) => /^..인(?=이|은|는|도|$)/.exec(word)?.[0] ?? OTHER_WAYS.find((w) => w === word);
 
 /**
  * The accepted sentence that is nearest to what was written: the same words, or
  * most of the same letters. Where none is near it is the one the lesson teaches,
- * since the nearest would only be the shortest. A short form counts only for
- * whoever wrote it: 저 엠마예요 lacks a 는, and is no 전 that lost its ㄴ.
+ * since the nearest would only be the shortest. Another way to say it counts only
+ * for whoever wrote it: 저 엠마예요 lacks a 는, and is no 전 that lost its ㄴ.
  */
 function closest(typed: string, all: string[]): string {
   const got = plainSentence(typed);
   const reordered = all.find((a) => sameWords(got, a));
   if (reordered) return reordered;
   const own = wordsOf(typed);
-  const accepted = all.filter((a) => wordsOf(a).every((w) => !SHORT.includes(w) || own.includes(w)));
+  const accepted = all.filter((a) => wordsOf(a).every((w) => own.some((o) => o.startsWith(otherWay(w) ?? ""))));
   const costs = accepted.map((a) => align(got, plainSentence(a)).cost);
   const best = costs.indexOf(Math.min(...costs));
   return (isNear(costs[best] ?? Infinity, accepted[best] ?? "") ? accepted[best] : accepted[0]) ?? "";
@@ -252,7 +257,7 @@ export function slipOf(
   if (bare(got) === bare(best.answer)) return "spacing";
   if (words && written(got, words).length > 0) return null;
   // 학새ㅇ is every letter of 학생, in order, with one left outside.
-  if (strokes(got).join("") === strokes(best.answer).join("")) return "moved";
+  if (lettersOnly(got) === lettersOnly(best.answer) && digits(got) === digits(best.answer)) return "moved";
   const inPairs = (text: string) => strokes(text).map((k) => withoutShift(k)?.repeat(2) ?? k).join("");
   if (doubledIn(got, [best.answer]) && inPairs(got) === inPairs(best.answer)) return "doubled";
 
@@ -273,6 +278,8 @@ export function slipOf(
   return was === "" ? "missing" : "extra";
 }
 
+const lettersOnly = (text: string) => strokes(text).join("");
+const digits = (text: string) => text.replace(/\D/g, "");
 const bare = (text: string) => text.replace(/\s/g, "");
 
 /** Accepted forms a person would write, without the shorthand of an entry. */
@@ -331,6 +338,8 @@ function align(typed: string, answer: string): { pairs: Pair[]; cost: number } {
   return { pairs, cost: cost[t.length]![a.length]! };
 }
 
+const SPACING = "check the spacing";
+
 /** One particle, spelled for a final consonant or for none. */
 const TWINS = ["은는", "는은", "을를", "를을"];
 
@@ -340,7 +349,7 @@ function reasonsFor(pairs: Pair[]): string[] {
     const [t, a] = pairs[i]!;
     if (t === a) continue;
     if (t === " " || a === " ") {
-      reasons.add("check the spacing");
+      reasons.add(SPACING);
       continue;
     }
     const moved = movedFinal(pairs[i]!, pairs[i + 1]);
