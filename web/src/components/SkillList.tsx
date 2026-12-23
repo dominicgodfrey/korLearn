@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { api, type Skill, type SkillMap } from "../api";
 import { chainOf, factText, rowText, triesText } from "../skillUi";
 import { usePracticeSize } from "../study";
+import { isSecondClick } from "../step";
 import { DOWN, Icon } from "./Icon";
 import { mainButton, Mixed } from "./Page";
 
@@ -45,7 +46,16 @@ export function SkillList({
   const id = useId();
 
   return (
-    <ul className="border-t border-line [overflow-anchor:none]">
+    <ul
+      // Opening a skill moves the page, so the second press of a double-click
+      // lands on another one, or closes it again.
+      onClickCapture={(e) => {
+        if (!isSecondClick(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      className="border-t border-line [overflow-anchor:none]"
+    >
       {rows.map((s) => {
         const isOpen = open === s.id;
         return (

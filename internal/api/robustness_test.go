@@ -292,9 +292,10 @@ func TestUnknownAPIRouteBeatsTheFrontend(t *testing.T) {
 }
 
 type healthBody struct {
-	Status string `json:"status"`
-	Grader bool   `json:"grader"`
-	TTS    bool   `json:"tts"`
+	Status    string `json:"status"`
+	Grader    bool   `json:"grader"`
+	TTS       bool   `json:"tts"`
+	Listening bool   `json:"listening"`
 }
 
 func TestHealthReportsServices(t *testing.T) {
@@ -315,12 +316,12 @@ func TestHealthReportsServices(t *testing.T) {
 		audio  *tts.Cache
 		want   healthBody
 	}{
-		{"nothing configured", nil, nil, healthBody{"ok", false, false}},
-		{"both up", llm.New(ollama.URL, "model"), tts.New(t.TempDir(), sidecar.URL, ""), healthBody{"ok", true, true}},
-		{"model not pulled", llm.New(ollama.URL, "other-model"), nil, healthBody{"ok", false, false}},
-		{"both down", llm.New("http://localhost:1", "model"), tts.New(t.TempDir(), "http://localhost:1", ""), healthBody{"ok", false, false}},
+		{"nothing configured", nil, nil, healthBody{"ok", false, false, false}},
+		{"both up", llm.New(ollama.URL, "model"), tts.New(t.TempDir(), sidecar.URL, ""), healthBody{"ok", true, true, true}},
+		{"model not pulled", llm.New(ollama.URL, "other-model"), nil, healthBody{"ok", false, false, false}},
+		{"both down", llm.New("http://localhost:1", "model"), tts.New(t.TempDir(), "http://localhost:1", ""), healthBody{"ok", false, false, false}},
 		// Prewarmed clips play with the sidecar stopped.
-		{"sidecar down, cache warm", nil, tts.New(prewarmed, "http://localhost:1", ""), healthBody{"ok", false, true}},
+		{"sidecar down, cache warm", nil, tts.New(prewarmed, "http://localhost:1", ""), healthBody{"ok", false, true, true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -344,8 +345,8 @@ func TestHealthReportsServices(t *testing.T) {
 			if err := json.Unmarshal(raw, &keys); err != nil {
 				t.Fatalf("decode %s: %v", raw, err)
 			}
-			if len(keys) != 3 {
-				t.Errorf("body %s has %d keys, want status, grader, tts", raw, len(keys))
+			if len(keys) != 4 {
+				t.Errorf("body %s has %d keys, want status, grader, tts, listening", raw, len(keys))
 			}
 			var got healthBody
 			json.Unmarshal(raw, &got)
@@ -390,7 +391,7 @@ func TestHealthIsBoundedAndCached(t *testing.T) {
 	if took := time.Since(start); took > 3*time.Second {
 		t.Errorf("health took %v with hung dependencies, want about 2s at most", took)
 	}
-	if got != (healthBody{"ok", false, false}) {
+	if got != (healthBody{"ok", false, false, false}) {
 		t.Errorf("health = %+v, want both services down", got)
 	}
 
@@ -464,6 +465,42 @@ func TestSpeakLongTextAndNormalization(t *testing.T) {
 	for _, text := range texts {
 		if !norm.NFC.IsNormalString(text) {
 			t.Errorf("sidecar was sent non-NFC text %q", text)
+		}
+	}
+}
+
+// Without the sidecar, listening drills are asked only if all of them can be
+// heard. One cached word used to be enough, and the rest were silent blanks.
+func TestListeningNeedsEveryDrillCached(t *testing.T) {
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	drill := func(s string) seed.Exercise {
+		return seed.Exercise{Kind: seed.KindFillBlank, Prompt: "Listen: " + s, Answer: []string{s}, Payload: json.RawMessage(`{"speak":"` + s + `"}`)}
+	}
+	if err := db.LoadLessons(context.Background(), []seed.Lesson{{
+		SchemaVersion: seed.SchemaVersion, Book: "B", LessonNo: 1, Position: 1, Title: "T", Intro: "I",
+		Vocab:     []seed.Vocab{{Korean: "가다", English: []string{"go"}, POS: "verb"}},
+		Exercises: []seed.Exercise{drill("아"), drill("어"), {Kind: seed.KindFillBlank, Prompt: "___", Answer: []string{"가요"}}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("RIFF....WAVEfake"))
+	}))
+	defer sidecar.Close()
+	dir := t.TempDir()
+	for _, step := range []struct {
+		text string
+		want bool
+	}{{"가다", false}, {"아", false}, {"어", true}} {
+		if _, err := tts.New(dir, sidecar.URL, "").Path(context.Background(), step.text); err != nil {
+			t.Fatal(err)
+		}
+		if _, got := New(db, tts.New(dir, "http://localhost:1", ""), nil).audible(context.Background()); got != step.want {
+			t.Errorf("after caching %s: %v, want %v", step.text, got, step.want)
 		}
 	}
 }

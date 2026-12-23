@@ -12,9 +12,15 @@ export function useSpeech() {
   const health = useHealth();
   const voice = useKoreanVoice();
   return {
-    known: health.known && (health.tts || voice !== "unknown"),
+    known: health.known && (health.listening || voice !== "unknown"),
     sidecar: health.tts,
     available: health.tts || voice === "yes",
+    /**
+     * Whether what is all sound can be asked. With the voice server stopped a few
+     * clips may still be there: enough for play buttons to be worth showing, and
+     * not for a question that is nothing without its sound.
+     */
+    listening: health.listening || voice === "yes",
   };
 }
 

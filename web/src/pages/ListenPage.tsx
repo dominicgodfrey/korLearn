@@ -55,7 +55,7 @@ export function ListenPage() {
       empty={
         sounds.length === 0
           ? "This lesson has no letters to tell apart."
-          : speech.available
+          : speech.listening
             ? undefined
             : NO_VOICE
       }

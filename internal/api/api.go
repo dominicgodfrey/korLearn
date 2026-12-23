@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -35,8 +36,8 @@ type Server struct {
 	// What /api/health reports for each optional service, remembered briefly
 	// so a page that polls health does not probe Ollama and the sidecar on
 	// every request.
-	graderUp *probe
-	audioUp  *probe
+	graderUp  *probe
+	sidecarUp *probe
 }
 
 // Bounds on the health checks. The frontend calls /api/health on load to
@@ -58,16 +59,26 @@ func New(db *store.DB, audio *tts.Cache, grader *llm.Client) *Server {
 		defer cancel()
 		return grader.Available(ctx) == nil
 	})
-	s.audioUp = newProbe(healthTTL, func(ctx context.Context) bool {
-		if audio == nil {
-			return false
-		}
-		// Clips already in the cache play with the sidecar stopped, so a
-		// prewarmed cache is enough for the play buttons to be worth showing.
-		sidecar, cached := audio.Status(ctx)
-		return sidecar || cached
+	s.sidecarUp = newProbe(healthTTL, func(ctx context.Context) bool {
+		return audio != nil && audio.Up(ctx)
 	})
 	return s
+}
+
+// audible reports what can be played without the sidecar, from clips already
+// made: any at all, which is enough for play buttons to be worth showing, and
+// every listening drill. One word cached is not enough for those, since a drill
+// with no sound is a blank with no clue and would be scored as a miss.
+func (s *Server) audible(ctx context.Context) (some, drills bool) {
+	if s.audio == nil || !s.audio.HasAny() {
+		return false, false
+	}
+	texts, err := s.db.ListeningTexts(ctx)
+	if err != nil {
+		log.Printf("listening drills: %v", err)
+		return true, false
+	}
+	return true, !slices.ContainsFunc(texts, func(t string) bool { return !s.audio.Has(t) })
 }
 
 // Routes returns the mux. Patterns use the method-and-wildcard syntax added in
@@ -109,25 +120,32 @@ func (s *Server) Routes() *http.ServeMux {
 //
 // status is always "ok": if this handler runs, the server is up. grader and
 // tts say whether written answers can be graded automatically and whether
-// play buttons will produce audio, so the frontend can hide what will not
+// play buttons will produce audio, and listening whether every listening drill
+// can be heard, so the frontend can hide what will not
 // work instead of letting the first click fail. Both are cached for
 // healthTTL and probed concurrently, so this answers within about two seconds
 // even with a wedged dependency.
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	var grader, audio bool
+	var grader, sidecar bool
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() { defer wg.Done(); grader = s.graderUp.get(r.Context()) }()
-	go func() { defer wg.Done(); audio = s.audioUp.get(r.Context()) }()
+	go func() { defer wg.Done(); sidecar = s.sidecarUp.get(r.Context()) }()
 	wg.Wait()
 
-	writeJSON(w, http.StatusOK, healthResponse{Status: "ok", Grader: grader, TTS: audio})
+	some, drills := true, true
+	if !sidecar {
+		some, drills = s.audible(r.Context())
+	}
+
+	writeJSON(w, http.StatusOK, healthResponse{Status: "ok", Grader: grader, TTS: some, Listening: drills})
 }
 
 type healthResponse struct {
-	Status string `json:"status"`
-	Grader bool   `json:"grader"`
-	TTS    bool   `json:"tts"`
+	Status    string `json:"status"`
+	Grader    bool   `json:"grader"`
+	TTS       bool   `json:"tts"`
+	Listening bool   `json:"listening"`
 }
 
 // probe caches the result of a liveness check for ttl.
@@ -335,8 +353,10 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // the log. The client is the developer here, but the log is where a stack of
 // SQL errors belongs.
 func writeError(w http.ResponseWriter, status int, msg string, err error) {
+	writeJSON(w, status, map[string]string{"error": msg})
+	// After the reply: a Windows console holds up whatever writes to it while
+	// text in it is selected.
 	if err != nil {
 		log.Printf("%d %s: %v", status, msg, err)
 	}
-	writeJSON(w, status, map[string]string{"error": msg})
 }

@@ -121,6 +121,9 @@
       "english": [
         "kitchen"
       ],
+      "accept": [
+        "주방"
+      ],
       "pos": "noun"
     },
     {
@@ -141,6 +144,9 @@
       "korean": "값",
       "english": [
         "price"
+      ],
+      "accept": [
+        "가격"
       ],
       "pos": "noun"
     }

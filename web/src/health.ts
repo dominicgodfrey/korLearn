@@ -25,5 +25,6 @@ export function useHealth() {
     known: isFetched,
     grader: data?.grader !== false,
     tts: data?.tts !== false,
+    listening: (data?.listening ?? data?.tts) !== false,
   };
 }

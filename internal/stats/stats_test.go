@@ -315,3 +315,36 @@ func TestCalendarLeavesSpokenMarksOutOfAccuracy(t *testing.T) {
 		t.Errorf("day = %+v, want 2 attempts in 2 sessions, and 1 item all right", d)
 	}
 }
+
+// Progress once took time with the square of the history: seconds after a few
+// months of study, with every other request waiting behind it.
+func TestProgressStaysFastWithALongHistory(t *testing.T) {
+	f := newFixture(t, "가")
+	if _, err := f.db.Exec(`
+		WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000)
+		INSERT INTO sessions (id, chapter_id, mode, started_at, ended_at)
+		SELECT i, ?, 'grammar', '2026-01-01T00:00:00.000Z', '2026-01-01T00:01:00.000Z' FROM n`, f.chapter); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec(`
+		INSERT INTO attempts (session_id, item_type, item_id, stage, correct, original_correct, created_at)
+		SELECT s.id, 'exercise', e.id, 'typed', s.id % 2, s.id % 2, s.started_at FROM sessions s, exercises e
+		UNION ALL
+		SELECT s.id, 'vocab', v.id, 'typed', s.id % 2, s.id % 2, s.started_at FROM sessions s, vocab v`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if days, err := f.stats.Calendar(ctx, "", ""); err != nil || len(days) != 1 || days[0].Attempts != 12000 {
+		t.Errorf("calendar = %+v, %v", days, err)
+	}
+	if _, err := f.stats.Can(ctx, time.Now()); err != nil {
+		t.Errorf("what you can do: %v", err)
+	}
+	if records, err := f.db.ItemRecords(ctx); err != nil || len(records) != 2 {
+		t.Errorf("records = %v, %v", records, err)
+	}
+	if tries, err := f.db.ReviewTries(ctx); err != nil || len(tries) == 0 {
+		t.Errorf("%d tries for review, %v", len(tries), err)
+	}
+}

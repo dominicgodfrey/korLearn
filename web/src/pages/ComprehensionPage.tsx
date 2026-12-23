@@ -1,10 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useParams } from "react-router";
 
 import { isBlank, isReference, spokenPassage, spokenReference, wantsHangul, wantsWords } from "../answers";
 import { api, DONT_KNOW, type Passage, type PassageQuestion, type Rubric } from "../api";
-import { speak, stopAudio } from "../audio";
+import { speak } from "../audio";
 import { CHECK, CROSS, Icon } from "../components/Icon";
 import { DontKnowButton, useKoreanField, type Field } from "../components/KoreanField";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
@@ -18,7 +18,7 @@ import {
   secondaryButtonTall,
   StepButton,
 } from "../components/Page";
-import { useHealth } from "../health";
+import { healthQuery, useHealth } from "../health";
 import { stepName } from "../modules";
 import type { Line } from "../place";
 import { isSecondClick } from "../step";
@@ -81,9 +81,12 @@ function Run({
   // found down by the first answer it refuses. Either way the explanation is
   // given once, on the first question it affects, not on every one after.
   const health = useHealth();
-  const [graderFailed, setGraderFailed] = useState(false);
+  const qc = useQueryClient();
+  // One failure may be the model still loading, so the next question asks again.
+  // Two in a row and the rest of the run is marked by hand.
+  const [failures, setFailures] = useState(0);
   const [noticeOn, setNoticeOn] = useState<number | null>(null);
-  const graderOffline = !health.grader || graderFailed;
+  const graderOffline = !health.grader || failures >= 2;
 
   const watch = useStopwatch();
 
@@ -92,9 +95,6 @@ function Run({
   const [openedAt] = useState(index);
   const newPassage = index === openedAt || steps[index - 1]?.passage.id !== step?.passage.id;
   const passageId = useId();
-  // A passage still being read must not go on over the next one.
-  const passage = step?.passage.id;
-  useEffect(() => stopAudio, [passage]);
 
   function answered(
     question: PassageQuestion,
@@ -114,6 +114,7 @@ function Run({
       elapsedMs: watch.elapsed(),
       rubric: rubric ? JSON.stringify(rubric) : undefined,
     });
+    if (rubric) setFailures(0);
     watch.reset();
   }
 
@@ -153,7 +154,7 @@ function Run({
       <div className="flex grow flex-col lg:grid lg:grow-0 lg:grid-cols-[1.618fr_1fr] lg:gap-x-[5.5rem] lg:pt-6">
         <section aria-label="Passage" className="pb-8 lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto">
           <SpeakButton
-            key={passage}
+            key={step.passage.id}
             text={spokenPassage(step.passage.korean)}
             label="Listen"
             named
@@ -174,9 +175,11 @@ function Run({
           newPassage={newPassage ? passageId : undefined}
           graderOffline={graderOffline}
           explainOffline={noticeOn === null || noticeOn === step.question.id}
-          onUngraded={() => {
-            setGraderFailed(true);
-            setNoticeOn((n) => n ?? step.question.id);
+          onUngraded={() => setNoticeOn((n) => n ?? step.question.id)}
+          onFailed={() => {
+            setFailures((n) => n + 1);
+            // Gone for good, it is not worth another wait: the check says so.
+            void qc.invalidateQueries({ queryKey: healthQuery.queryKey });
           }}
           onDone={(correct, typed, rubric) => answered(step.question, correct, typed, rubric)}
         />
@@ -191,6 +194,7 @@ function Question({
   graderOffline,
   explainOffline,
   onUngraded,
+  onFailed,
   onDone,
 }: {
   question: PassageQuestion;
@@ -202,6 +206,8 @@ function Question({
   explainOffline: boolean;
   /** Grading did not happen for this answer, for whatever reason. */
   onUngraded: () => void;
+  /** The grader was asked, and gave no answer. */
+  onFailed: () => void;
   onDone: (correct: boolean, typed: string, rubric: Rubric | null) => void;
 }) {
   const [typed, setTyped] = useState("");
@@ -277,6 +283,7 @@ function Question({
       // to self-assessment keeps the session moving; refusing the answer
       // because a background service is absent would not. The server's error
       // text is for the log, never for the screen.
+      onFailed();
       onUngraded();
     } finally {
       setGrading(false);

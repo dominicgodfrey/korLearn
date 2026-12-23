@@ -70,7 +70,7 @@ export function SpeakPage() {
       empty={
         things.length === 0
           ? "This lesson has nothing to say out loud yet."
-          : speech.available
+          : speech.listening
             ? undefined
             : NO_VOICE
       }

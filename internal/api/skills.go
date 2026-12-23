@@ -184,6 +184,9 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 	used := map[skills.ItemRef]bool{}
 	total := 0
 	choose := func(i, n int) error {
+		if total >= itemsMax {
+			return nil
+		}
 		items, err := s.db.SkillPracticeItems(r.Context(), steps[i].Skill)
 		if err != nil {
 			return err
@@ -191,7 +194,7 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 		items = slices.DeleteFunc(items, func(p store.PracticeItem) bool {
 			return used[p.Ref()] || (!audio && isListening(p))
 		})
-		picked[i] = pickItems(items, records, max(min(n, itemsMax-total), 0))
+		picked[i] = pickItems(items, records, min(n, itemsMax-total))
 		for _, p := range picked[i] {
 			used[p.Ref()] = true
 		}
@@ -211,8 +214,18 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 		}
 		if !focus {
 			// What is left goes to the weakest first. In teaching order, a few
-			// shaky vowels used it up before a weak direct prerequisite.
+			// shaky vowels used it up before a weak direct prerequisite. Follow-ups
+			// come last: they only show whether the rest has helped.
+			followUp := func(i int) int {
+				if steps[i].Reason == skills.ReasonFollowUp {
+					return 1
+				}
+				return 0
+			}
 			slices.SortStableFunc(order, func(a, b int) int {
+				if c := followUp(a) - followUp(b); c != 0 {
+					return c
+				}
 				return compareNeed(est, steps[a].Skill, steps[b].Skill)
 			})
 		}

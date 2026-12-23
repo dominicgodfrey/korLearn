@@ -87,10 +87,13 @@ Both background services are optional and degrade rather than block. The app
 asks `/api/health` once up front. With no Ollama running, comprehension falls
 back to marking your own answer against the model answer and says so once. With
 no TTS sidecar and no cached audio, play buttons are not shown at all, unless
-the browser has a Korean voice of its own. The two modules that are all sound
-(`needsVoice` in `modules.ts`) then say so and are not offered as the next step. A browser may take up to a
-second to list its voices. Until then `useUpNext` leaves out what depends on it,
-and Today keeps the room, so no step is offered and then swapped for another.
+the browser has a Korean voice of its own. Some cached audio is enough for the
+buttons and not for what is all sound: listening drills, and the two modules marked
+`needsVoice` in `modules.ts`, wait until the clip of every drill is there (`listening`
+in `useSpeech`). Until then the drills are left out, and the modules say why and are
+not offered as the next step. A browser may take up to a second to list its voices.
+Until then `useUpNext` leaves out what depends on it, and Today keeps the room, so no
+step is offered and then swapped for another.
 
 The built files in `/assets` are sent gzipped to browsers that take it and kept
 by them for good, since their names change with every build; `index.html` is never
@@ -187,7 +190,9 @@ nothing, where "I don't know" would be a miss.
 
 In Reading, an answer that is the model answer is simply right (`isReference` in
 `answers.ts`; a list of words in any order). Everything else goes to the grader,
-or to the learner when there is none.
+or to the learner when there is none. One grading that fails may be the model
+still loading, so the next answer is sent again; after two in a row the rest of the
+run is marked by hand.
 
 ## Exercises
 
@@ -283,7 +288,9 @@ one with its own shape, as Learn has.
   once more in place, clears the place and leaves the session open:
   its answers count toward skills and weak spots, but part of a run gets no
   score.
-- Answers the server could not take are held and tried again, ever more slowly.
+- Answers the server could not take are held and tried again, ever more slowly. One
+  it has not replied to for four seconds is reported the same way, and the browser
+  asks before closing. Once held answers land, the figures on screen are read again.
   Opening a run or Today sends them at once and waits for them, so it goes on
   after the last of them.
 - What was missed joins the end of the line as the same item again (`Turn` in

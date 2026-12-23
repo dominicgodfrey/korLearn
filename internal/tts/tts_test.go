@@ -3,11 +3,13 @@ package tts
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -379,5 +381,41 @@ func TestOnlyWavsAreCachedAndDamagedClipsAreReplaced(t *testing.T) {
 		if got, _ := os.ReadFile(path); string(got) != "RIFF....WAVEfake" || calls.Load() != before+1 {
 			t.Errorf("clip holding %q was not replaced", damaged)
 		}
+	}
+}
+
+// Clicking through words faster than the sidecar can say them is not an outage:
+// clips nobody waits for any more are skipped, and the last one still plays.
+func TestQuickClicksAreNotAnOutage(t *testing.T) {
+	var calls atomic.Int32
+	var one sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		one.Lock()
+		defer one.Unlock()
+		time.Sleep(60 * time.Millisecond)
+		w.Write([]byte("RIFF....WAVEfake"))
+	}))
+	defer srv.Close()
+	c := New(t.TempDir(), srv.URL, "")
+	c.Timeout = 150 * time.Millisecond
+
+	var wg sync.WaitGroup
+	for i := range 8 {
+		ctx, cancel := context.WithCancel(context.Background())
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c.Path(ctx, fmt.Sprintf("단어%d", i))
+		}()
+		time.Sleep(10 * time.Millisecond)
+		cancel()
+	}
+	if _, err := c.Path(context.Background(), "마지막"); err != nil {
+		t.Errorf("the last word: %v", err)
+	}
+	wg.Wait()
+	if c.isDown() || calls.Load() > 4 {
+		t.Errorf("down %v after %d clips, want the sidecar up and most clips skipped", c.isDown(), calls.Load())
 	}
 }

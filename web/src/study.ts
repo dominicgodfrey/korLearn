@@ -2,6 +2,7 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useCallback, useRef, useState } from "react";
 
 import { api, ApiError, isNotFound, type RunScope } from "./api";
+import { stopAudio } from "./audio";
 import { nextStep, type Here } from "./lesson";
 import {
   pack,
@@ -103,10 +104,10 @@ export async function findRun<S>(scope: RunScope): Promise<Saved<S> | null> {
 export function usePracticeSize(skill: string | undefined, enabled: boolean) {
   const speech = useSpeech();
   const { data, isError } = useQuery({
-    queryKey: ["practiceCount", skill ?? "", speech.available],
+    queryKey: ["practiceCount", skill ?? "", speech.listening],
     queryFn: async () => {
       if (await findRun({ mode: "skill_practice", skill })) return null;
-      return practiceCards((await api.practice(skill, speech.available)).steps).length;
+      return practiceCards((await api.practice(skill, speech.listening)).steps).length;
     },
     enabled: enabled && speech.known,
   });
@@ -135,7 +136,7 @@ export function useLessonPlaces(chapterId: number, enabled: boolean) {
 export function useUpNext(here?: Here) {
   const lessons = useQuery({ queryKey: ["chapters"], queryFn: api.chapters });
   const speech = useSpeech();
-  const voice = speech.known ? speech.available : undefined;
+  const voice = speech.known ? speech.listening : undefined;
   const today = useQuery({
     queryKey: ["today"],
     queryFn: async () => {
@@ -164,9 +165,10 @@ export function useUpNext(here?: Here) {
 }
 
 /**
- * After a run is closed: a page opened before then read it as still open, so
- * anything showing progress reads it again. Not what the run on screen was
- * opened from, which must stay as it was while its score is shown.
+ * After a run is closed, or answers held back have landed: a page opened before
+ * then read it as it was, so anything showing progress reads it again. Not what
+ * the run on screen was opened from, which must stay as it was while its score is
+ * shown.
  */
 export function refreshProgress(qc: QueryClient) {
   return qc.invalidateQueries({
@@ -236,6 +238,9 @@ export function useRun<S>(
   // stopped or busy, is held and sent again until it goes through.
   const [lost, setLost] = useState<unknown>(null);
   const [waiting, setWaiting] = useState<unknown>(null);
+  // Something had to wait since everything was last saved.
+  const held = useRef(false);
+  const qc = useQueryClient();
   // Which of the places from this screen each one is. See Snapshot.
   const [by] = useState(() => Math.random().toString(36).slice(2));
   const nth = useRef(0);
@@ -249,16 +254,31 @@ export function useRun<S>(
       mayPass,
       isEnded,
     };
-    return new Writer(server, sessionId, { waiting: setWaiting, lost: setLost });
+    return new Writer(server, sessionId, {
+      waiting: (e) => {
+        setWaiting(e);
+        held.current ||= e !== null;
+      },
+      lost: setLost,
+    });
   });
 
   const track = () => {
     unsaved.add(writer);
     const writes = writer.settled();
-    void writes.then(() => writer.settled() === writes && unsaved.delete(writer));
+    void writes.then(() => {
+      if (writer.settled() !== writes) return;
+      unsaved.delete(writer);
+      if (!held.current) return;
+      held.current = false;
+      // They arrived late, maybe after the page now open had read its figures.
+      void refreshProgress(qc);
+    });
   };
 
   const go = (next: S, answer?: AnswerInput, keeps = false) => {
+    // On to the next: a sound still loading must not be heard over it.
+    stopAudio();
     setPlace(next);
     setMoved(true);
     const snapshot = { ...pack(next, progress(next)), by, n: ++nth.current };

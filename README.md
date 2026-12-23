@@ -20,7 +20,7 @@ It is a single-user app meant to run on localhost. There is no account system an
 - **Append-only history.** Every answer is a row in an immutable `attempts` table, and every figure (what you can do now, what needs work, lesson scores, days practiced) is derived from it. Nothing is incrementally maintained, so no counter can drift, and the Progress page and the end-of-session screen share the same "first try" definition.
 - **Review without a scheduler.** Words and patterns come back after 1, 3, 7, 16 and 35 days. The schedule is a pure function of that same table (`internal/review`), so there is no queue to maintain and the rule can change without a migration. Only typing a word moves it up, and never twice in a day.
 - **Editing content never loses history.** Content is reloaded into SQLite on every start and matched on natural keys, so row ids survive edits. Content removed from a file is marked retired rather than deleted, and putting it back revives the original row and its history.
-- **Optional services degrade instead of blocking.** Text-to-speech runs in a separate Python process behind a two-endpoint HTTP contract, with audio cached to disk by the Go side and a `-prewarm` pass to synthesize a whole lesson up front. With no TTS sidecar the play buttons remove themselves; with no Ollama, comprehension falls back to comparing your answer against the reference answer yourself. An answer that is the reference answer needs neither.
+- **Optional services degrade instead of blocking.** Text-to-speech runs in a separate Python process behind a two-endpoint HTTP contract, with audio cached to disk by the Go side and a `-prewarm` pass to synthesize a whole lesson up front. With no TTS sidecar the browser's own Korean voice is used, and without one the play buttons remove themselves; with no Ollama, comprehension falls back to comparing your answer against the reference answer yourself. An answer that is the reference answer needs neither.
 
 <!-- TODO(Dom): the golden cases were reworded when lesson 1 was rewritten (same mistakes, same verdicts). Re-run `go test ./internal/llm -run Golden -v` with exaone3.5:7.8b and update the 29 of 30 figure if it moved. -->
 
@@ -76,15 +76,17 @@ go run ./cmd/korlearn -content content
 On Windows, in PowerShell from the repository root:
 
 ```powershell
-npm --prefix web ci
-npm --prefix web run build
+npm.cmd --prefix web ci
+npm.cmd --prefix web run build
 go build -o korlearn.exe ./cmd/korlearn
 .\korlearn.exe
 ```
 
+(`npm.cmd` rather than `npm`, because Windows blocks PowerShell scripts by default and `npm` is one there.)
+
 The database (`korlearn.db`) and the audio cache (`cache\tts`) are created in the current folder; deleting the database only costs history, since lesson content is reloaded from `content/` on every start. Use `-addr localhost:8099` if 8080 is taken. To load a private content pack beside the public one, repeat the flag: `-content content -content ..\korlearn-content`.
 
-Useful flags: `-db` (SQLite path, default `korlearn.db`), `-addr` (default `localhost:8080`), `-llm-model` (empty disables grading), `-tts-url` (default `http://localhost:8123`).
+Useful flags: `-db` (SQLite path, default `korlearn.db`), `-addr` (default `localhost:8080`), `-llm-model` (`-llm-model=` with nothing after it disables grading), `-tts-url` (default `http://localhost:8123`).
 
 To grade written answers with the local model:
 
@@ -117,7 +119,7 @@ The golden-set test skips itself when no model is reachable, so the ordinary sui
 - **Listen and repeat records you, and only for you.** You hear a sentence, say it from memory, then hear the two one after the other and mark yourself. The recording never leaves the page's memory, and there is no pronunciation score. Browsers allow the microphone only on `localhost` or over https; anywhere else you say it aloud without recording.
 - **Conversation is not built yet.** The plan is text-first turns constrained to the unlocked lexicon, then push-to-talk speech input with faster-whisper; none of that exists in the code today. Nothing recognizes speech today: MeloTTS reads words, examples and passages aloud.
 - Model-generated extra drills are designed in `PLAN.md` but not implemented.
-- Only three lessons on reading Hangul and *Integrated Korean Beginning 1*, Lesson 1 are authored so far. The remaining lessons are content work against a schema and lint that already exist.
+- Three Hangul lessons and *Integrated Korean Beginning 1*, Lesson 1 are authored so far. The remaining lessons are content work against a schema and lint that already exist.
 
 <!-- TODO(Dom): confirm this status still matches your local branch before pinning. -->
 

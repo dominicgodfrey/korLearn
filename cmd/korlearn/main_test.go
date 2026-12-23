@@ -61,7 +61,7 @@ func loadedDB(t *testing.T, dirs ...string) string {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := loadContent(context.Background(), db, dirs); err != nil {
+	if err := loadContent(db, dirs); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -139,7 +139,7 @@ func TestEveryContentDirectoryMustHoldLessons(t *testing.T) {
 	}
 	defer db.Close()
 	empty := t.TempDir()
-	_, err = loadContent(context.Background(), db, []string{contentDir(t, publicLesson), empty})
+	err = loadContent(db, []string{contentDir(t, publicLesson), empty})
 	if err == nil || !strings.Contains(err.Error(), empty) {
 		t.Errorf("empty pack beside a good one = %v, want an error naming it", err)
 	}
@@ -150,5 +150,25 @@ func TestBadAddressIsNotCalledATakenPort(t *testing.T) {
 	err := run(config{addr: "8080", dbPath: filepath.Join(t.TempDir(), "k.db"), contentPaths: dirList{"x"}})
 	if err == nil || strings.Contains(err.Error(), "in use") {
 		t.Errorf("run on %q = %v", "8080", err)
+	}
+}
+
+func loadContent(db *store.DB, paths []string) error {
+	c, err := readContent(paths)
+	if err != nil {
+		return err
+	}
+	return c.save(context.Background(), db)
+}
+
+// Started from the wrong folder, it must not leave a database behind.
+func TestNoDatabaseWithoutContent(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "k.db")
+	err := run(config{addr: "localhost:0", dbPath: db, contentPaths: dirList{filepath.Join(t.TempDir(), "missing")}})
+	if err == nil {
+		t.Fatal("started without content")
+	}
+	if _, err := os.Stat(db); err == nil {
+		t.Error("a database was left behind")
 	}
 }

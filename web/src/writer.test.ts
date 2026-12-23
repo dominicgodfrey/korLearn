@@ -22,7 +22,11 @@ const answer = (itemId: number): AnswerInput => ({
  * A server that keeps what it is sent the way the real one does: an answer and
  * its place together, and an answer with a key it has seen only once.
  */
-function fake(sessionId: number | null = null, wait: (ms: number) => Promise<void> = async () => {}) {
+function fake(
+  sessionId: number | null = null,
+  wait: (ms: number) => Promise<void> = async () => {},
+  patience?: number,
+) {
   const kept: AttemptInput[] = [];
   const log: string[] = [];
   const s = {
@@ -64,7 +68,7 @@ function fake(sessionId: number | null = null, wait: (ms: number) => Promise<voi
     waiting: (e: unknown) => (s.waiting = e),
     lost: (e: unknown) => (s.lost = e),
   };
-  const writer = new Writer(server, sessionId, trouble, wait);
+  const writer = new Writer(server, sessionId, trouble, wait, patience);
   return { s, writer };
 }
 
@@ -224,5 +228,23 @@ test("hurrying a server that is still down does not wait for it", async () => {
   assert.equal(writer.stuck, true);
   // And asked once more, once it is back, it goes through.
   await writer.hurry();
+  assert.deepEqual(s.log, ["answer 1"]);
+});
+
+test("a server that says nothing at all is a server that is down", async () => {
+  const { s, writer } = fake(7, undefined, 5);
+  let thaw = () => {};
+  s.slow = new Promise<void>((r) => (thaw = r));
+  writer.record(answer(1), "one");
+  assert.equal(writer.atRisk, false);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(s.waiting instanceof TypeError);
+  assert.equal(writer.atRisk, true, "closing the page now asks first");
+  // It answers after all, and has not been asked twice.
+  s.slow = null;
+  thaw();
+  await writer.settled();
+  assert.equal(s.waiting, null);
+  assert.equal(writer.atRisk, false);
   assert.deepEqual(s.log, ["answer 1"]);
 });

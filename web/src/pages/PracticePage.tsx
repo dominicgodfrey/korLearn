@@ -106,8 +106,8 @@ export function PracticePage() {
   // take the place of items that can be asked.
   const speech = useSpeech();
   const plan = useQuery({
-    queryKey: ["practice", skill ?? "", round, speech.available],
-    queryFn: () => planSession(skill, speech.available),
+    queryKey: ["practice", skill ?? "", round, speech.listening],
+    queryFn: () => planSession(skill, speech.listening),
     enabled: speech.known,
     // A plan is a snapshot of the diagnosis at the moment you start; it must
     // not re-plan under you as your answers change the estimates.

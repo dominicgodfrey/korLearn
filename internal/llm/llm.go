@@ -298,7 +298,8 @@ func hasAny(text string, markers []string) bool {
 			// Only when it stands alone as the opening word, so 네가 or
 			// 예의 are not read as an answer of "yes".
 			rest := strings.TrimPrefix(trimmed, m)
-			if rest == "" || strings.ContainsAny(rest[:1], " ,.!?、，。") {
+			next, _ := utf8.DecodeRuneInString(rest)
+			if rest == "" || unicode.IsSpace(next) || unicode.IsPunct(next) {
 				return true
 			}
 		}
@@ -323,43 +324,64 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 		return r
 	}
 
-	asserted := withoutDenials(req.Answer)
+	asserted := withoutDenials(digits(req.Answer))
 	// Said by the model answer too, so it cannot be what was wrong: the
 	// correction was only shorter.
-	expected := withoutDenials(req.Reference)
+	expected := withoutDenials(digits(req.Reference))
+	// "일본 사람이 아니에요" in the correction does not keep the claim either.
+	corrected := withoutDenials(digits(r.Corrected))
 	var dropped []string
 	for _, word := range req.ContentWords {
 		// One-syllable entries are skipped: they turn up inside unrelated
 		// words constantly, and a false demotion punishes a correct answer,
 		// which is far worse than the lenient grade it would be replacing.
-		if len([]rune(word)) < 2 {
+		// 사람 is skipped because the word beside it makes the claim.
+		if len([]rune(word)) < 2 || word == "사람" {
 			continue
 		}
 		// The correction only has to contain the word: it may join two words
 		// or misspell an ending, and neither takes the claim back.
-		if claims(asserted, word) && !strings.Contains(r.Corrected, word) && !claims(expected, word) {
+		if claims(asserted, word) && !strings.Contains(corrected, word) && !claims(expected, word) {
 			dropped = append(dropped, word)
 		}
 	}
-	if len(dropped) == 0 || !addsWord(asserted, withoutDenials(r.Corrected)) {
+	if len(dropped) == 0 || !addsWord(asserted, corrected) {
 		return r
 	}
 
 	r.Score = 0
 	r.Comprehension = false
 	r.VocabIssues = append(r.VocabIssues,
-		"The passage does not say "+strings.Join(dropped, ", ")+".")
+		// The word may well be in the passage, said of someone else.
+		"Not what the passage says: "+strings.Join(dropped, ", ")+".")
 	return r
+}
+
+// spelled matches a year or a lesson whose number is written in Hangul or set
+// apart: 이학년, 이 학년, 2 학년. 사과 written together is an apple.
+var spelled = regexp.MustCompile(`(^|[^가-힣\d])(?:([일이삼사]|\d+)\s*학년|([일이삼]|사\s|\d+)\s*과)`)
+
+// digits writes those the one way the word list does, 2학년, since to the model
+// and the learner they are the same word.
+func digits(text string) string {
+	return spelled.ReplaceAllStringFunc(text, func(m string) string {
+		m = strings.NewReplacer("일", "1", "이", "2", "삼", "3", "사", "4").Replace(m)
+		at := strings.IndexAny(m, "0123456789")
+		return m[:at] + strings.Join(strings.Fields(m[at:]), "")
+	})
 }
 
 // addsWord reports whether corrected says something asserted does not: a word
 // whose first two syllables, enough to tell stems apart whatever ending follows,
-// are nowhere in it. Yes and no are demoteOnPolarityFlip's business.
+// are nowhere in it. Yes and no are demoteOnPolarityFlip's business, and who an
+// answer is about (메이 씨) or that they are a person (사람) is no correction.
 func addsWord(asserted, corrected string) bool {
 	said := strings.Join(strings.Fields(asserted), "")
-	for _, tok := range lexicon.Tokens(corrected) {
+	toks := lexicon.Tokens(corrected)
+	for i, tok := range toks {
 		r := []rune(tok)
-		if len(r) < 2 || slices.Contains(no, tok) {
+		name := strings.HasPrefix(tok, "씨") || i+1 < len(toks) && strings.HasPrefix(toks[i+1], "씨")
+		if len(r) < 2 || name || strings.HasPrefix(tok, "사람") || slices.Contains(no, tok) {
 			continue
 		}
 		if !strings.Contains(said, string(r[:2])) {

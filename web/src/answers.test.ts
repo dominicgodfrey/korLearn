@@ -7,6 +7,7 @@ import {
   isCorrect,
   isReference,
   listed,
+  normalize,
   shownAnswer,
   spokenPassage,
   spokenAnswer,
@@ -102,7 +103,7 @@ test("whether a question is answered in Korean", () => {
 
 test("an entry copied as it is shown is right", () => {
   for (const typed of ["~어/아 보다", "어/아 보다"]) assert.ok(accepts("~어/아 보다", typed), typed);
-  for (const typed of ["~(으)ㄹ 수 있다/없다", "(으)ㄹ 수 있다/없다"]) {
+  for (const typed of ["~(으)ㄹ 수 있다/없다", "(으)ㄹ 수 있다/없다", "~(으)ㄹ 수 있다", "(으)ㄹ 수 없다"]) {
     assert.ok(accepts("~(으)ㄹ 수 있다/없다", typed), typed);
   }
 });
@@ -166,4 +167,11 @@ test("only a list of plain words is asked for as words", () => {
   for (const more of ["우유", "왜, ㅙ", "숲 (p), 낮 (t)", "닭 [닥], 값 [갑]", "네, 4학년이에요."]) {
     assert.ok(!wantsWords(more), more);
   }
+});
+
+test("spacing around signs and full-width typing are not mistakes", () => {
+  assert.equal(normalize("은 / 는"), "은/는");
+  assert.equal(normalize("이,가"), normalize("이, 가"));
+  assert.equal(normalize("１학년！"), "1학년");
+  assert.equal(normalize("ㄱ"), "ㄱ");
 });

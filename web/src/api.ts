@@ -416,6 +416,8 @@ export interface Health {
   status: string;
   grader?: boolean;
   tts?: boolean;
+  /** Every listening drill can be played, not just some words. */
+  listening?: boolean;
 }
 
 export const api = {

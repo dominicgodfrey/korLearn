@@ -28,13 +28,17 @@ func StaticHandler(dir string) http.Handler {
 	}
 	index := filepath.Join(dir, "index.html")
 	if _, err := os.Stat(index); err != nil {
-		log.Printf("WARNING: frontend not built (no %s); serving the API only. Build it with: npm --prefix web ci && npm --prefix web run build", index)
-		return notBuilt()
+		log.Printf("WARNING: frontend not built (no %s); serving the API only. Build it with: npm --prefix web ci, then npm --prefix web run build", index)
 	}
 
 	files := http.FileServer(http.Dir(dir))
 	zip := &gzipped{files: map[string]zippedFile{}}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Looked for each time, so a build made while the app runs shows up.
+		if _, err := os.Stat(index); err != nil {
+			notBuilt().ServeHTTP(w, r)
+			return
+		}
 		name := path.Clean(r.URL.Path)
 		if name != "/" {
 			info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name)))

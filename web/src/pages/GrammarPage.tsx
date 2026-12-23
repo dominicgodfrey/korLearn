@@ -87,10 +87,10 @@ export function GrammarPage() {
       grammar.data && exercises.data
         ? plan(
             grammar.data,
-            exercises.data.filter((e) => canAsk(e.payload, speech.available) && !byEar(e)),
+            exercises.data.filter((e) => canAsk(e.payload, speech.listening) && !byEar(e)),
           )
         : [],
-    [grammar.data, exercises.data, speech.available],
+    [grammar.data, exercises.data, speech.listening],
   );
   const pickup = usePickup<Line>({ mode: "grammar", chapterId }, isChapterId(chapterId));
 

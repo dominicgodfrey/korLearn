@@ -32,6 +32,9 @@ interface Write {
   place?: unknown;
 }
 
+/** The longest a request goes unanswered before that is said. */
+const NO_REPLY_MS = 4000;
+
 /**
  * An answer and the place it leads to are one write, saved by the server
  * together or not at all, so a run picked up again never repeats an answer the
@@ -46,6 +49,7 @@ export class Writer {
   private readonly server: Server;
   private readonly trouble: Trouble;
   private readonly wait: (ms: number) => Promise<void>;
+  private readonly patience: number;
   private id: number | null;
   /** Everything not yet known to be saved, oldest first. */
   private readonly queue: Write[] = [];
@@ -66,14 +70,16 @@ export class Writer {
     sessionId: number | null,
     trouble: Trouble,
     wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+    patience = NO_REPLY_MS,
   ) {
     this.server = server;
     this.id = sessionId;
     this.trouble = trouble;
     this.wait = wait;
+    this.patience = patience;
   }
 
-  /** Something has been refused for now and is being tried again. */
+  /** Something has been refused for now, or not answered, and is still to be saved. */
   stuck = false;
 
   /** Whether the run has a session, or is about to. */
@@ -202,6 +208,8 @@ export class Writer {
 
   private async persist<T>(send: () => Promise<T>): Promise<T> {
     for (let tries = 0; ; tries++) {
+      // Stopped, a server refuses at once. Frozen, it says nothing at all.
+      const silent = setTimeout(() => this.hold(new TypeError("no reply")), this.patience);
       try {
         const result = await send();
         this.stuck = false;
@@ -213,16 +221,24 @@ export class Writer {
           this.trouble.waiting(null);
           throw e;
         }
-        this.stuck = true;
-        this.trouble.waiting(e);
-        for (const tell of this.refused.splice(0)) tell();
+        clearTimeout(silent);
+        this.hold(e);
         await new Promise<void>((next) => {
           this.wake = next;
           void this.wait(Math.min(500 * 2 ** tries, 4000)).then(next);
         });
         this.wake = null;
+      } finally {
+        clearTimeout(silent);
       }
     }
+  }
+
+  /** What is being sent has to wait: says so, and stops anyone waiting for it. */
+  private hold(e: unknown) {
+    this.stuck = true;
+    this.trouble.waiting(e);
+    for (const tell of this.refused.splice(0)) tell();
   }
 }
 

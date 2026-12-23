@@ -132,6 +132,10 @@ export function speak(
     const stop = () => {
       settle(() => true);
       audio.pause();
+      // And no longer fetched: a clip nobody waits for would hold up the next.
+      audio.onerror = null;
+      audio.removeAttribute("src");
+      audio.load();
     };
     stopCurrent = stop;
     audio.onended = () => ended(stop, onEnd);
