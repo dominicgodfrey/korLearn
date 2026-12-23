@@ -1,8 +1,6 @@
 package api
 
 import (
-	"bytes"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -40,93 +38,43 @@ func newSession(t *testing.T, srv *httptest.Server) int64 {
 	return created.ID
 }
 
-// The point of the feature: save state, reload, get the same state back.
-func TestSnapshotRoundTrip(t *testing.T) {
-	srv, _ := newTestServer(t)
-	id := strconv.FormatInt(newSession(t, srv), 10)
-	path := "/api/sessions/" + id + "/snapshot"
-
-	const state = `{"queue":[3,1,2],"index":1,"stage":"mc","history":[{"item":3,"correct":false}]}`
-	if code := put(t, srv, path, state); code != http.StatusNoContent {
-		t.Fatalf("put status = %d, want 204", code)
-	}
-
-	resp, err := http.Get(srv.URL + path)
-	if err != nil {
+// savedPlace is what the server holds for a session, empty for nothing.
+func savedPlace(t *testing.T, db *store.DB, id int64) string {
+	t.Helper()
+	var place string
+	if err := db.QueryRow(`SELECT COALESCE(snapshot_json, '') FROM sessions WHERE id = ?`, id).Scan(&place); err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-
-	// Compared as JSON, since the server stores it verbatim but need not
-	// promise byte equality.
-	var got, want any
-	if err := json.Unmarshal(body, &got); err != nil {
-		t.Fatalf("response is not JSON: %s", body)
-	}
-	json.Unmarshal([]byte(state), &want)
-	if !jsonEqual(got, want) {
-		t.Errorf("got %s, want %s", body, state)
-	}
+	return place
 }
 
-// Overwriting on every advance is the expected usage, not an edge case.
-func TestSnapshotOverwrites(t *testing.T) {
-	srv, _ := newTestServer(t)
-	path := "/api/sessions/" + strconv.FormatInt(newSession(t, srv), 10) + "/snapshot"
-
-	put(t, srv, path, `{"index":1}`)
-	put(t, srv, path, `{"index":2}`)
-
-	resp, err := http.Get(srv.URL + path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if !bytes.Contains(body, []byte(`"index":2`)) {
-		t.Errorf("body = %s, want the second snapshot", body)
-	}
-}
-
-// A session with nothing saved yet is not an error.
-func TestSnapshotAbsentIsNull(t *testing.T) {
-	srv, _ := newTestServer(t)
-	path := "/api/sessions/" + strconv.FormatInt(newSession(t, srv), 10) + "/snapshot"
-
-	resp, err := http.Get(srv.URL + path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK || strings.TrimSpace(string(body)) != "null" {
-		t.Errorf("status %d body %s, want 200 null", resp.StatusCode, body)
-	}
-}
-
-// Ending a session clears its snapshot; there is nothing left to resume.
-func TestSnapshotClearedAndRefusedAfterEnd(t *testing.T) {
-	srv, _ := newTestServer(t)
+// Kept as it was sent, and overwritten on every advance, which is the expected
+// use and not an edge case. Ending the session clears it: there is nothing left
+// to resume.
+func TestSnapshotIsKeptUntilTheEnd(t *testing.T) {
+	srv, db := newTestServer(t)
 	id := newSession(t, srv)
-	path := "/api/sessions/" + strconv.FormatInt(id, 10) + "/snapshot"
+	session := "/api/sessions/" + strconv.FormatInt(id, 10)
+	if got := savedPlace(t, db, id); got != "" {
+		t.Errorf("a new session holds %s", got)
+	}
 
-	put(t, srv, path, `{"index":1}`)
-	if code := post(t, srv, "/api/sessions/"+strconv.FormatInt(id, 10)+"/end", "", nil); code != http.StatusOK {
+	for _, state := range []string{`{"index":1}`, `{"queue":[3,1,2],"index":1,"history":[{"item":3,"correct":false}]}`} {
+		if code := put(t, srv, session+"/snapshot", state); code != http.StatusNoContent {
+			t.Fatalf("put status = %d, want 204", code)
+		}
+		if got := savedPlace(t, db, id); got != state {
+			t.Errorf("got %s, want %s", got, state)
+		}
+	}
+
+	if code := post(t, srv, session+"/end", "", nil); code != http.StatusOK {
 		t.Fatalf("end status = %d", code)
 	}
-
-	resp, err := http.Get(srv.URL + path)
-	if err != nil {
-		t.Fatal(err)
+	if got := savedPlace(t, db, id); got != "" {
+		t.Errorf("snapshot survived the session ending: %s", got)
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if strings.TrimSpace(string(body)) != "null" {
-		t.Errorf("snapshot survived the session ending: %s", body)
-	}
-
-	if code := put(t, srv, path, `{"index":2}`); code != http.StatusConflict {
+	if code := put(t, srv, session+"/snapshot", `{"index":2}`); code != http.StatusConflict {
 		t.Errorf("put after end status = %d, want 409", code)
 	}
 }
@@ -214,10 +162,4 @@ func TestOpenSessions(t *testing.T) {
 	if code := get(t, srv, "/api/sessions/open?chapterId=x", nil); code != http.StatusBadRequest {
 		t.Errorf("bad lesson id = %d, want 400", code)
 	}
-}
-
-func jsonEqual(a, b any) bool {
-	x, _ := json.Marshal(a)
-	y, _ := json.Marshal(b)
-	return string(x) == string(y)
 }

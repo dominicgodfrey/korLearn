@@ -76,8 +76,8 @@ func TestListChapters(t *testing.T) {
 	if len(chapters) != 1 {
 		t.Fatalf("got %d chapters, want 1", len(chapters))
 	}
-	if chapters[0].VocabCount != 2 {
-		t.Errorf("vocabCount = %d, want 2", chapters[0].VocabCount)
+	if chapters[0].Counts.Vocab != 2 {
+		t.Errorf("counts.vocab = %d, want 2", chapters[0].Counts.Vocab)
 	}
 	if chapters[0].DeadlineAt != nil {
 		t.Errorf("deadlineAt = %v, want null", *chapters[0].DeadlineAt)

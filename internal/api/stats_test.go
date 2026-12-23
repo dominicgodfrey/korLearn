@@ -37,42 +37,6 @@ func completeSession(t *testing.T, srv *httptest.Server) {
 	}
 }
 
-func TestChapterGradesEndpoint(t *testing.T) {
-	srv, _ := newTestServer(t)
-	completeSession(t, srv)
-
-	var grades []stats.ChapterGrade
-	if code := get(t, srv, "/api/stats/chapters", &grades); code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", code)
-	}
-	if len(grades) != 1 {
-		t.Fatalf("got %d grades, want 1", len(grades))
-	}
-	if grades[0].AverageScore == nil || *grades[0].AverageScore != 0.5 {
-		t.Errorf("averageScore = %v, want 0.5", grades[0].AverageScore)
-	}
-	if grades[0].BestScore == nil || *grades[0].BestScore != 0.5 {
-		t.Errorf("bestScore = %v, want 0.5", grades[0].BestScore)
-	}
-}
-
-func TestChapterTrendEndpoint(t *testing.T) {
-	srv, _ := newTestServer(t)
-	completeSession(t, srv)
-
-	var points []stats.TrendPoint
-	if code := get(t, srv, "/api/chapters/1/trend", &points); code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", code)
-	}
-	if len(points) != 1 || points[0].Score != 0.5 {
-		t.Errorf("points = %+v, want one point scoring 0.5", points)
-	}
-
-	if code := get(t, srv, "/api/chapters/9999/trend", nil); code != http.StatusNotFound {
-		t.Errorf("unknown chapter status = %d, want 404", code)
-	}
-}
-
 func TestCalendarEndpoint(t *testing.T) {
 	srv, _ := newTestServer(t)
 	completeSession(t, srv)

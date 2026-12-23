@@ -432,8 +432,7 @@ prerequisites of a root become "probe" findings: a suggestion to check, never an
 skills with nothing failing below them are ordinary learning and are not flagged.
 
 **Surface.** `GET /api/skills` (graph + mastery + diagnosis), `GET /api/skills/{id}/items` (each
-item with the learner's record on it), `GET /api/skills/{id}/history` (mastery replayed day by
-day; no screen reads it at the moment), and `GET /api/practice[?skill=]` (a practice plan).
+item with the learner's record on it), and `GET /api/practice[?skill=]` (a practice plan).
 
 - *Progress.* What the learner can read, write, say and hear, as words and patterns
   (`GET /api/stats/can`; `internal/stats/can.go` says what counts), at most three root causes, and

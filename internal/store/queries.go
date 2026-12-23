@@ -21,7 +21,6 @@ type Chapter struct {
 	Position   int     `json:"position"`
 	Title      string  `json:"title"`
 	DeadlineAt *string `json:"deadlineAt"`
-	VocabCount int     `json:"vocabCount"`
 	// Counts and Progress are what there is to do in the chapter and what has
 	// been done. What to do next is worked out from the two of them, over the
 	// whole list as much as over one chapter.
@@ -52,10 +51,8 @@ const chapterColumns = `
 // scanChapter reads chapterColumns and then whatever else was selected. The
 // progress is a query of its own.
 func scanChapter(row interface{ Scan(...any) error }, c *Chapter, more ...any) error {
-	err := row.Scan(append([]any{&c.ID, &c.Book, &c.LessonNo, &c.Position, &c.Title, &c.DeadlineAt,
+	return row.Scan(append([]any{&c.ID, &c.Book, &c.LessonNo, &c.Position, &c.Title, &c.DeadlineAt,
 		&c.Counts.Vocab, &c.Counts.Grammar, &c.Counts.Exercises, &c.Counts.ByEar, &c.Counts.Passages}, more...)...)
-	c.VocabCount = c.Counts.Vocab
-	return err
 }
 
 func (db *DB) Chapters(ctx context.Context) ([]Chapter, error) {
@@ -99,7 +96,7 @@ type VocabItem struct {
 	Irregular   *string `json:"irregular"`
 	Notes       string  `json:"notes"`
 	// TypedBefore is whether it has ever been typed right, in any run. Learn
-	// leaves out the step that leads up to typing for a word that has.
+	// goes over such a word without showing it first or building it from tiles.
 	TypedBefore bool `json:"typedBefore"`
 }
 

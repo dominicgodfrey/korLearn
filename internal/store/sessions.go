@@ -78,8 +78,9 @@ const (
 	ModeReview = "review"
 )
 
-// StudyModes lists the chapter modules in the order the guided flow chains
-// them. ModeReview is absent: it is not part of a chapter.
+// StudyModes lists the chapter modules. The order a lesson takes them in is
+// the client's, in web/src/modules.ts. ModeReview is absent: it is not part of
+// a chapter.
 var StudyModes = []string{
 	ModeListen, ModeVocabFlip, ModeVocabLearn, ModeGrammar, ModeSpeak, ModeComprehension, ModeConversation,
 }
@@ -318,23 +319,6 @@ func saveSnapshot(ctx context.Context, q interface {
 	}
 	n, err := res.RowsAffected()
 	return n > 0, err
-}
-
-// Snapshot returns the stored client state for a session, or "" if there is
-// none — an open session that has not saved yet, or one already ended.
-func (db *DB) Snapshot(ctx context.Context, sessionID int64) (string, error) {
-	var snapshot *string
-	switch err := db.QueryRowContext(ctx,
-		`SELECT snapshot_json FROM sessions WHERE id = ?`, sessionID).Scan(&snapshot); {
-	case errors.Is(err, sql.ErrNoRows):
-		return "", fmt.Errorf("session %d: %w", sessionID, ErrNotFound)
-	case err != nil:
-		return "", err
-	}
-	if snapshot == nil {
-		return "", nil
-	}
-	return *snapshot, nil
 }
 
 // ResumeFor is how long after its last answer a run can still be picked up, or

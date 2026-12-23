@@ -243,7 +243,7 @@ func TestUnknownAPIRoutes(t *testing.T) {
 		{http.MethodPost, "/api/chapters", http.StatusMethodNotAllowed, "GET, HEAD"},
 		{http.MethodDelete, "/api/attempts", http.StatusMethodNotAllowed, "POST"},
 		{http.MethodGet, "/api/sessions/1/end", http.StatusMethodNotAllowed, "POST"},
-		{http.MethodPost, "/api/sessions/1/snapshot", http.StatusMethodNotAllowed, "GET, HEAD, PUT"},
+		{http.MethodPost, "/api/sessions/1/snapshot", http.StatusMethodNotAllowed, "PUT"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {

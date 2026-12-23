@@ -91,111 +91,6 @@ func (f *fixture) session(items []int64, results []bool) *float64 {
 	return res.Score
 }
 
-func TestChapterGrades(t *testing.T) {
-	f := newFixture(t, "하나", "둘")
-	f.session(f.vocab, []bool{true, false}) // 0.5
-	f.session(f.vocab, []bool{true, true})  // 1.0
-
-	grades, err := f.stats.ChapterGrades(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(grades) != 1 {
-		t.Fatalf("got %d grades, want 1", len(grades))
-	}
-	g := grades[0]
-	if g.Sessions != 2 {
-		t.Errorf("sessions = %d, want 2", g.Sessions)
-	}
-	if g.AverageScore == nil || *g.AverageScore != 0.75 {
-		t.Errorf("averageScore = %v, want 0.75", g.AverageScore)
-	}
-	if g.BestScore == nil || *g.BestScore != 1 {
-		t.Errorf("bestScore = %v, want 1", g.BestScore)
-	}
-	if g.LastStudiedAt == nil {
-		t.Error("lastStudiedAt is nil after two sessions")
-	}
-}
-
-// A chapter never studied must still appear — those are the ones that need
-// attention, and hiding them defeats the dashboard.
-func TestChapterGradesIncludeUnstudied(t *testing.T) {
-	f := newFixture(t, "하나")
-
-	grades, err := f.stats.ChapterGrades(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(grades) != 1 {
-		t.Fatalf("got %d grades, want 1", len(grades))
-	}
-	if grades[0].Sessions != 0 {
-		t.Errorf("sessions = %d, want 0", grades[0].Sessions)
-	}
-	if grades[0].AverageScore != nil {
-		t.Errorf("averageScore = %v, want null for an unstudied chapter", *grades[0].AverageScore)
-	}
-}
-
-// An abandoned session has no score and must not drag the average down.
-func TestUnfinishedSessionsAreExcluded(t *testing.T) {
-	f := newFixture(t, "하나")
-	f.session(f.vocab, []bool{true})
-
-	ctx := context.Background()
-	if _, err := f.db.CreateSession(ctx, &f.chapter, "vocab_flip"); err != nil {
-		t.Fatal(err)
-	}
-
-	grades, err := f.stats.ChapterGrades(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if grades[0].Sessions != 1 {
-		t.Errorf("sessions = %d, want 1 (the open one must not count)", grades[0].Sessions)
-	}
-	if grades[0].AverageScore == nil || *grades[0].AverageScore != 1 {
-		t.Errorf("averageScore = %v, want 1", grades[0].AverageScore)
-	}
-}
-
-// The dashboard average must equal what the sessions themselves reported.
-func TestGradesAgreeWithSessionScores(t *testing.T) {
-	f := newFixture(t, "하나", "둘")
-	a := f.session(f.vocab, []bool{true, false})
-	b := f.session(f.vocab, []bool{false, false})
-
-	grades, err := f.stats.ChapterGrades(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := (*a + *b) / 2
-	if got := *grades[0].AverageScore; got != want {
-		t.Errorf("dashboard average = %v, sessions reported %v and %v (mean %v)", got, *a, *b, want)
-	}
-}
-
-func TestChapterTrendIsChronological(t *testing.T) {
-	f := newFixture(t, "하나")
-	f.session(f.vocab, []bool{false})
-	f.session(f.vocab, []bool{true})
-
-	points, err := f.stats.ChapterTrend(context.Background(), f.chapter)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(points) != 2 {
-		t.Fatalf("got %d points, want 2", len(points))
-	}
-	if points[0].Score != 0 || points[1].Score != 1 {
-		t.Errorf("scores = %v, %v; want 0 then 1", points[0].Score, points[1].Score)
-	}
-	if points[0].EndedAt > points[1].EndedAt {
-		t.Error("trend is not oldest-first")
-	}
-}
-
 func TestCalendar(t *testing.T) {
 	f := newFixture(t, "하나", "둘")
 	f.session(f.vocab, []bool{true, false})
@@ -315,8 +210,8 @@ func TestCalendarBucketsByLocalDay(t *testing.T) {
 }
 
 // learn runs Learn vocabulary with every word picked right, misspelled once and
-// then drilled until right. finish leaves it open or closes it.
-func (f *fixture) learn(finish bool) *float64 {
+// then drilled until right.
+func (f *fixture) learn() *float64 {
 	f.t.Helper()
 	ctx := context.Background()
 	id, err := f.db.CreateSession(ctx, &f.chapter, store.ModeVocabLearn)
@@ -336,9 +231,6 @@ func (f *fixture) learn(finish bool) *float64 {
 			}
 		}
 	}
-	if !finish {
-		return nil
-	}
 	res, err := f.db.EndSession(ctx, id)
 	if err != nil {
 		f.t.Fatal(err)
@@ -346,30 +238,16 @@ func (f *fixture) learn(finish bool) *float64 {
 	return res.Score
 }
 
-// The end screen shows the stored score. Every place the dashboard reports the
-// same run has to say the same thing.
+// The end screen shows the stored score, and the calendar has to say the same
+// of the same run.
 func TestMisspellingEveryWordReadsHalfEverywhere(t *testing.T) {
 	f := newFixture(t, "하나", "둘")
 	ctx := context.Background()
-	score := f.learn(true)
+	score := f.learn()
 	if score == nil || *score != 0.5 {
 		t.Fatalf("score = %v, want 0.5", score)
 	}
 
-	grades, err := f.stats.ChapterGrades(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if *grades[0].AverageScore != *score || *grades[0].BestScore != *score {
-		t.Errorf("average %v, best %v; want %v", *grades[0].AverageScore, *grades[0].BestScore, *score)
-	}
-	trend, err := f.stats.ChapterTrend(ctx, f.chapter)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(trend) != 1 || trend[0].Score != *score {
-		t.Errorf("trend = %+v, want one point at %v", trend, *score)
-	}
 	days, err := f.stats.Calendar(ctx, "", "")
 	if err != nil {
 		t.Fatal(err)
@@ -408,21 +286,6 @@ func TestCalendarScoresLikeASession(t *testing.T) {
 	}
 	if *res.Score != 0.5 || days[0].Accuracy != *res.Score {
 		t.Errorf("session scored %v, its day %v; want 0.5 for both", *res.Score, days[0].Accuracy)
-	}
-}
-
-// A run left open has no score, whatever was answered in it.
-func TestUnfinishedRunHasNoScore(t *testing.T) {
-	f := newFixture(t, "하나")
-	ctx := context.Background()
-	f.learn(false)
-
-	grades, err := f.stats.ChapterGrades(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if grades[0].Sessions != 0 || grades[0].AverageScore != nil {
-		t.Errorf("grade = %+v, want none from an open session", grades[0])
 	}
 }
 

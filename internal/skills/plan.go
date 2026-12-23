@@ -1,9 +1,6 @@
 package skills
 
-import (
-	"slices"
-	"time"
-)
+import "slices"
 
 // Step reasons, in the words the practice screen shows.
 const (
@@ -133,65 +130,6 @@ func topo(g *Graph, steps []Step) []Step {
 				break
 			}
 		}
-	}
-	return out
-}
-
-// Point is a skill's mastery as of the end of one day of practice.
-type Point struct {
-	Day      string  `json:"day"`
-	Mastery  float64 `json:"mastery"`
-	Evidence float64 `json:"evidence"`
-	Status   string  `json:"status"`
-}
-
-// History replays the model day by day: for each day with practice on the
-// skill, the estimate as it stood at the end of that day. Recomputed from
-// scratch per day, which is wasteful and does not matter at one learner's
-// scale; it guarantees the curve is exactly the model, not an approximation.
-//
-// Days are local days in loc, the same calendar the dashboard counts practice
-// in: evening study in New York is already tomorrow in UTC, and bucketing it
-// there would date the point a day late. A nil loc means UTC. now caps the last
-// day, which is otherwise faded by the hours still to come.
-func History(attempts []Attempt, tags map[ItemRef][]string, skill string, loc *time.Location, now time.Time) []Point {
-	if loc == nil {
-		loc = time.UTC
-	}
-	touches := func(a Attempt) bool { return slices.Contains(tags[ItemRef{a.ItemType, a.ItemID}], skill) }
-	var days []string
-	for _, a := range attempts {
-		if touches(a) {
-			d := a.At.In(loc).Format(time.DateOnly)
-			if len(days) == 0 || days[len(days)-1] != d {
-				days = append(days, d)
-			}
-		}
-	}
-	slices.Sort(days)
-	days = slices.Compact(days)
-
-	sorted := slices.Clone(attempts)
-	slices.SortStableFunc(sorted, func(a, b Attempt) int { return a.At.Compare(b.At) })
-
-	var out []Point
-	for _, d := range days {
-		// The last instant of the local day. AddDate rather than 24 hours, so
-		// a day with a daylight-saving change still ends at midnight.
-		start, _ := time.ParseInLocation(time.DateOnly, d, loc)
-		end := start.AddDate(0, 0, 1).Add(-time.Nanosecond)
-		if end.After(now) {
-			// Today is not over: its point is the figure shown everywhere else.
-			end = now
-		}
-		n, _ := slices.BinarySearchFunc(sorted, end, func(a Attempt, t time.Time) int {
-			if a.At.After(t) {
-				return 1
-			}
-			return -1
-		})
-		e := lookup(Mastery(sorted[:n], tags, end), skill)
-		out = append(out, Point{Day: d, Mastery: e.Mastery, Evidence: e.Evidence, Status: e.Status})
 	}
 	return out
 }

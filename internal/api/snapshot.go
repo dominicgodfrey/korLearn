@@ -47,32 +47,6 @@ func (s *Server) putSnapshot(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// getSnapshot returns the stored state, or null when there is nothing to
-// resume. Null rather than 404: the session exists, it simply has no snapshot,
-// and making the client distinguish those two cases by status code invites
-// treating a fresh session as an error.
-func (s *Server) getSnapshot(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "session id must be a number", err)
-		return
-	}
-
-	snapshot, err := s.db.Snapshot(r.Context(), id)
-	if err != nil {
-		writeStoreError(w, "could not read snapshot", err)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	if snapshot == "" {
-		w.Write([]byte("null"))
-		return
-	}
-	// Already JSON, and already validated on the way in.
-	w.Write([]byte(snapshot))
-}
-
 // openSessions lists the runs that can be picked up where they were left:
 // ?chapterId= for that lesson's modules, ?skill= for practice of one skill, and
 // neither for practice of whatever is weakest. Each comes with its snapshot, so

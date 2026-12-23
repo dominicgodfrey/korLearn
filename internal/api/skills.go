@@ -306,28 +306,6 @@ func deref(s *string) string {
 	return *s
 }
 
-// skillHistory is the skill's mastery at the end of each day it was practiced.
-func (s *Server) skillHistory(w http.ResponseWriter, r *http.Request) {
-	if !s.requireSkill(w, r) {
-		return
-	}
-	tags, err := s.db.ItemSkillTags(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read tags", err)
-		return
-	}
-	attempts, err := s.db.FirstTries(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read attempts", err)
-		return
-	}
-	points := skills.History(attempts, tags, r.PathValue("slug"), time.Local, time.Now())
-	if points == nil {
-		points = []skills.Point{}
-	}
-	writeJSON(w, http.StatusOK, points)
-}
-
 // requireSkill answers 404 for a slug that names no live skill, so a stale or
 // mistyped link reads as "not found" rather than as a skill with no items.
 func (s *Server) requireSkill(w http.ResponseWriter, r *http.Request) bool {

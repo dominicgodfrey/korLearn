@@ -97,20 +97,22 @@ func TestOpenRunsForgetsOldRuns(t *testing.T) {
 	}
 }
 
+func savedPlace(t *testing.T, db *DB, id int64) string {
+	t.Helper()
+	var place string
+	if err := db.QueryRow(`SELECT COALESCE(snapshot_json, '') FROM sessions WHERE id = ?`, id).Scan(&place); err != nil {
+		t.Fatal(err)
+	}
+	return place
+}
+
 // The answer and its place are saved together or not at all.
 func TestAttemptCarriesItsPlace(t *testing.T) {
 	db := open(t)
 	ctx := context.Background()
 	chapterID, ids := fixture(t, db, "하나", "둘")
 	id := placed(t, db, chapterID, ids[0], ModeVocabFlip, `{"at":1}`)
-	place := func() string {
-		t.Helper()
-		s, err := db.Snapshot(ctx, id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return s
-	}
+	place := func() string { return savedPlace(t, db, id) }
 
 	bad := attempt(id, 9999, StageFlip, true)
 	bad.Snapshot = json.RawMessage(`{"at":2}`)
@@ -157,7 +159,7 @@ func TestAttemptSentTwiceIsKeptOnce(t *testing.T) {
 	if again, err := db.RecordAttempt(ctx, a); err != nil || again != first {
 		t.Errorf("sent again: id %d, err %v; want %d", again, err, first)
 	}
-	if s, _ := db.Snapshot(ctx, id); s != `{"at":9}` {
+	if s := savedPlace(t, db, id); s != `{"at":9}` {
 		t.Errorf("place = %s, want the one sent last", s)
 	}
 	a.Key = "k2"

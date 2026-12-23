@@ -109,7 +109,7 @@ func TestSkillsEndpoint(t *testing.T) {
 	}
 }
 
-func TestPracticeAndHistoryEndpoints(t *testing.T) {
+func TestPracticeEndpoint(t *testing.T) {
 	srv := newSkillServer(t)
 
 	var p Practice
@@ -126,10 +126,8 @@ func TestPracticeAndHistoryEndpoints(t *testing.T) {
 	if code := get(t, srv, "/api/practice?skill=nope", nil); code != http.StatusNotFound {
 		t.Errorf("unknown skill status = %d", code)
 	}
-	for _, path := range []string{"/api/skills/nope/items", "/api/skills/nope/history"} {
-		if code := get(t, srv, path, nil); code != http.StatusNotFound {
-			t.Errorf("%s status = %d, want 404", path, code)
-		}
+	if code := get(t, srv, "/api/skills/nope/items", nil); code != http.StatusNotFound {
+		t.Errorf("items of an unknown skill status = %d, want 404", code)
 	}
 
 	// A practice session has no chapter.
@@ -141,10 +139,6 @@ func TestPracticeAndHistoryEndpoints(t *testing.T) {
 	}
 	post(t, srv, "/api/attempts", fmt.Sprintf(`{"sessionId":%d,"itemType":"exercise","itemId":1,"stage":"typed","correct":false,"originalCorrect":false,"userAnswer":"x","rubric":null,"elapsedMs":0}`, s.ID), nil)
 
-	var hist []skills.Point
-	if code := get(t, srv, "/api/skills/eo-a/history", &hist); code != http.StatusOK || len(hist) != 1 {
-		t.Fatalf("history = %d %+v", code, hist)
-	}
 	var items []store.SkillItem
 	get(t, srv, "/api/skills/eo-a/items", &items)
 	if items[0].Record.Attempts != 1 || items[0].Record.LastCorrect == nil || *items[0].Record.LastCorrect {
