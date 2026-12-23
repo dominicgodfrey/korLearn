@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // ModeSkillPractice is a session drilling chosen skills across chapters. Like
@@ -116,7 +117,7 @@ func (db *DB) SkillPracticeItems(ctx context.Context, slug string) ([]PracticeIt
 			if err := json.Unmarshal([]byte(p.Prompt), &glosses); err != nil {
 				return nil, fmt.Errorf("vocab %d: bad english: %w", p.ItemID, err)
 			}
-			p.Prompt = joinGlosses(glosses)
+			p.Prompt = strings.Join(glosses, ", ")
 		}
 		if payload == "" {
 			payload = "null"
@@ -125,17 +126,6 @@ func (db *DB) SkillPracticeItems(ctx context.Context, slug string) ([]PracticeIt
 		out = append(out, p)
 	}
 	return out, rows.Err()
-}
-
-func joinGlosses(gs []string) string {
-	out := ""
-	for i, g := range gs {
-		if i > 0 {
-			out += "; "
-		}
-		out += g
-	}
-	return out
 }
 
 // DrillableSkills returns the live skills that practice has something for: an

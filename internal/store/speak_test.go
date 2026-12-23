@@ -42,7 +42,9 @@ func TestSpokenAnswersAreKeptAndNotScored(t *testing.T) {
 func TestSpokenMarksLeaveAnItemsRecordAlone(t *testing.T) {
 	db := open(t)
 	ctx := context.Background()
-	if err := db.LoadLessons(ctx, []seed.Lesson{fullLesson(1, "하나")}); err != nil {
+	one := fullLesson(1, "하나")
+	one.Vocab[0].English = []string{"one", "a"}
+	if err := db.LoadLessons(ctx, []seed.Lesson{one}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO skills (slug, kind, title) VALUES ('words', 'vocab', 'Words')`); err != nil {
@@ -64,6 +66,9 @@ func TestSpokenMarksLeaveAnItemsRecordAlone(t *testing.T) {
 	}
 	if len(practice) != 1 || len(listed) != 1 {
 		t.Fatalf("%d to practice and %d listed, want 1 of each", len(practice), len(listed))
+	}
+	if practice[0].Prompt != "one, a" {
+		t.Errorf("asked as %q, want its meanings as Learn puts them", practice[0].Prompt)
 	}
 	for _, r := range []ItemRecord{practice[0].Record, listed[0].Record} {
 		if r.Attempts != 2 || r.Correct != 1 || r.LastCorrect == nil || *r.LastCorrect {

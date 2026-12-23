@@ -30,7 +30,7 @@
       "notes": "안녕하세요 is the greeting: 'Hi', 'Hello', 'How are you?'" },
     { "korean": "반갑다", "english": ["to be glad"], "pos": "adjective", "irregular": "ㅂ",
       "say": { "korean": "반갑습니다.", "english": "Nice to meet you." },
-      "notes": "반갑습니다 — 'Glad to meet you.'" },
+      "notes": "반갑습니다 — 'Nice to meet you.'" },
     { "korean": "네", "english": ["yes", "I see", "okay"], "accept": ["예"], "pos": "interjection", "irregular": null,
       "notes": "예 is an alternative form." },
     { "korean": "아니요", "english": ["no"], "accept": ["아뇨"], "pos": "interjection", "irregular": null },
@@ -286,7 +286,7 @@
       "id": "countries",
       "kind": "table",
       "title": "Countries, people and languages",
-      "caption": "사람 after a country is a person from there; 어 after it is the language (영국 and 미국 both speak 영어).",
+      "caption": "사람 after a country is a person from there; 어 after it is the language (영국 and 미국 both use 영어).",
       "data": {
         "columns": [
           "Country",
