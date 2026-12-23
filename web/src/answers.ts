@@ -31,6 +31,32 @@ export function isCorrect(typed: string, accepted: string[]): boolean {
   return got !== "" && accepted.some((a) => normalize(a) === got);
 }
 
+/**
+ * The words of a model answer that is a list of them, as "오이, 여우", or null
+ * for one that is written out.
+ */
+export function listed(reference: string): string[] | null {
+  if (/[.?!]/.test(reference)) return null;
+  const words = reference.split(",").map(normalize).filter(Boolean);
+  return words.length > 1 ? words : null;
+}
+
+/**
+ * Whether an answer about a passage is the model answer itself, so that nobody
+ * has to judge it. A list is the same list in any order, with commas or only
+ * spaces between its words. Anything else is for the grader, or for whoever
+ * wrote it.
+ */
+export function isReference(typed: string, reference: string): boolean {
+  if (isCorrect(typed, [reference])) return true;
+  const words = listed(reference);
+  if (!words) return false;
+  // Words with a space inside are only parted at the commas.
+  const got = typed.split(words.some((w) => w.includes(" ")) ? /[,，、]/ : /[\s,，、·]+/);
+  const same = (list: string[]) => list.map(normalize).filter(Boolean).sort().join("\n");
+  return same(got) === same(words);
+}
+
 /** Whether there is nothing to check: spaces and full stops are not an answer. */
 export function isBlank(typed: string): boolean {
   return normalize(typed) === "";
@@ -137,7 +163,11 @@ const SYLLABLE = /[가-힣]/;
  */
 export function spokenText(label: string): string {
   if (label.includes("+") || label.includes("=")) return "";
-  const spoken = label.replace(/\[.*?\]|\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+  const spoken = label
+    .replace(/\[.*?\]|\(.*?\)/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/ ,/g, ",")
+    .trim();
   if (SYLLABLE.test(spoken)) return spoken;
   const inside = label.replace(/^[[(\s]+|[\])\s]+$/g, "");
   return SYLLABLE.test(inside) ? inside : "";
@@ -150,6 +180,15 @@ export function spokenText(label: string): string {
  */
 export function spokenAnswer(accepted: readonly string[]): string {
   return accepted.map(spokenText).find(Boolean) ?? "";
+}
+
+/**
+ * What to read aloud of a model answer. One explained in English, as "[한구거]:
+ * the final ㄱ links to the next vowel.", is read for its Korean alone.
+ */
+export function spokenReference(reference: string): string {
+  if (!/[a-z]/i.test(reference.replace(/\(.*?\)/g, ""))) return spokenText(reference);
+  return (reference.match(/[가-힣]+/g) ?? []).join(", ");
 }
 
 /**
