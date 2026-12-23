@@ -212,7 +212,10 @@
     },
     {
       "kind": "fill_blank",
-      "grammarPoint": "hg-basic-vowels",
+      "grammarPoint": "hg-silent-ieung",
+      "skills": [
+        "hg-basic-vowels"
+      ],
       "prompt": "Listen #1: write the syllable you hear.",
       "answer": [
         "아"
@@ -224,7 +227,10 @@
     },
     {
       "kind": "fill_blank",
-      "grammarPoint": "hg-basic-vowels",
+      "grammarPoint": "hg-silent-ieung",
+      "skills": [
+        "hg-basic-vowels"
+      ],
       "prompt": "Listen #2: write the syllable you hear.",
       "answer": [
         "어"
@@ -236,7 +242,10 @@
     },
     {
       "kind": "fill_blank",
-      "grammarPoint": "hg-basic-vowels",
+      "grammarPoint": "hg-silent-ieung",
+      "skills": [
+        "hg-basic-vowels"
+      ],
       "prompt": "Listen #3: write the syllable you hear.",
       "answer": [
         "오"
@@ -248,7 +257,10 @@
     },
     {
       "kind": "fill_blank",
-      "grammarPoint": "hg-basic-vowels",
+      "grammarPoint": "hg-silent-ieung",
+      "skills": [
+        "hg-basic-vowels"
+      ],
       "prompt": "Listen #4: write the syllable you hear.",
       "answer": [
         "우"
@@ -260,7 +272,10 @@
     },
     {
       "kind": "fill_blank",
-      "grammarPoint": "hg-basic-vowels",
+      "grammarPoint": "hg-silent-ieung",
+      "skills": [
+        "hg-basic-vowels"
+      ],
       "prompt": "Listen #5: write the syllable you hear.",
       "answer": [
         "으"
@@ -272,7 +287,10 @@
     },
     {
       "kind": "fill_blank",
-      "grammarPoint": "hg-basic-vowels",
+      "grammarPoint": "hg-silent-ieung",
+      "skills": [
+        "hg-basic-vowels"
+      ],
       "prompt": "Listen #6: write the syllable you hear.",
       "answer": [
         "이"
@@ -284,7 +302,10 @@
     },
     {
       "kind": "fill_blank",
-      "grammarPoint": "hg-basic-vowels",
+      "grammarPoint": "hg-silent-ieung",
+      "skills": [
+        "hg-basic-vowels"
+      ],
       "prompt": "Listen #7: write the 2-syllable word you hear.",
       "answer": [
         "오이"
@@ -296,7 +317,10 @@
     },
     {
       "kind": "fill_blank",
-      "grammarPoint": "hg-basic-vowels",
+      "grammarPoint": "hg-silent-ieung",
+      "skills": [
+        "hg-basic-vowels"
+      ],
       "prompt": "Listen #8: write the 2-syllable word you hear.",
       "answer": [
         "아이"

@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"encoding/json"
 	"os"
 	"slices"
 	"testing"
@@ -36,5 +37,37 @@ func TestPublicContentKeepsAcceptedAnswersAndCharts(t *testing.T) {
 	}
 	if !lesson1 {
 		t.Error("no lesson at position 11")
+	}
+}
+
+// Writing what you hear takes knowing how a block is put together. The points
+// that explain it come before the first exercise that asks for it.
+func TestBlocksAreExplainedBeforeTheyAreWrittenByEar(t *testing.T) {
+	lessons, err := LoadDirs(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	explains := map[int]string{1: "hg-silent-ieung", 2: "hg-blocks"}
+	for _, l := range lessons {
+		point, ok := explains[l.Position]
+		if !ok {
+			continue
+		}
+		delete(explains, l.Position)
+		at := func(id string) int {
+			return slices.IndexFunc(l.GrammarPoints, func(g GrammarPoint) bool { return g.ID == id })
+		}
+		for _, e := range l.Exercises {
+			var heard struct{ Speak string }
+			if e.Kind != KindFillBlank || json.Unmarshal(e.Payload, &heard) != nil || heard.Speak == "" {
+				continue
+			}
+			if at(e.GrammarPoint) < at(point) {
+				t.Errorf("lesson %d: %q is asked under %s, before %s", l.LessonNo, e.Prompt, e.GrammarPoint, point)
+			}
+		}
+	}
+	if len(explains) > 0 {
+		t.Errorf("no lesson to check for %v", explains)
 	}
 }

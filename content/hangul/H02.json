@@ -145,6 +145,15 @@
       }
     },
     {
+      "id": "hg-blocks",
+      "title": "Building a syllable block",
+      "explanation": "Every block is consonant + vowel, plus an optional final consonant underneath. Read top-left to bottom-right: ㄴ + ㅏ = 나, ㅁ + ㅜ = 무, so 나무 is two blocks.",
+      "example": {
+        "korean": "ㄴ + ㅏ + ㅁ + ㅜ = 나무",
+        "english": "namu, tree"
+      }
+    },
+    {
       "id": "hg-aspirated",
       "title": "Aspirated consonants: ㅋ ㅌ ㅍ ㅊ",
       "explanation": "One more stroke adds a strong puff of air: ㄱ → ㅋ, ㄷ → ㅌ, ㅂ → ㅍ, ㅈ → ㅊ. Hold a hand in front of your mouth: 카 should push air, 가 barely.",
@@ -160,15 +169,6 @@
       "example": {
         "korean": "까 · 따 · 빠 · 싸 · 짜",
         "english": "kka · tta · ppa · ssa · jja"
-      }
-    },
-    {
-      "id": "hg-blocks",
-      "title": "Building a syllable block",
-      "explanation": "Every block is consonant + vowel, plus an optional final consonant underneath. Read top-left to bottom-right: ㄴ + ㅏ = 나, ㅁ + ㅜ = 무, so 나무 is two blocks.",
-      "example": {
-        "korean": "ㄴ + ㅏ + ㅁ + ㅜ = 나무",
-        "english": "namu, tree"
       }
     }
   ],
@@ -269,78 +269,6 @@
         "하"
       ],
       "payload": {
-        "source": "Written for korLearn"
-      }
-    },
-    {
-      "kind": "fill_blank",
-      "grammarPoint": "hg-basic-consonants",
-      "prompt": "Listen #16: write the 2-syllable word you hear.",
-      "answer": [
-        "나무"
-      ],
-      "payload": {
-        "speak": "나무",
-        "source": "Written for korLearn"
-      }
-    },
-    {
-      "kind": "fill_blank",
-      "grammarPoint": "hg-basic-consonants",
-      "prompt": "Listen #17: write the 2-syllable word you hear.",
-      "answer": [
-        "바다"
-      ],
-      "payload": {
-        "speak": "바다",
-        "source": "Written for korLearn"
-      }
-    },
-    {
-      "kind": "fill_blank",
-      "grammarPoint": "hg-basic-consonants",
-      "prompt": "Listen #18: write the 2-syllable word you hear.",
-      "answer": [
-        "모자"
-      ],
-      "payload": {
-        "speak": "모자",
-        "source": "Written for korLearn"
-      }
-    },
-    {
-      "kind": "fill_blank",
-      "grammarPoint": "hg-basic-consonants",
-      "prompt": "Listen #19: write the 2-syllable word you hear.",
-      "answer": [
-        "사자"
-      ],
-      "payload": {
-        "speak": "사자",
-        "source": "Written for korLearn"
-      }
-    },
-    {
-      "kind": "fill_blank",
-      "grammarPoint": "hg-basic-consonants",
-      "prompt": "Listen #20: write the 2-syllable word you hear.",
-      "answer": [
-        "머리"
-      ],
-      "payload": {
-        "speak": "머리",
-        "source": "Written for korLearn"
-      }
-    },
-    {
-      "kind": "fill_blank",
-      "grammarPoint": "hg-basic-consonants",
-      "prompt": "Listen #21: write the 2-syllable word you hear.",
-      "answer": [
-        "지도"
-      ],
-      "payload": {
-        "speak": "지도",
         "source": "Written for korLearn"
       }
     },
@@ -585,6 +513,96 @@
         "허리"
       ],
       "payload": {
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "skills": [
+        "hg-basic-consonants"
+      ],
+      "prompt": "Listen #16: write the 2-syllable word you hear.",
+      "answer": [
+        "나무"
+      ],
+      "payload": {
+        "speak": "나무",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "skills": [
+        "hg-basic-consonants"
+      ],
+      "prompt": "Listen #17: write the 2-syllable word you hear.",
+      "answer": [
+        "바다"
+      ],
+      "payload": {
+        "speak": "바다",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "skills": [
+        "hg-basic-consonants"
+      ],
+      "prompt": "Listen #18: write the 2-syllable word you hear.",
+      "answer": [
+        "모자"
+      ],
+      "payload": {
+        "speak": "모자",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "skills": [
+        "hg-basic-consonants"
+      ],
+      "prompt": "Listen #19: write the 2-syllable word you hear.",
+      "answer": [
+        "사자"
+      ],
+      "payload": {
+        "speak": "사자",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "skills": [
+        "hg-basic-consonants"
+      ],
+      "prompt": "Listen #20: write the 2-syllable word you hear.",
+      "answer": [
+        "머리"
+      ],
+      "payload": {
+        "speak": "머리",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "fill_blank",
+      "grammarPoint": "hg-blocks",
+      "skills": [
+        "hg-basic-consonants"
+      ],
+      "prompt": "Listen #21: write the 2-syllable word you hear.",
+      "answer": [
+        "지도"
+      ],
+      "payload": {
+        "speak": "지도",
         "source": "Written for korLearn"
       }
     },
