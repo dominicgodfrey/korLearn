@@ -26,8 +26,11 @@ const publicLesson = `{"schemaVersion":3,"book":"Public","lesson":1,"position":1
   {"kind":"fill_blank","grammarPoint":"g","prompt":"Listen","answer":["어"],"payload":{"speak":"어"}},
   {"kind":"fill_blank","grammarPoint":"g","prompt":"Sound","answer":["k"]},
   {"kind":"fill_blank","grammarPoint":"g","prompt":"Joined","answer":["ㅘ","와"]},
+  {"kind":"fill_blank","grammarPoint":"g","prompt":"밥이에요? ___, 밥이에요. (yes)","answer":["네","예"],"english":"Is it rice? Yes, it is."},
+  {"kind":"fill_blank","grammarPoint":"g","prompt":"ㄴ + ㅏ = ___","answer":["나"]},
   {"kind":"pick","prompt":"By ear","answer":["방"],"payload":{"speak":"방","choices":["반","방"]}},
   {"kind":"pick","prompt":"Letter","answer":["k"],"payload":{"choices":["k","t"]}}],
+ "passages":[{"korean":"가: 책이에요?","questions":[{"q":"Said how?","reference":"[채기에요]: it links."},{"q":"Which?","reference":"책 (k), 밥 (p)"}]}],
  "figures":[
   {"id":"l","kind":"letters","title":"L","data":{"rows":[{"label":"x","cells":[{"glyph":"ㅏ","say":"아"}]}]}},
   {"id":"t","kind":"table","title":"T","data":{"columns":["a","b"],"rows":[["비(가) 오다","[으막]"],["plain","학생 (student)"]]}},
@@ -117,7 +120,7 @@ func TestPrewarmCoversEveryPlayButtonAndLeavesTheDatabaseAlone(t *testing.T) {
 	}
 
 	slices.Sort(spoken)
-	want := []string{"누구예요?", "누구예요? 저예요.", "반", "방", "비 오다", "아", "어", "엄마", "예문", "와", "으막", "저예요.", "하나", "학생"}
+	want := []string{"나", "누구예요?", "누구예요? 저예요.", "반", "밥이에요? 네, 밥이에요.", "밥이에요? 예, 밥이에요.", "방", "비 오다", "아", "어", "엄마", "예문", "와", "으막", "저예요.", "채기에요", "책, 밥", "책이에요?", "하나", "학생"}
 	if !slices.Equal(spoken, want) {
 		t.Errorf("prewarmed %q\n     want %q", spoken, want)
 	}

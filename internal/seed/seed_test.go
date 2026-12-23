@@ -97,6 +97,12 @@ func TestParseErrors(t *testing.T) {
 			want: "schemaVersion 4",
 		},
 		{
+			name: "english where nothing shows it",
+			json: `{"schemaVersion":2,"book":"b","lesson":1,"position":1,"title":"t","intro":"i",
+				"exercises":[{"kind":"matching","prompt":"p","answer":["a"],"english":"e","payload":{"pairs":[["a","b"]]}}]}`,
+			want: "exercises[0]: english is for fill_blank only",
+		},
+		{
 			name: "retired schema version",
 			json: `{"schemaVersion":1,"book":"b","lesson":1,"position":1,"title":"t"}`,
 			want: "schemaVersion 1",

@@ -103,9 +103,11 @@ function Ladder({
   const navigate = useNavigate();
   const stepsOf = (id: number) => {
     const word = byId.get(id);
+    const form = buildForm(word?.korean ?? "");
     return {
-      buildable: buildForm(word?.korean ?? "") !== null,
+      buildable: form !== null,
       typedBefore: word?.typedBefore ?? false,
+      easy: form !== null && !letters && cutOf(form, letters) === "letter",
     };
   };
 

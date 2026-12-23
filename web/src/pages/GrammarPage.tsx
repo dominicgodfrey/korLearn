@@ -4,12 +4,12 @@ import { useParams } from "react-router";
 
 import { spokenText } from "../answers";
 import { api, type Exercise, type GrammarPoint } from "../api";
+import { FillBlank } from "../components/FillBlank";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import { useSpeech } from "../speech";
 import { Dock, isChapterId, Mixed, PatternTitle, Stage, StepButton } from "../components/Page";
 import { byEar, Pick } from "../components/Pick";
-import { canAsk, PromptExtras } from "../components/PromptExtras";
-import { TypedAnswer } from "../components/TypedAnswer";
+import { canAsk } from "../components/PromptExtras";
 import { sentences } from "../explain";
 import type { Key, Line } from "../place";
 import { isSecondClick } from "../step";
@@ -186,6 +186,10 @@ function Run({
           key={step.exercise.id}
           exercise={step.exercise}
           chapterId={chapterId}
+          onSkip={() => {
+            run.pass();
+            watch.reset();
+          }}
           onDone={(correct, typed, graderSaid) =>
             answered(step.exercise, correct, typed, graderSaid)
           }
@@ -440,25 +444,5 @@ export function Matching({
         </div>
       </Dock>
     </>
-  );
-}
-
-function FillBlank({
-  exercise,
-  chapterId,
-  onDone,
-}: {
-  exercise: Exercise;
-  chapterId: number;
-  onDone: (correct: boolean, typed: string, graderSaid: boolean) => void;
-}) {
-  return (
-    <TypedAnswer
-      label={exercise.payload?.speak ? "Listen and write" : "Fill in the blank"}
-      prompt={exercise.prompt}
-      accepted={exercise.answer}
-      extras={<PromptExtras payload={exercise.payload} chapterId={chapterId} />}
-      onDone={onDone}
-    />
   );
 }

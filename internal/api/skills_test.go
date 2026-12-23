@@ -34,7 +34,7 @@ func newSkillServer(t *testing.T) *httptest.Server {
 		},
 		Exercises: []seed.Exercise{
 			{Kind: seed.KindFillBlank, Skills: []string{"eo-a"}, Prompt: "먹다 → ___", Answer: []string{"먹어요"}},
-			{Kind: seed.KindFillBlank, GrammarPoint: "eodo", Skills: []string{"eodo", "eo-a"}, Prompt: "먹___ 돼요", Answer: []string{"어도"}},
+			{Kind: seed.KindFillBlank, GrammarPoint: "eodo", Skills: []string{"eodo", "eo-a"}, Prompt: "먹___ 돼요", Answer: []string{"어도"}, English: "You may eat."},
 		},
 	}
 	list := []skills.Skill{
@@ -379,6 +379,11 @@ func TestPracticeSessionsAreKeptBySkill(t *testing.T) {
 	var items []store.PracticeItem
 	if code := get(t, srv, "/api/skills/eo-a/practice", &items); code != http.StatusOK || len(items) != 2 {
 		t.Errorf("status %d with %d items, want both exercises on the form", code, len(items))
+	}
+	for _, i := range items {
+		if want := map[bool]string{true: "You may eat."}[i.Prompt == "먹___ 돼요"]; i.English != want {
+			t.Errorf("%s means %q, want %q", i.Prompt, i.English, want)
+		}
 	}
 	if code := get(t, srv, "/api/skills/nope/practice", nil); code != http.StatusNotFound {
 		t.Errorf("unknown skill = %d, want 404", code)

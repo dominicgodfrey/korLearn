@@ -7,6 +7,28 @@ function list(steps: Pick<PracticeStep, "title">[]): string {
   return titles.length > 0 ? `${titles.join(", ")} and ${last}` : last;
 }
 
+interface Row {
+  title: string;
+  asked: number;
+  right: number;
+}
+
+/**
+ * The sentence under a finished session's score. A pattern is only said to have
+ * given trouble when it was missed more than once and more than any other: one
+ * slip is not trouble, and with one pattern there is nothing to compare it with.
+ */
+export function howItWent(rows: readonly Row[]): string {
+  const missed = (r: Row) => r.asked - r.right;
+  const [worst, next] = [...rows].sort((a, b) => missed(b) - missed(a));
+  const misses = rows.reduce((n, r) => n + missed(r), 0);
+  if (!worst || misses === 0) return "Nothing missed. You can move on.";
+  if (next && missed(worst) > 1 && missed(worst) > missed(next)) {
+    return `${worst.title} gave you the most trouble. Go again while it is fresh.`;
+  }
+  return `You missed ${misses}. Go again while it is fresh.`;
+}
+
 /**
  * What a practice session is for, in a sentence or two under the title of the
  * skill it is about: the one asked for when `focused`, else the first.

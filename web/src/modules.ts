@@ -84,7 +84,7 @@ export const MODULES: ModuleSpec[] = [
     mode: "comprehension",
     route: "comprehension",
     name: "Reading",
-    summary: "Read a passage and answer in full sentences.",
+    summary: "Read something short, then answer questions about it.",
     requires: (c) => c.passages > 0,
   },
   {

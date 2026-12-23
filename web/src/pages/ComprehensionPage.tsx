@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useParams } from "react-router";
 
-import { isBlank, spokenPassage, spokenText, wantsHangul } from "../answers";
+import { isBlank, isReference, listed, spokenPassage, spokenReference, wantsHangul } from "../answers";
 import { api, DONT_KNOW, type Passage, type PassageQuestion, type Rubric } from "../api";
 import { speak, stopAudio } from "../audio";
 import { Icon } from "../components/Icon";
@@ -209,7 +209,10 @@ function Question({
   const [grading, setGrading] = useState(false);
   const [rubric, setRubric] = useState<Rubric | null>(null);
   const [gaveUp, setGaveUp] = useState(false);
+  // It was the model answer, so there was nothing to judge.
+  const [exact, setExact] = useState(false);
   const speech = useSpeech();
+  const sound = spokenReference(question.reference);
   const box = useRef<Field>(null);
   const outcome = useRef<HTMLDivElement>(null);
   const labelId = useId();
@@ -224,7 +227,7 @@ function Question({
   }, [newPassage]);
 
   const settled = submitted && !grading;
-  const ungraded = settled && !gaveUp && rubric === null;
+  const ungraded = settled && !gaveUp && !exact && rubric === null;
 
   const { field, keys, keysSwitch, touch } = useKoreanField({
     ref: box,
@@ -258,6 +261,10 @@ function Question({
     if (isBlank(answer) || submitted) return;
     setTyped(answer);
     setSubmitted(true);
+    if (isReference(answer, question.reference)) {
+      setExact(true);
+      return;
+    }
     if (graderOffline) {
       onUngraded();
       return;
@@ -280,7 +287,6 @@ function Question({
   function giveUp() {
     setSubmitted(true);
     setGaveUp(true);
-    const sound = spokenText(question.reference);
     if (sound && speech.available) void speak(sound, { sidecar: speech.sidecar });
   }
 
@@ -307,7 +313,11 @@ function Question({
       {/* What comes of it takes the place of the keys, so the buttons stay. */}
       <div className="pb-4 lg:min-h-[12.5rem] lg:pb-0">
         <p id={labelId} hidden={submitted} className="min-h-9 pt-2 text-sm text-quiet">
-          {/[a-z]/i.test(question.q) ? "Answer the question" : "Answer in a full Korean sentence"}
+          {listed(question.reference)
+            ? "Write the words, with commas between them"
+            : /[a-z]/i.test(question.q)
+              ? "Answer the question"
+              : "Answer in a full Korean sentence"}
         </p>
         {!touch && keys}
 
@@ -315,6 +325,11 @@ function Question({
           <div role="status">
             {grading && <p className="pt-3 text-quiet">Reading your answer…</p>}
             {rubric && <RubricNotes rubric={rubric} />}
+            {exact && (
+              <div className="pt-3">
+                <Headline passed>{VERDICTS[3]!}</Headline>
+              </div>
+            )}
             {ungraded && (
               <p className="pt-3 text-sm text-quiet">
                 {explainOffline
@@ -326,9 +341,12 @@ function Question({
           {settled && (
             <div className="pt-3">
               <p className="text-sm text-quiet">Model answer</p>
-              <p id={answerId} className="mt-0.5 text-xl font-medium">
-                <Mixed>{question.reference}</Mixed>
-              </p>
+              <div className="mt-0.5 flex items-start gap-1">
+                <p id={answerId} className="py-2 text-xl font-medium">
+                  <Mixed>{question.reference}</Mixed>
+                </p>
+                {sound && <SpeakButton text={sound} label="Play the model answer" />}
+              </div>
             </div>
           )}
         </div>
@@ -349,6 +367,10 @@ function Question({
             </button>
           ) : gaveUp ? (
             <StepButton describedBy={answerId} onStep={() => onDone(false, DONT_KNOW, null)}>
+              Continue
+            </StepButton>
+          ) : exact ? (
+            <StepButton describedBy={answerId} onStep={() => onDone(true, typed, null)}>
               Continue
             </StepButton>
           ) : rubric ? (
@@ -402,10 +424,7 @@ function RubricNotes({ rubric }: { rubric: Rubric }) {
 
   return (
     <div className="pt-3">
-      <p className={`flex items-start gap-1.5 font-medium ${passed ? "text-good" : "text-warn"}`}>
-        <Icon d={passed ? TICK : CROSS} className="mt-0.5" />
-        {VERDICTS[rubric.score] ?? "Graded"}
-      </p>
+      <Headline passed={passed}>{VERDICTS[rubric.score] ?? "Graded"}</Headline>
       {/* Score 0 already says so in the headline. */}
       {!rubric.comprehension && rubric.score > 0 && <p>Doesn&rsquo;t answer the question</p>}
       {issues.length > 0 && (
@@ -420,6 +439,15 @@ function RubricNotes({ rubric }: { rubric: Rubric }) {
         {rubric.corrected}
       </p>
     </div>
+  );
+}
+
+function Headline({ passed, children }: { passed: boolean; children: string }) {
+  return (
+    <p className={`flex items-start gap-1.5 font-medium ${passed ? "text-good" : "text-warn"}`}>
+      <Icon d={passed ? TICK : CROSS} className="mt-0.5" />
+      {children}
+    </p>
   );
 }
 

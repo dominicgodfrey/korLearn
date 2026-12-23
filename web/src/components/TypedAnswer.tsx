@@ -6,11 +6,13 @@ import { speak } from "../audio";
 import { strokes } from "../hangul";
 import { hasTypedKorean, typedKorean } from "../koreanKeys";
 import { slipOf, type Slip, type TaughtWord } from "../mistakes";
+import { fillIn } from "../sentence";
 import { isSecondClick } from "../step";
 import { DontKnowButton, useKoreanField, type Field } from "./KoreanField";
 import { useSpeech } from "../speech";
 import { Dock, mainButton, Mixed, quietButton, Stage, StepButton } from "./Page";
-import { fit, isLong, Verdict, VerdictWords, type Outcome } from "./Verdict";
+import { PromptExtras, type Extras } from "./PromptExtras";
+import { fit, FilledIn, isLong, Verdict, VerdictWords, type Outcome, type Shown } from "./Verdict";
 
 /**
  * One typed question: what is asked, a line to write on, Check, and what
@@ -24,26 +26,36 @@ import { fit, isLong, Verdict, VerdictWords, type Outcome } from "./Verdict";
  * first tries that were right, and the first try was not. `fixed` tells the
  * caller, which asks for the word once more: it has not been typed right by
  * itself yet.
+ *
+ * Once it is answered a blank fills in where it stands, and if that makes a
+ * Korean sentence, the whole of it is what is said and translated. After any
+ * miss the answer is played without being asked for.
  */
 export function TypedAnswer({
   label,
   prompt,
   accepted,
+  english,
   extras,
   note,
   words,
+  onSkip,
   onDone,
 }: {
   /** What to do, in a few words: "Type this in Korean". */
   label: string;
   prompt: string;
   accepted: string[];
+  /** What the prompt means once its blank is filled. */
+  english?: string;
   /** A sound or a figure the question is answered from. */
-  extras?: ReactNode;
+  extras?: Extras;
   /** Something worth knowing about the answer, shown once it is checked. */
   note?: string;
   /** What has been taught, when the answer is itself a word. See explainMistake. */
   words?: readonly TaughtWord[];
+  /** Offered in place of giving up when the sound will not play: nothing was missed. */
+  onSkip?: () => void;
   onDone: (correct: boolean, typed: string, graderSaid: boolean, fixed: boolean) => void;
 }) {
   const [typed, setTyped] = useState("");
@@ -54,6 +66,7 @@ export function TypedAnswer({
   const [learning] = useState(() => wantsHangul(accepted) && !hasTypedKorean());
   // Check was pressed with nothing to check.
   const [nudged, setNudged] = useState(false);
+  const [silent, setSilent] = useState(false);
   const input = useRef<Field>(null);
   const written = useRef<HTMLDivElement>(null);
   const speech = useSpeech();
@@ -98,6 +111,13 @@ export function TypedAnswer({
     if (e.repeat || blankField) e.preventDefault();
   }
 
+  function close(outcome: Outcome) {
+    setOutcome(outcome);
+    if (outcome === "right" || outcome === "fixed" || !speech.available) return;
+    const sound = fillIn(prompt, accepted[0] ?? "")?.korean || spokenAnswer(accepted);
+    if (sound) void speak(sound, { sidecar: speech.sidecar });
+  }
+
   function submit() {
     if (outcome) {
       const given = first?.typed ?? (outcome === "unknown" ? DONT_KNOW : typed);
@@ -115,22 +135,16 @@ export function TypedAnswer({
       setNudged(true);
     } else if (isCorrect(value, accepted)) {
       if (learning) typedKorean();
-      setOutcome(first ? "fixed" : "right");
+      close(first ? "fixed" : "right");
       return;
     } else if (slip) {
       setFirst({ typed: value, slip });
     } else if (!first || normalize(value) !== normalize(first.typed)) {
-      setOutcome("wrong");
+      close("wrong");
       return;
     }
     // Still open, and so is a second go that has changed nothing yet.
     input.current?.focus();
-  }
-
-  function giveUp() {
-    setOutcome("unknown");
-    const sound = spokenAnswer(accepted);
-    if (sound && speech.available) void speak(sound, { sidecar: speech.sidecar });
   }
 
   const help = nudged ? (
@@ -138,7 +152,7 @@ export function TypedAnswer({
   ) : (
     first && SLIPS[first.slip]
   );
-  const shown = outcome && { outcome, typed, accepted, words };
+  const shown: Shown | null = outcome && { outcome, typed, accepted, words, prompt, english };
   // Under the button there is always room on a computer, and on a phone where
   // the keys were. Without them it would push the button up.
   const noteBelow = !touch || Boolean(keys);
@@ -158,11 +172,15 @@ export function TypedAnswer({
         high={touch}
         cue={
           <p id={promptId} className={promptSize(prompt)}>
-            <Mixed>{prompt}</Mixed>
+            <FilledIn prompt={prompt} accepted={accepted} shown={shown} />
           </p>
         }
       >
-        {extras && <div data-extras className="mb-3 flex w-full flex-col items-center empty:hidden">{extras}</div>}
+        {extras && (
+          <div data-extras className="mb-3 flex w-full flex-col items-center empty:hidden">
+            <PromptExtras {...extras} onSound={(heard) => setSilent(!heard)} />
+          </div>
+        )}
         <div ref={written} className="written">
           {/* Heard as it changes. What is on screen says the same, set out to
               be looked at. */}
@@ -211,7 +229,13 @@ export function TypedAnswer({
         <div className="flex min-h-11 flex-wrap justify-center gap-x-8">
           {!shown && (
             <>
-              <DontKnowButton onGiveUp={giveUp} />
+              {silent && onSkip ? (
+                <button type="button" onClick={(e) => !isSecondClick(e) && onSkip()} className={quietButton}>
+                  Skip this one
+                </button>
+              ) : (
+                <DontKnowButton onGiveUp={() => close("unknown")} />
+              )}
               {keysSwitch}
             </>
           )}

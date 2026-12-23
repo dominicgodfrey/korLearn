@@ -30,7 +30,7 @@ export function Pick({
   onDone,
   onSkip,
 }: {
-  question: Omit<Exercise, "id" | "kind" | "grammarPointSlug">;
+  question: Omit<Exercise, "id" | "kind" | "grammarPointSlug" | "english">;
   onDone: (correct: boolean, picked: string) => void;
   /** Offered when the sound will not play, which leaves nothing to go on. */
   onSkip?: () => void;

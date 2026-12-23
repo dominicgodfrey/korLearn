@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { fillIn, particleReason } from "./sentence.ts";
+
+test("a sentence is put together with its answer, and said without its notes", () => {
+  assert.deepEqual(fillIn("케빈___ 미국 사람이에요. (topic)", "은"), {
+    before: "케빈",
+    filled: "은",
+    after: " 미국 사람이에요. (topic)",
+    korean: "케빈은 미국 사람이에요.",
+  });
+  assert.equal(fillIn("중국 사람이에요? ___, 일본 사람이에요.", "아니요")?.korean, "중국 사람이에요? 아니요, 일본 사람이에요.");
+  assert.equal(fillIn("커피를 ___?  (마시다 + ~어/아도 되다)", "마셔도 돼요")?.korean, "커피를 마셔도 돼요?");
+});
+
+test("what is not a Korean sentence has nothing to say as a whole", () => {
+  for (const prompt of [
+    "ㅇ + ㅏ = ___",
+    "ㄴ ㅏ ㅁ ㅜ → ___",
+    "음악 is said [___]",
+    "저는 (___) 학생이에요.",
+    "___",
+  ]) {
+    assert.equal(fillIn(prompt, "아")?.korean, "", prompt);
+  }
+  assert.equal(fillIn("Listen #1: write the syllable you hear.", "아"), null);
+  assert.equal(fillIn("이것___ 책___.", "은"), null);
+  assert.equal(fillIn("저는 학생___.", ""), null);
+});
+
+const reason = (prompt: string, answer: string, typed = "") => particleReason(prompt, [answer], typed);
+
+test("each particle is explained by the sound before it", () => {
+  assert.equal(reason("다니엘 씨는 영국 사람___.", "이에요"), "사람 ends in a consonant (ㅁ), so 이에요.");
+  assert.equal(reason("저는 유키___.", "예요"), "유키 ends in a vowel, so 예요.");
+  assert.equal(reason("케빈___ 미국 사람이에요. (topic)", "은"), "케빈 ends in a consonant (ㄴ), so 은.");
+  assert.equal(reason("엠마___ 선생님이에요.", "는"), "엠마 ends in a vowel, so 는.");
+  assert.equal(reason("저는 3학년___ 아니에요.", "이"), "3학년 ends in a consonant (ㄴ), so 이.");
+  assert.equal(reason("저는 메이___ 아니에요.", "가"), "메이 ends in a vowel, so 가.");
+  assert.equal(reason("밥___ 먹어요.", "을"), "밥 ends in a consonant (ㅂ), so 을.");
+  assert.equal(reason("커피___ 마셔요.", "를"), "커피 ends in a vowel, so 를.");
+  assert.equal(reason("빵___ 우유", "과"), "빵 ends in a consonant (ㅇ), so 과.");
+  assert.equal(reason("우유___ 빵", "와"), "우유 ends in a vowel, so 와.");
+  assert.equal(reason("집___ 가요.", "으로"), "집 ends in a consonant (ㅂ), so 으로.");
+  assert.equal(reason("학교___ 가요.", "로"), "학교 ends in a vowel, so 로.");
+  assert.equal(reason("지하철___ 가요.", "로"), "지하철 ends in ㄹ, so 로.");
+});
+
+test("the other spelling is the same story; another particle is named first; the rest is left alone", () => {
+  const prompt = "케빈___ 미국 사람이에요. (topic)";
+  assert.equal(reason(prompt, "은", "는"), "케빈 ends in a consonant (ㄴ), so 은.");
+  assert.equal(reason(prompt, "은", "도"), "This blank takes 은/는. 케빈 ends in a consonant (ㄴ), so 은.");
+  assert.equal(reason(prompt, "은", "가"), "This blank takes 은/는. 케빈 ends in a consonant (ㄴ), so 은.");
+  assert.equal(reason("다니엘 씨는 영국 사람___.", "이에요", "이예요"), null);
+  assert.equal(reason("유키 씨___ 1학년이에요. (also)", "도", "는"), null);
+  assert.equal(reason("학생이 ___.", "아니에요"), null);
+  assert.equal(particleReason(prompt, ["은", "는"], "이"), null);
+});
+
+test("a figure is read in Korean, and what cannot be told is not guessed", () => {
+  assert.equal(reason("답은 3___.", "이에요"), "3 is read 삼, which ends in a consonant (ㅁ), so 이에요.");
+  assert.equal(reason("답은 12___.", "예요"), "2 is read 이, which ends in a vowel, so 예요.");
+  assert.equal(reason("7___ 나눠요.", "로"), "7 is read 칠, which ends in ㄹ, so 로.");
+  for (const before of ["답은 10", "저는 Kevin", "이건 TV", "이건 ㅁ", "학생 ", "한국(Korea)", ""]) {
+    assert.equal(reason(`${before}___.`, "이에요"), null, before);
+  }
+  // Written against the rule: something else is going on.
+  assert.equal(reason("유키___.", "이에요"), null);
+});
+
+test("every sentence of the public Lesson 1 fills in, and none is explained wrongly", () => {
+  const file = new URL("../../content/ik-beginner1/L01.json", import.meta.url);
+  const { exercises } = JSON.parse(readFileSync(file, "utf8")) as {
+    exercises: { kind: string; prompt: string; answer: string[]; english?: string }[];
+  };
+  const blanks = exercises.filter((e) => e.kind === "fill_blank");
+  assert.equal(blanks.length, 13);
+  const pairs = ["은", "는", "이", "가", "이에요", "예요"];
+  for (const { prompt, answer, english } of blanks) {
+    assert.ok(fillIn(prompt, answer[0]!)?.korean, prompt);
+    assert.ok(english, prompt);
+    assert.equal(particleReason(prompt, answer, "") !== null, pairs.includes(answer[0]!), prompt);
+  }
+});

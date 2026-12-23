@@ -46,6 +46,7 @@ src/
   skillUi.ts        how a skill is going, in words, and what it hangs together with
   study.ts          the hooks a run is built on: useRun, useLine, usePickup
   answers.ts        whether a typed answer is right
+  sentence.ts       a filled blank as a whole sentence, and why its particle is that one
   mistakes.ts       what is different when it is nearly right, and what is a slip
   sounds.ts         how a word is said, written out in Hangul
   taught.tsx        the words and letters taught by the lesson a run is of
@@ -155,6 +156,25 @@ other lesson every letter counts as known.
 
 Until something has been typed right in this browser, a line under the field says
 how a block is typed.
+
+## After an answer
+
+`Verdict.tsx` shows how every typed answer went. A filled blank fills in where it
+stands in the prompt, and if that makes a Korean sentence, the sentence is what is
+played and translated, with what was written and one reason under it.
+`particleReason` in `sentence.ts` is the only place that explains a particle, and
+it would rather say nothing than guess. Any other answer is lined up letter by
+letter with what was written. After a miss the answer plays by itself.
+
+The server's `-prewarm` fills blanks the same way, so `fillIn`, `spokenText` and
+`spokenReference` each have a twin in `cmd/korlearn/main.go` to keep in step.
+
+A listening question whose sound will not play can be skipped. That records
+nothing, where "I don't know" would be a miss.
+
+In Reading, an answer that is the model answer is simply right (`isReference` in
+`answers.ts`; a list of words in any order). Everything else goes to the grader,
+or to the learner when there is none.
 
 ## Learn
 

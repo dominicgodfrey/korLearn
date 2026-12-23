@@ -5,8 +5,11 @@ import {
   acceptedForms,
   isBlank,
   isCorrect,
+  isReference,
+  listed,
   spokenPassage,
   spokenAnswer,
+  spokenReference,
   spokenText,
   wantsHangul,
   wrongOptions,
@@ -105,4 +108,35 @@ test("one answer is read aloud, not every one that is right", () => {
   assert.equal(spokenAnswer(["비(가) 오다", "비가 오다"]), "비 오다");
   assert.equal(spokenAnswer(["k"]), "");
   assert.equal(spokenAnswer([]), "");
+});
+
+test("an answer about a passage is right by itself only when it is the model answer", () => {
+  assert.ok(isReference("우유", "우유"));
+  assert.ok(isReference("네, 메이 씨도 1학년이에요", "네, 메이 씨도 1학년이에요."));
+  assert.ok(!isReference("메이 씨도 1학년이에요, 네", "네, 메이 씨도 1학년이에요."));
+  assert.ok(!isReference("네", "네, 메이 씨도 1학년이에요."));
+  assert.ok(!isReference("", "우유"));
+});
+
+test("a list of words may come in any order, with commas or spaces", () => {
+  assert.deepEqual(listed("이, 오, 위, 예"), ["이", "오", "위", "예"]);
+  assert.equal(listed("우유"), null);
+  assert.equal(listed("아니요, 1학년이 아니에요."), null);
+  for (const typed of ["이, 오, 위, 예", "이 오 위 예", "예,위,오,이.", "이 · 오 · 위 · 예"]) {
+    assert.ok(isReference(typed, "이, 오, 위, 예"), typed);
+  }
+  for (const typed of ["이, 오, 위", "이, 오, 위, 예, 왜", "이오위예", "이, 이, 오, 위, 예"]) {
+    assert.ok(!isReference(typed, "이, 오, 위, 예"), typed);
+  }
+  // Which sound goes with which word is part of the answer.
+  assert.ok(isReference("낮 (t), 숲 (p)", "숲 (p), 낮 (t)"));
+  assert.ok(!isReference("숲 (t), 낮 (p)", "숲 (p), 낮 (t)"));
+});
+
+test("a model answer is read for its Korean", () => {
+  assert.equal(spokenReference("숲 (p), 낮 (t)"), "숲, 낮");
+  assert.equal(spokenReference("닭 [닥], 값 [갑]"), "닭, 값");
+  assert.equal(spokenReference("[한구거]: the final ㄱ links to the next vowel."), "한구거");
+  assert.equal(spokenReference("네, 4학년이에요."), "네, 4학년이에요.");
+  assert.equal(spokenReference("k"), "");
 });

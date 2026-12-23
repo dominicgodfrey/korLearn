@@ -123,6 +123,11 @@ export interface Steps {
    * without the tiles.
    */
   typedBefore: boolean;
+  /**
+   * Its tiles are letters, in a lesson that does not teach them. They are for
+   * whoever misspells it, and going up it is typed right after it is picked.
+   */
+  easy?: boolean;
 }
 
 /** One answer, kept so a checkpoint can show it back. */
@@ -205,10 +210,10 @@ export function met(ladder: Ladder): Ladder {
   return { ...ladder, meet: ladder.meet.slice(1) };
 }
 
-/** The next rung up, or null off the top. A word typed before goes up without the tiles. */
-function rungAbove(stage: Rung, { buildable, typedBefore }: Steps): Rung | null {
+/** The next rung up, or null off the top. A word typed before, or an easy one, goes up without the tiles. */
+function rungAbove(stage: Rung, { buildable, typedBefore, easy }: Steps): Rung | null {
   if (stage === "typed") return null;
-  return stage === "mc" && buildable && !typedBefore ? "tiles" : "typed";
+  return stage === "mc" && buildable && !typedBefore && !easy ? "tiles" : "typed";
 }
 
 function rungBelow(stage: Rung, { buildable }: Steps): Rung {

@@ -205,11 +205,13 @@ type ExerciseItem struct {
 	// Payload is kind-specific and passed through verbatim: matching pairs, or
 	// the choices of a pick. Raw so the server does not need to know each kind's shape.
 	Payload json.RawMessage `json:"payload"`
+	// English is what the sentence means, or empty where the lesson does not say.
+	English string `json:"english"`
 }
 
 func (db *DB) ChapterExercises(ctx context.Context, chapterID int64) ([]ExerciseItem, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT e.id, e.kind, COALESCE(g.slug, ''), e.prompt, e.answer_json, e.payload_json
+		SELECT e.id, e.kind, COALESCE(g.slug, ''), e.prompt, e.answer_json, e.payload_json, e.english
 		FROM exercises e
 		LEFT JOIN grammar_points g ON g.id = e.grammar_point_id
 		WHERE e.chapter_id = ? AND e.retired_at IS NULL
@@ -225,7 +227,7 @@ func (db *DB) ChapterExercises(ctx context.Context, chapterID int64) ([]Exercise
 			e               ExerciseItem
 			answer, payload string
 		)
-		if err := rows.Scan(&e.ID, &e.Kind, &e.GrammarPointSlug, &e.Prompt, &answer, &payload); err != nil {
+		if err := rows.Scan(&e.ID, &e.Kind, &e.GrammarPointSlug, &e.Prompt, &answer, &payload, &e.English); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(answer), &e.Answer); err != nil {

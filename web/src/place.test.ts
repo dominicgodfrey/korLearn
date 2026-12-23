@@ -158,6 +158,7 @@ test("a word is picked, built, then typed", () => {
   assert.deepEqual(path(BUILT, true, true, false, false, true, true), ["tiles", "typed", "typed", "tiles", "typed", "done"]);
   assert.deepEqual(path(BUILT, false, false, true), ["mc", "mc", "tiles"]);
   assert.deepEqual(path(KNOWN, true, false, false), ["typed", "typed", "tiles"], "known, until it is missed");
+  assert.deepEqual(path({ ...BUILT, easy: true }, true, false, false, true, true), ["typed", "typed", "tiles", "typed", "done"]);
   assert.equal(answers(throughSet(PLAIN, start([1])), true).answered, 2, "nothing left to answer");
 });
 

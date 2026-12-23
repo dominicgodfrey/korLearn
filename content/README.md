@@ -51,7 +51,8 @@ content/
       "kind": "fill_blank",            // fill_blank | matching | pick
       "grammarPoint": "g1-copula",     // must match a grammarPoints id in this file
       "prompt": "저는 학생___.",
-      "answer": ["이에요"],             // every accepted answer
+      "answer": ["이에요"],             // every accepted answer, the one taught first
+      "english": "I am a student.",    // optional, fill_blank only: the whole sentence
       "payload": {}                    // kind-specific extras, e.g. matching pairs
     }
   ],
@@ -128,6 +129,19 @@ is what notices when one dodges it.
 `coverageExempt` excuses a word from the rule. Keep the list short enough to
 read. In practice the exemptions are of one kind: entries that never appear as
 a standalone token in running text — bare numerals, counters, and particles.
+
+## Fill-in sentences
+
+Once a `fill_blank` is answered the app shows the whole sentence, plays it, and
+gives its `english`. So write the prompt as a sentence with one blank (`___`),
+and put anything that is not part of it in round brackets, as in "케빈___ 미국
+사람이에요. (topic)": what is in brackets is shown and never said. Without
+`english` the rest still works.
+
+After a miss on 은/는, 이/가, 을/를, 이에요/예요, 과/와 or 으로/로 the app also says why,
+from the syllable right before the blank ("사람 ends in a consonant (ㅁ), so
+이에요."). Nothing has to be written for that. It says nothing where it cannot
+tell, as after a word in Latin letters.
 
 ## Editing content
 

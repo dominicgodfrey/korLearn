@@ -355,6 +355,11 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 		}
 		for _, p := range passages {
 			texts = append(texts, spokenPassage(p.Korean))
+			for _, q := range p.Questions {
+				if spoken := spokenReference(q.Reference); spoken != "" {
+					texts = append(texts, spoken)
+				}
+			}
 		}
 
 		exercises, err := db.ChapterExercises(ctx, c.ID)
@@ -405,7 +410,7 @@ var koreanSentence = regexp.MustCompile(`[^.?!]+[.?!]+`)
 
 // exerciseTexts is what an exercise can play: the sound a listening drill asks
 // about, the choices of a pick, which can each be heard after a wrong one, and
-// the answer, which is read out once it is checked.
+// the answer, which is read out once it is checked, by itself or in its sentence.
 func exerciseTexts(e store.ExerciseItem) []string {
 	var out []string
 	var payload struct {
@@ -422,16 +427,48 @@ func exerciseTexts(e store.ExerciseItem) []string {
 			}
 		}
 	}
-	if e.Kind == seed.KindFillBlank {
-		// As spokenAnswer in web/src/answers.ts: the first one with a sound.
-		for _, a := range e.Answer {
-			if spoken := spokenText(a); spoken != "" {
-				out = append(out, spoken)
-				break
-			}
+	if e.Kind != seed.KindFillBlank {
+		return out
+	}
+	// Whichever right answer it was, the sentence is said with it.
+	whole := false
+	for _, a := range e.Answer {
+		if sentence := filledIn(e.Prompt, a); sentence != "" {
+			out, whole = append(out, sentence), true
+		}
+	}
+	if whole {
+		return out
+	}
+	// As spokenAnswer in web/src/answers.ts: the first one with a sound.
+	for _, a := range e.Answer {
+		if spoken := spokenText(a); spoken != "" {
+			return append(out, spoken)
 		}
 	}
 	return out
+}
+
+// What filledIn looks at, as fillIn in web/src/sentence.ts does.
+var (
+	blank       = regexp.MustCompile(`_{2,}`)
+	blankNote   = regexp.MustCompile(`\([^()]*\)`)
+	notSentence = regexp.MustCompile(`(?i)[a-z+=→()\[\]]`)
+)
+
+// filledIn is a Korean sentence with the answer in its blank, as it is read
+// aloud, or empty for a prompt that is not one. It has to agree with fillIn in
+// web/src/sentence.ts.
+func filledIn(prompt, answer string) string {
+	parts := blank.Split(prompt, -1)
+	if len(parts) != 2 || answer == "" {
+		return ""
+	}
+	before, after := blankNote.ReplaceAllString(parts[0], ""), blankNote.ReplaceAllString(parts[1], "")
+	if rest := before + after; !hangulText.MatchString(rest) || notSentence.MatchString(rest) {
+		return ""
+	}
+	return strings.Join(strings.Fields(before+answer+after), " ")
 }
 
 // spokenNote matches the notes in a label that are shown and not read aloud.
@@ -445,6 +482,7 @@ func spokenText(label string) string {
 		return ""
 	}
 	spoken := strings.Join(strings.Fields(spokenNote.ReplaceAllString(label, "")), " ")
+	spoken = strings.ReplaceAll(spoken, " ,", ",")
 	if hangulText.MatchString(spoken) {
 		return spoken
 	}
@@ -453,6 +491,22 @@ func spokenText(label string) string {
 		return inside
 	}
 	return ""
+}
+
+var (
+	roundNote  = regexp.MustCompile(`\(.*?\)`)
+	latinText  = regexp.MustCompile(`[A-Za-z]`)
+	hangulRuns = regexp.MustCompile(`[가-힣]+`)
+)
+
+// spokenReference is what is read aloud of a model answer: for one explained in
+// English, its Korean alone. It has to agree with spokenReference in
+// web/src/answers.ts.
+func spokenReference(reference string) string {
+	if !latinText.MatchString(roundNote.ReplaceAllString(reference, "")) {
+		return spokenText(reference)
+	}
+	return strings.Join(hangulRuns.FindAllString(reference, -1), ", ")
 }
 
 // speakerName is the name in front of a line of dialogue.
