@@ -206,9 +206,18 @@ test("a whole sentence is judged by its words, and forgiven its spacing", () => 
 
 test("a sentence missed is held against the nearest that is right", () => {
   const accepted = ["저는 학생이 아니에요.", "저는 학생이 아녜요.", "학생이 아니에요.", "학생이 아녜요."];
-  assert.deepEqual(heldAgainst("wrong", "학생가 아녜요.", accepted), { typed: "학생가 아녜요", accepted: ["학생이 아녜요"] });
-  assert.deepEqual(heldAgainst("spaced", "학생이아니에요", accepted), { typed: "학생이아니에요", accepted: ["학생이 아니에요"] });
-  assert.deepEqual(heldAgainst("right", "학생이 아니에요", accepted), { typed: "학생이 아니에요.", accepted: ["학생이 아니에요."] });
+  assert.deepEqual(heldAgainst("wrong", "학생가 아녜요.", accepted), { typed: "학생가 아녜요", accepted: ["학생이 아녜요"], sentence: true });
+  assert.deepEqual(heldAgainst("spaced", "학생이아니에요", accepted), { typed: "학생이아니에요", accepted: ["학생이 아니에요"], sentence: true });
+  assert.deepEqual(heldAgainst("right", "학생이 아니에요", accepted), { typed: "학생이 아니에요.", accepted: ["학생이 아니에요."], sentence: true });
+  // The same words in another order are held against themselves, not a shorter sentence.
+  const names = ["메이는 대학생이에요.", "메이 씨는 대학생이에요."];
+  assert.deepEqual(heldAgainst("wrong", "대학생이에요 씨는 메이", names).accepted, ["메이 씨는 대학생이에요"]);
+  assert.deepEqual(explainMistake("대학생이에요 씨는 메이", ["메이 씨는 대학생이에요"]), {
+    lined: null,
+    reasons: ["The words are right, but not their order."],
+  });
+  // Nothing is near, so it is not held against whichever is shortest.
+  assert.deepEqual(heldAgainst("wrong", "영어 클래스", accepted).accepted, ["저는 학생이 아니에요"]);
   // Giving up shows what the lesson teaches, whatever had been started on.
   assert.deepEqual(heldAgainst("unknown", "학생", accepted).accepted, ["저는 학생이 아니에요."]);
   assert.deepEqual(explainMistake("학생가 아녜요", ["학생이 아녜요"])?.reasons, ["학생 ends in a consonant (ㅇ), so 이."]);

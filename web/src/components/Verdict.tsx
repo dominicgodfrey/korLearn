@@ -40,6 +40,8 @@ export interface Shown {
   outcome: Outcome;
   typed: string;
   accepted: string[];
+  /** It is a whole sentence, set as one however short it is. */
+  sentence?: boolean;
   /** What has been taught, when the answer is itself a word. See explainMistake. */
   words?: readonly TaughtWord[];
   /** What was asked, where it may be a sentence with a blank in it. */
@@ -85,7 +87,7 @@ export function Verdict(shown: Shown) {
   if (sentence) return <SentenceVerdict shown={shown} sentence={sentence} />;
   const { answer, mistake, passed, alsoShown } = read(shown);
   const lined = mistake?.lined;
-  const long = isLong(typed, answer);
+  const long = shown.sentence || isLong(typed, answer);
   const Row = long ? LongRow : ShortRow;
   const sound = lined ? spokenText(lined.answer.map((p) => p.text).join("")) : spokenAnswer(accepted);
   const play = sound ? <SpeakButton text={sound} label="Play the answer" /> : null;

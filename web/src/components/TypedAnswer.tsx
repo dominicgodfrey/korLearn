@@ -79,7 +79,7 @@ export function TypedAnswer({
   const speech = useSpeech();
   const labelId = useId();
   const promptId = useId();
-  const long = isLong(accepted[0] ?? "");
+  const long = sentence || isLong(accepted[0] ?? "");
 
   const { field, keys, keysSwitch, touch } = useKoreanField({
     ref: input,

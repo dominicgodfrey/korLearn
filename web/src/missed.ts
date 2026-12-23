@@ -15,7 +15,7 @@ export function rightAnswer({ kind, prompt, answer, payload, english }: Asked): 
   const right = answer[0] ?? "";
   if (kind === "matching") {
     const pairs = payload?.pairs ?? [];
-    return { answer: pairs.map(([l, r]) => `${l} \u2013 ${r}`).join(", "), about: prompt };
+    return { answer: pairs.map(([l, r]) => `${l}\u00a0\u2013\u00a0${r}`).join(", "), about: prompt };
   }
   const whole = kind === "fill_blank" ? fillIn(prompt, right) : null;
   if (!whole) return { answer: right, about: prompt };

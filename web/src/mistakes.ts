@@ -63,12 +63,14 @@ export function explainMistake(
   });
 
   const spacingOnly = bare(got) === bare(best.answer);
-  const size = [...bare(best.answer)].reduce((n, c) => n + weight(c), 0);
-  const near = spacingOnly || best.cost <= Math.max(1, Math.floor(size / 3));
+  const near = spacingOnly || isNear(best.cost, best.answer);
 
   const meaning = words && !spacingOnly ? meaningOf(got, accepted, words) : null;
   if (meaning) {
     return { lined: near ? lined(best) : null, reasons: [`${got} means ${sentence(meaning)}`] };
+  }
+  if (got.includes(" ") && writtenForms(accepted).some((a) => sameWords(got, a))) {
+    return { lined: null, reasons: ["The words are right, but not their order."] };
   }
   const twin = twinReason(got, best.answer);
   if (twin) return { lined: lined(best), reasons: [twin] };
@@ -159,19 +161,35 @@ export function matchSentence(typed: string, accepted: string[]): "right" | "spa
  * A miss is set beside the nearest, by its words alone: a comma left out would be
  * marked as a mistake otherwise. "I don't know" gets the one the lesson teaches.
  */
-export function heldAgainst(outcome: Outcome, typed: string, accepted: string[]): { typed: string; accepted: string[] } {
+export function heldAgainst(outcome: Outcome, typed: string, accepted: string[]) {
   const answer = outcome === "unknown" ? (accepted[0] ?? "") : closest(typed, accepted);
   if (outcome === "wrong" || outcome === "spaced") {
-    return { typed: plainSentence(typed), accepted: [plainSentence(answer)] };
+    return { typed: plainSentence(typed), accepted: [plainSentence(answer)], sentence: true };
   }
-  return { typed: answer, accepted: [answer] };
+  return { typed: answer, accepted: [answer], sentence: true };
 }
 
-/** The accepted sentence that is nearest to what was written. */
+/** Whether two sentences are the same words in some order. */
+const sameWords = (a: string, b: string) => wordsOf(a).sort().join(" ") === wordsOf(b).sort().join(" ");
+
+/**
+ * The accepted sentence that is nearest to what was written: the same words, or
+ * most of the same letters. Where none is near it is the one the lesson teaches,
+ * since the nearest would only be the shortest.
+ */
 function closest(typed: string, accepted: string[]): string {
   const got = plainSentence(typed);
+  const reordered = accepted.find((a) => sameWords(got, a));
+  if (reordered) return reordered;
   const costs = accepted.map((a) => align(got, plainSentence(a)).cost);
-  return (got === "" ? accepted[0] : accepted[costs.indexOf(Math.min(...costs))]) ?? "";
+  const best = costs.indexOf(Math.min(...costs));
+  return (isNear(costs[best] ?? Infinity, accepted[best] ?? "") ? accepted[best] : accepted[0]) ?? "";
+}
+
+/** Whether what was written is close enough to an answer to point at what differs. */
+function isNear(cost: number, answer: string): boolean {
+  const size = [...bare(answer)].reduce((n, c) => n + weight(c), 0);
+  return cost <= Math.max(1, Math.floor(size / 3));
 }
 
 export type Slip = "missing" | "extra" | "moved" | "spacing";

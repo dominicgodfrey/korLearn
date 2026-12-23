@@ -20,7 +20,7 @@ test("a missed question is listed by its right answer and what it answers", () =
     about: "I\u2019m Emma.",
   });
   assert.deepEqual(rightAnswer(asked({ kind: "matching", prompt: "Match them.", answer: ["x"], payload: { pairs: [["영국", "영어"], ["중국", "중국어"]] } })), {
-    answer: "영국 \u2013 영어, 중국 \u2013 중국어",
+    answer: "영국\u00a0\u2013\u00a0영어, 중국\u00a0\u2013\u00a0중국어",
     about: "Match them.",
   });
 });
