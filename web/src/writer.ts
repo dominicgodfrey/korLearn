@@ -55,6 +55,10 @@ export class Writer {
   private headTried = false;
   private chain: Promise<unknown> = Promise.resolve();
   private ending: Promise<{ score: number | null } | null> | null = null;
+  /** Cuts short the wait before the next try, while there is one. */
+  private wake: (() => void) | null = null;
+  /** Those to tell when a try is turned away. */
+  private refused: (() => void)[] = [];
 
   constructor(
     server: Server,
@@ -83,11 +87,12 @@ export class Writer {
 
   /**
    * Saves a move that answered nothing. Before the first answer there is no
-   * session to save it on and nothing yet to lose. Only the latest place
+   * session to save it on and nothing yet to lose, unless the move `keeps` a
+   * mark: then it starts the session as an answer would. Only the latest place
    * matters, so one still waiting is replaced rather than added to.
    */
-  move(place: unknown) {
-    if (!this.begun) return;
+  move(place: unknown, keeps = false) {
+    if (!this.begun && !keeps) return;
     const last = this.queue.at(-1);
     if (last && !(this.queue.length === 1 && this.headTried)) last.place = place;
     else this.push({ place });
@@ -96,6 +101,17 @@ export class Writer {
   /** Resolves once everything handed over so far is saved, or lost. */
   settled(): Promise<unknown> {
     return this.chain;
+  }
+
+  /**
+   * Sends what is held back now rather than when its wait is over, because
+   * someone is about to read what it changes. Resolves as `settled` does, or as
+   * soon as the server turns it away once more, which says it is still down.
+   */
+  hurry(): Promise<unknown> {
+    const refused = new Promise<void>((r) => this.refused.push(r));
+    this.wake?.();
+    return Promise.race([this.chain, refused]);
   }
 
   /**
@@ -190,7 +206,12 @@ export class Writer {
         }
         this.stuck = true;
         this.trouble.waiting(e);
-        await this.wait(Math.min(500 * 2 ** tries, 4000));
+        for (const tell of this.refused.splice(0)) tell();
+        await new Promise<void>((next) => {
+          this.wake = next;
+          void this.wait(Math.min(500 * 2 ** tries, 4000)).then(next);
+        });
+        this.wake = null;
       }
     }
   }
