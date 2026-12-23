@@ -196,14 +196,14 @@ run at the start of the next set.
 
 A word goes up three rungs: pick its meaning (`mc`), build it from tiles
 (`tiles`), type it (`typed`). A miss is asked again on the same rung three
-questions later, and a second miss in a row goes one rung down. With fewer than two questions left
-in the set, words already learned are typed again first, or the answer would only
-be copied from a moment ago; those repeats are not first tries, so no score or
-count moves. Entries that are
-not plain Hangul, or only list halves such as 은/는, have no tiles. A word typed
-right in any earlier run (`typedBefore`) is not introduced again and goes straight
-from picking to typing, so going over a lesson again stays short, but it gets
-tiles after two misses.
+questions later, and a second miss in a row goes one rung down. With fewer than
+two questions left in the set, words already learned are typed again first, or
+the answer would only be copied from a moment ago; those repeats are not first
+tries, so no score or count moves. Entries that are not plain Hangul, or only
+list halves such as 은/는, have no tiles. A word typed right in any earlier run
+(`typedBefore`) is not introduced again and goes straight from picking to
+typing, so going over a lesson again stays short, but it gets tiles after two
+misses.
 
 A word with a `say` goes up a second time as it is said: once 안녕하다 has been
 typed, "Hello." asks for 안녕하세요, built and then typed. The word is learned after
@@ -218,8 +218,8 @@ answer or anything in `KEPT_OUT`. Wrong meanings come from words already met, si
 one never seen gives itself away.
 
 `climb` and `nextSet` in `place.ts` are the whole of it. A place saved before the
-words came in sets is still read: see `restoreLadder`. The place is kept
-from the first word met on.
+words came in sets is still read: see `restoreLadder`. The place is kept from the
+first word met on.
 
 ## Sessions
 
