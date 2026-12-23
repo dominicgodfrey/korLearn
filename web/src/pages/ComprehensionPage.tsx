@@ -75,6 +75,8 @@ function Run({
   const run = useLine({ mode: "comprehension", chapterId }, pickup, planned, {
     keyOf: stepKey,
     extra: {},
+    // A passage being read goes on for the next question about it.
+    heardWith: (step) => step?.passage.id,
   });
   const { items: steps, index, error } = run;
   // The grader can be known down before anything is asked (health check) or

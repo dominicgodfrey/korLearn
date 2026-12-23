@@ -13,6 +13,30 @@ export function isSecondClick(e: MouseEvent): boolean {
 }
 
 /**
+ * Keeps focus where a click on a button or link put it. What the click opened
+ * has often taken focus and moved things about, and the second press of a
+ * double-click, landing on nothing, would take it away again. A double-click
+ * on a word still selects it.
+ */
+export function keepFocusOnDoubleClick() {
+  let pressed = 0;
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (e.target instanceof Element && e.target.closest("button, a")) pressed = Date.now();
+    },
+    true,
+  );
+  document.addEventListener(
+    "mousedown",
+    (e) => {
+      if (e.detail > 1 && Date.now() - pressed < 500) e.preventDefault();
+    },
+    true,
+  );
+}
+
+/**
  * For the button or link that moves a run along: it takes focus when it
  * appears, and one press counts once. A held Enter never presses it, nor does
  * the second click of a double-click.

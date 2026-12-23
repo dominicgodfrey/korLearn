@@ -354,9 +354,9 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // SQL errors belongs.
 func writeError(w http.ResponseWriter, status int, msg string, err error) {
 	writeJSON(w, status, map[string]string{"error": msg})
-	// After the reply: a Windows console holds up whatever writes to it while
-	// text in it is selected.
+	// Not waited for: a Windows console holds up whatever writes to it while text
+	// in it is selected, and the reply only leaves once the handler returns.
 	if err != nil {
-		log.Printf("%d %s: %v", status, msg, err)
+		go log.Printf("%d %s: %v", status, msg, err)
 	}
 }

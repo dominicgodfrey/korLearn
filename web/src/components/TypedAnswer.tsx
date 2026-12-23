@@ -199,11 +199,6 @@ export function TypedAnswer({
   return (
     <form
       onKeyDown={onKeyDown}
-      // The second press of a double-click on Check meets Continue, which has
-      // focus by then. Not every browser would leave it there.
-      onMouseDown={(e) => {
-        if (e.detail > 1 && e.target !== input.current) e.preventDefault();
-      }}
       onSubmit={(e) => {
         e.preventDefault();
         submit();

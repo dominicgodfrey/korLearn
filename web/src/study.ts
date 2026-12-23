@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, ApiError, isNotFound, type RunScope } from "./api";
 import { stopAudio } from "./audio";
@@ -230,10 +230,14 @@ export function useRun<S>(
   first: () => { place: S; sessionId: number | null },
   progress: (place: S) => Progress,
   restart: () => void,
+  heardFor: (place: S) => unknown = (place) => place,
 ) {
   const [{ place: opened, sessionId }] = useState(first);
   const [place, setPlace] = useState(opened);
   const [moved, setMoved] = useState(false);
+  // A sound belongs to what it was played for: one still loading must not be
+  // heard over the next question.
+  useEffect(() => stopAudio, [heardFor(place)]);
   // An answer the server refused is lost for good. One it could not take, being
   // stopped or busy, is held and sent again until it goes through.
   const [lost, setLost] = useState<unknown>(null);
@@ -277,8 +281,6 @@ export function useRun<S>(
   };
 
   const go = (next: S, answer?: AnswerInput, keeps = false) => {
-    // On to the next: a sound still loading must not be heard over it.
-    stopAudio();
     setPlace(next);
     setMoved(true);
     const snapshot = { ...pack(next, progress(next)), by, n: ++nth.current };
@@ -324,11 +326,14 @@ export function useLine<T, X extends object>(
     keyOf,
     extra,
     arrange = (items) => items.slice(),
+    heardWith,
   }: {
     keyOf: (item: T) => Key;
     extra: X;
     /** The order for a new run. As the lesson has it, unless said otherwise. */
     arrange?: (items: readonly T[]) => T[];
+    /** What a sound played here goes with, when that is on screen for longer than one item. */
+    heardWith?: (item: T | undefined) => unknown;
   },
 ) {
   const [start] = useState(() => {
@@ -346,6 +351,7 @@ export function useLine<T, X extends object>(
     }),
     lineProgress,
     restart,
+    heardWith && (({ marks }) => heardWith(items[marks.length])),
   );
   const { place } = run;
   const marked = (mark: Mark) => ({ ...place, marks: [...place.marks, mark] });

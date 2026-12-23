@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -502,5 +504,36 @@ func TestListeningNeedsEveryDrillCached(t *testing.T) {
 		if _, got := New(db, tts.New(dir, "http://localhost:1", ""), nil).audible(context.Background()); got != step.want {
 			t.Errorf("after caching %s: %v, want %v", step.text, got, step.want)
 		}
+	}
+}
+
+// A log that cannot be written, as when text is selected in a Windows console,
+// must not hold back the reply.
+func TestReplyDoesNotWaitForTheLog(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	log.SetOutput(w)
+	defer func() {
+		r.Close()
+		w.Close()
+		log.SetOutput(os.Stderr)
+	}()
+	w.SetWriteDeadline(time.Now().Add(50 * time.Millisecond))
+	w.Write(make([]byte, 1<<22)) // fill it
+	w.SetWriteDeadline(time.Time{})
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusBadGateway, "no", errors.New("cause"))
+	}))
+	client := http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Get(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadGateway {
+		t.Errorf("status %d", resp.StatusCode)
 	}
 }

@@ -12,6 +12,7 @@ import {
 import "./index.css";
 import { stopAudio } from "./audio";
 import { NotFoundPage, Page, RouteErrorPage } from "./components/Page";
+import { keepFocusOnDoubleClick } from "./step";
 import { healthQuery } from "./health";
 import { ChaptersPage } from "./pages/ChaptersPage";
 import { TodayPage } from "./pages/TodayPage";
@@ -23,9 +24,9 @@ import { FlashcardsPage } from "./pages/FlashcardsPage";
 import { LearnPage } from "./pages/LearnPage";
 import { GrammarPage } from "./pages/GrammarPage";
 import { ListenPage } from "./pages/ListenPage";
-import { SpeakPage } from "./pages/SpeakPage";
-import { ComprehensionPage } from "./pages/ComprehensionPage";
 import { PracticePage } from "./pages/PracticePage";
+
+keepFocusOnDoubleClick();
 
 // Content is rebuilt from seed files on startup and never changes while the
 // app is open, so refetching on window focus is pure noise here.
@@ -91,8 +92,8 @@ function Screen() {
 }
 
 // Every route sits under one pathless parent so a screen that throws, or an
-// address that matches nothing, still renders inside the app's own shell. The
-// two screens for looking back are fetched when opened, not with the first one.
+// address that matches nothing, still renders inside the app's own shell. Screens
+// not needed to get going are fetched when opened, not with the first one.
 const router = createBrowserRouter([
   {
     element: <Screen />,
@@ -117,8 +118,14 @@ const router = createBrowserRouter([
       { path: "/chapters/:id/flashcards", element: <FlashcardsPage /> },
       { path: "/chapters/:id/learn", element: <LearnPage /> },
       { path: "/chapters/:id/grammar", element: <GrammarPage /> },
-      { path: "/chapters/:id/speak", element: <SpeakPage /> },
-      { path: "/chapters/:id/comprehension", element: <ComprehensionPage /> },
+      {
+        path: "/chapters/:id/speak",
+        lazy: async () => ({ Component: (await import("./pages/SpeakPage")).SpeakPage }),
+      },
+      {
+        path: "/chapters/:id/comprehension",
+        lazy: async () => ({ Component: (await import("./pages/ComprehensionPage")).ComprehensionPage }),
+      },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
