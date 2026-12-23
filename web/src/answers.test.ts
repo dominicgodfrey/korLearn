@@ -159,6 +159,8 @@ test("only another word is shown beside the answer, not another way to write it"
   assert.equal(entry("은/는", "는/은", "은, 는"), "은/는");
   assert.equal(entry("눈(이) 오다", "눈오다"), "눈(이) 오다");
   assert.equal(entry("안녕히 가세요/안녕히 계세요", "안녕히계세요"), "안녕히 가세요/안녕히 계세요");
+  assert.equal(shownAnswer(["아", "ㅏ"]), "아", "the vowel alone is the same answer");
+  assert.equal(shownAnswer(["예", "얘"]), "예 / 얘");
   assert.equal(shownAnswer([]), "");
 });
 

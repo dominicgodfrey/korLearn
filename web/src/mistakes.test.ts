@@ -240,6 +240,11 @@ test("a sentence missed is held against the nearest that is right", () => {
     lined: null,
     reasons: ["The words are right, but not their order."],
   });
+  // A short form nobody wrote is not what a full one is held against.
+  const short = ["저는 1학년이 아니에요.", "저는 1학년이 아녜요.", "전 1학년이 아니에요."];
+  assert.deepEqual(heldAgainst("wrong", "저는 1학년이 아니요", short).accepted, ["저는 1학년이 아니에요"]);
+  assert.deepEqual(heldAgainst("wrong", "저 엠마예요", ["저는 엠마예요.", "전 엠마예요."]).accepted, ["저는 엠마예요"]);
+  assert.deepEqual(heldAgainst("wrong", "전 1학년가 아니에요", short).accepted, ["전 1학년이 아니에요"]);
   // Nothing is near, so it is not held against whichever is shortest.
   assert.deepEqual(heldAgainst("wrong", "영어 클래스", accepted).accepted, ["저는 학생이 아니에요"]);
   // Giving up shows what the lesson teaches, whatever had been started on.

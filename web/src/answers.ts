@@ -3,6 +3,8 @@
  * a written label is read aloud. No imports, so `npm test` can run it as is.
  */
 
+import { lettersOf } from "./hangul.ts";
+
 /**
  * Normalize a typed answer before comparing it.
  *
@@ -163,11 +165,18 @@ export function shownAnswer(accepted: readonly string[]): string {
   const [first = "", ...rest] = accepted;
   const told = new Set(acceptedForms(first).map(inSubstance));
   const others = rest.filter((a) => {
-    const same = told.has(inSubstance(a)) || normalize(a).startsWith(`${normalize(first)} `);
+    const same =
+      told.has(inSubstance(a)) || normalize(a).startsWith(`${normalize(first)} `) || isBareVowelOf(first, a);
     told.add(inSubstance(a));
     return !same;
   });
   return [first, ...others].join(" / ");
+}
+
+/** Whether `text` is the vowel of a syllable that says no more than its vowel: ㅏ for 아. */
+function isBareVowelOf(syllable: string, text: string): boolean {
+  const letters = lettersOf(syllable);
+  return syllable.length === 1 && letters?.onset === "ㅇ" && !letters.final && letters.vowel === text;
 }
 
 /** A gloss without its parenthesised hint: "yes (polite)" is "yes". */

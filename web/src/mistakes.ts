@@ -198,15 +198,21 @@ export function heldAgainst(outcome: Outcome, typed: string, accepted: string[])
 /** Whether two sentences are the same words in some order. */
 const sameWords = (a: string, b: string) => wordsOf(a).sort().join(" ") === wordsOf(b).sort().join(" ");
 
+/** Short and spoken forms of a word that a lesson teaches in full: 아뇨 for 아니요. */
+const SHORT = ["아뇨", "아녜요", "전", "예"];
+
 /**
  * The accepted sentence that is nearest to what was written: the same words, or
  * most of the same letters. Where none is near it is the one the lesson teaches,
- * since the nearest would only be the shortest.
+ * since the nearest would only be the shortest. A short form counts only for
+ * whoever wrote it: 저 엠마예요 lacks a 는, and is no 전 that lost its ㄴ.
  */
-function closest(typed: string, accepted: string[]): string {
+function closest(typed: string, all: string[]): string {
   const got = plainSentence(typed);
-  const reordered = accepted.find((a) => sameWords(got, a));
+  const reordered = all.find((a) => sameWords(got, a));
   if (reordered) return reordered;
+  const own = wordsOf(typed);
+  const accepted = all.filter((a) => wordsOf(a).every((w) => !SHORT.includes(w) || own.includes(w)));
   const costs = accepted.map((a) => align(got, plainSentence(a)).cost);
   const best = costs.indexOf(Math.min(...costs));
   return (isNear(costs[best] ?? Infinity, accepted[best] ?? "") ? accepted[best] : accepted[0]) ?? "";
