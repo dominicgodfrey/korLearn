@@ -37,7 +37,6 @@ export function TypedAnswer({
   const [typed, setTyped] = useState("");
   const [verdict, setVerdict] = useState<boolean | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const checkedAt = useRef(0);
   const labelId = useId();
   const promptId = useId();
 
@@ -56,12 +55,6 @@ export function TypedAnswer({
   return (
     <form
       onKeyDown={onKeyDown}
-      // The verdict moves the buttons down, so the second press of a
-      // double-click lands beside them and would take focus off Continue.
-      onMouseDown={(e) => {
-        // Any later, and it is someone selecting a word to look up.
-        if (e.detail > 1 && Date.now() - checkedAt.current < 500) e.preventDefault();
-      }}
       onSubmit={(e) => {
         e.preventDefault();
         if (verdict !== null) {
@@ -73,7 +66,6 @@ export function TypedAnswer({
         const value = input.current?.value ?? typed;
         setTyped(value);
         setVerdict(isCorrect(value, accepted));
-        checkedAt.current = Date.now();
       }}
     >
       <p id={labelId} className={eyebrow}>

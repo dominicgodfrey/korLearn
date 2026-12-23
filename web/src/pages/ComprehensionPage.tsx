@@ -148,7 +148,8 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
         graderOffline={graderOffline}
         explainOffline={noticeOn === null || noticeOn === step.question.id}
         onUngraded={() => {
-          setFailures((n) => n + 1);
+          // Known to be off, it was not asked, so this is no new failure.
+          if (!graderOffline) setFailures((n) => n + 1);
           // Gone for good, it is not worth another wait: the check says so.
           void qc.invalidateQueries({ queryKey: healthQuery.queryKey });
           setNoticeOn((n) => n ?? step.question.id);

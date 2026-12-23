@@ -11,6 +11,7 @@ import {
 
 import "./index.css";
 import { stopAudio } from "./audio";
+import { keepFocusOnDoubleClick } from "./step";
 import { NotFoundPage, RouteErrorPage } from "./components/Page";
 import { healthQuery } from "./health";
 import { ChaptersPage } from "./pages/ChaptersPage";
@@ -27,6 +28,8 @@ import { PracticePage } from "./pages/PracticePage";
 
 // Content is rebuilt from seed files on startup and never changes while the
 // app is open, so refetching on window focus is pure noise here.
+keepFocusOnDoubleClick();
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
