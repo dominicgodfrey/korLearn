@@ -17,6 +17,10 @@ const word = (korean: string, pos = "noun"): VocabItem => ({
   id: ++next,
   korean,
   english: ["a", "b"],
+  accept: [],
+  say: null,
+  notAlone: false,
+  typedBefore: false,
   pos,
   speechLevel: "",
   irregular: null,
@@ -99,4 +103,44 @@ test("a pattern of two sentences is answered once, and only right if both were",
   assert.equal(itemResult(items, [false], 1, true), false);
   assert.equal(itemResult(items, [true], 1, false), false);
   assert.equal(itemResult(items, [false, false], 2, true), true);
+});
+
+test("a word said another way than the dictionary has it comes first, and that way", () => {
+  const hello = { ...word("안녕하다", "adjective"), say: { korean: "안녕하세요.", english: "Hello." } };
+  const got = sayings([point(1, "저는 학생이에요.")], [word("이름"), hello, word("그렇다", "adjective")]);
+  assert.deepEqual(korean(got).slice(0, 3), ["안녕하세요.", "저는 학생이에요.", "이름"]);
+  assert.deepEqual([got[0]!.itemId, got[0]!.english], [hello.id, "Hello."]);
+  // Once, and the plain dictionary form is still only there to fill up.
+  assert.deepEqual(korean(got).slice(3), ["그렇다"]);
+});
+
+test("what nobody says by itself is never asked, however little there is", () => {
+  const vocab = [
+    { ...word("씨"), notAlone: true },
+    { ...word("아", "interjection"), notAlone: true },
+    word("일", "number"),
+    word("도", "particle"),
+    word("고", "ending"),
+    word("네", "interjection"),
+  ];
+  assert.deepEqual(korean(sayings([], vocab)), ["네"]);
+});
+
+test("lesson 1 opens on its greetings and asks for no scraps of speech, run after run", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const file = JSON.parse(await readFile("../content/ik-beginner1/L01.json", "utf8"));
+  const vocab = file.vocab.map((v: object, id: number) => ({ say: null, notAlone: false, ...v, id }) as VocabItem);
+  const points = file.grammarPoints.map((g: { example: { korean: string; english: string } }, id: number) =>
+    point(id, g.example.korean, g.example.english),
+  );
+  const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map((runs) =>
+    korean(sayings(points, vocab, runs)),
+  );
+  for (const one of all) {
+    assert.deepEqual(one.slice(0, 2), ["안녕하세요.", "반갑습니다."]);
+    assert.equal(one.length, 10);
+  }
+  for (const scrap of ["씨", "아", "뭐", "일", "이", "삼", "사", "도", "과", "안녕하다", "은/는"]) {
+    assert.ok(!all.flat().includes(scrap), scrap);
+  }
 });
