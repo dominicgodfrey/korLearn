@@ -5,7 +5,7 @@
  * imported, so `npm test` can run it as is.
  */
 import type { Chapter, StudyMode } from "./api";
-import { MODULES, type ModuleSpec } from "./modules.ts";
+import { stepsFor, type ModuleSpec } from "./modules.ts";
 
 /** One step of one lesson. */
 export interface Step {
@@ -16,9 +16,7 @@ export interface Step {
 export const stepPath = ({ lesson, spec }: Step) => `/chapters/${lesson.id}/${spec.route}`;
 
 /** The steps a lesson has anything for. */
-export function stepsOf(lesson: Chapter): ModuleSpec[] {
-  return MODULES.filter((m) => m.requires(lesson.counts));
-}
+export const stepsOf = (lesson: Chapter): ModuleSpec[] => stepsFor(lesson.counts);
 
 /** Whether a step can be run here: one that is all sound needs a Korean voice. */
 export const canRun = (spec: ModuleSpec, voice: boolean) => voice || !spec.needsVoice;
@@ -32,9 +30,9 @@ export const isDone = (lesson: Chapter, mode: StudyMode) =>
 /**
  * The step to take next in a lesson: the first one still to do after the one
  * finished last, and only then any passed over before it. Someone who went
- * straight to typing the words is not sent back to flip through them first. One
- * that cannot be run without a voice is passed over where there is none, so
- * whoever asks has to say.
+ * straight to the patterns is not sent back to the words first. One that cannot
+ * be run without a voice is passed over where there is none, so whoever asks has
+ * to say.
  */
 export function stepLeft(lesson: Chapter, voice: boolean): Step | null {
   const steps = stepsOf(lesson);

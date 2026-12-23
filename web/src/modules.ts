@@ -1,8 +1,9 @@
 import type { ChapterCounts, StudyMode } from "./api";
 
 /**
- * The steps of a lesson, in the order it walks you down them. The one list of
- * them: the lesson page, Today and the finish screen all read it.
+ * The steps of a lesson, in the order it walks you down them, and what it has
+ * beside them. The one list: the lesson page, Today and the finish screen all
+ * read it, through stepsFor.
  *
  * The order is a recommendation, not a lock: every step can be opened at any
  * time, and finishing one is never a prerequisite for another. A step is listed
@@ -19,7 +20,31 @@ export interface ModuleSpec {
   requires: (counts: ChapterCounts) => boolean;
   /** It is all sound, so it cannot be run where nothing can speak Korean. */
   needsVoice?: true;
+  /**
+   * Where a lesson teaches the letters themselves, this comes before the words:
+   * a word is asked for as blocks, so how a block is built is explained first.
+   */
+  beforeWords?: true;
+  /** There for whoever wants it, and not one of the steps a lesson is walked down. */
+  optional?: true;
 }
+
+/**
+ * Whether a lesson teaches the letters themselves, as the Hangul lessons do.
+ * Those are the ones with letters to tell apart by ear.
+ */
+export const teachesLetters = (counts: ChapterCounts) => counts.byEar > 0;
+
+/** The steps a lesson has anything for, in its order. */
+export function stepsFor(counts: ChapterCounts): ModuleSpec[] {
+  const steps = MODULES.filter((m) => !m.optional && m.requires(counts));
+  if (!teachesLetters(counts)) return steps;
+  return [...steps.filter((m) => m.beforeWords), ...steps.filter((m) => !m.beforeWords)];
+}
+
+/** What a lesson has beside its steps. */
+export const extrasFor = (counts: ChapterCounts): ModuleSpec[] =>
+  MODULES.filter((m) => m.optional && m.requires(counts));
 
 export const MODULES: ModuleSpec[] = [
   {
@@ -28,21 +53,15 @@ export const MODULES: ModuleSpec[] = [
     route: "listen",
     name: "Letters by ear",
     summary: "Hear a sound and pick the letters.",
-    requires: (c) => c.byEar > 0,
+    requires: teachesLetters,
     needsVoice: true,
-  },
-  {
-    mode: "vocab_flip",
-    route: "flashcards",
-    name: "Flashcards",
-    summary: "Flip through this lesson's words.",
-    requires: (c) => c.vocab > 0,
+    beforeWords: true,
   },
   {
     mode: "vocab_learn",
     route: "learn",
     name: "Learn the words",
-    summary: "Pick what each one means, build it, then type it.",
+    summary: "Meet a few at a time, then pick, build and type them.",
     requires: (c) => c.vocab > 0,
   },
   {
@@ -51,6 +70,7 @@ export const MODULES: ModuleSpec[] = [
     name: "Patterns",
     summary: "One example of each, then your turn.",
     requires: (c) => c.grammar > 0 && c.exercises > 0,
+    beforeWords: true,
   },
   {
     mode: "speak",
@@ -66,5 +86,15 @@ export const MODULES: ModuleSpec[] = [
     name: "Reading",
     summary: "Read a passage and answer in full sentences.",
     requires: (c) => c.passages > 0,
+  },
+  {
+    // Not a step: it asks for every word at once, and marks nothing but what
+    // you say of yourself. Good for going over words once they are learned.
+    mode: "vocab_flip",
+    route: "flashcards",
+    name: "Flashcards",
+    summary: "Flip through this lesson's words.",
+    requires: (c) => c.vocab > 0,
+    optional: true,
   },
 ];

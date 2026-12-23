@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { Chapter, StudyMode } from "./api.ts";
 import { introParts, stepLeft, stepPath, stepsOf, titleParts, upNext } from "./lesson.ts";
-import { MODULES } from "./modules.ts";
+import { extrasFor, MODULES } from "./modules.ts";
 
 const modes = MODULES.map((m) => m.mode);
 const [listen, flip, learn, grammar, say, reading] = [
@@ -50,43 +50,59 @@ test("every step has its own address and mode", () => {
 });
 
 test("a lesson is walked in order", () => {
-  assert.equal(left(lesson(1)), flip);
-  assert.equal(left(lesson(1, [flip])), learn);
-  assert.equal(left(lesson(1, [flip, learn, grammar])), say);
-  assert.equal(left(lesson(1, [flip, learn, grammar, say])), reading);
-  assert.equal(left(lesson(1, [], { byEar: 3 })), listen);
+  assert.equal(left(lesson(1)), learn);
+  assert.equal(left(lesson(1, [learn])), grammar);
+  assert.equal(left(lesson(1, [learn, grammar])), say);
+  assert.equal(left(lesson(1, [learn, grammar, say])), reading);
   assert.equal(left(lesson(1, modes)), null);
 });
 
+test("a lesson that teaches the letters explains them before its words", () => {
+  const letters = lesson(1, [], { byEar: 3 });
+  assert.deepEqual(stepsOf(letters).map((m) => m.mode), [listen, grammar, learn, say, reading]);
+  assert.equal(left(letters), listen);
+  assert.equal(stepLeft(letters, false)?.spec.mode, grammar);
+  assert.equal(left(lesson(1, [listen, grammar], { byEar: 3 })), learn);
+});
+
+test("flashcards are there to use, and never the next step", () => {
+  assert.ok(!stepsOf(lesson(1)).some((m) => m.mode === flip));
+  assert.deepEqual(extrasFor(lesson(1).counts).map((m) => m.mode), [flip]);
+  assert.deepEqual(extrasFor({ ...lesson(1).counts, vocab: 0 }), []);
+  // Having flipped through them changes nothing about where you are.
+  assert.equal(left(lesson(1, [learn, flip])), grammar);
+  assert.deepEqual(next([lesson(1, [learn])], { lessonId: 1, mode: flip }), [1, grammar]);
+});
+
 test("a step passed over waits until the ones after it are done", () => {
-  assert.equal(left(lesson(1, [learn])), grammar);
-  assert.equal(left(lesson(1, [learn, grammar, say, reading])), flip);
+  assert.equal(left(lesson(1, [grammar])), say);
+  assert.equal(left(lesson(1, [grammar, say, reading])), learn);
 });
 
 test("going back over a step picks up at the first one still to do", () => {
-  assert.equal(left(lesson(1, [learn, grammar, flip])), say);
+  assert.equal(left(lesson(1, [grammar, say, learn])), reading);
 });
 
 test("a step the lesson has nothing for is not one of its steps", () => {
-  const short = lesson(1, [flip, learn, say], { grammar: 0, passages: 0 });
-  assert.deepEqual(stepsOf(short).map((m) => m.mode), [flip, learn, say]);
+  const short = lesson(1, [learn, say], { grammar: 0, passages: 0 });
+  assert.deepEqual(stepsOf(short).map((m) => m.mode), [learn, say]);
   assert.equal(left(short), null);
 });
 
 test("a step that is all sound is passed over where nothing can speak", () => {
-  const silent = lesson(1, [flip, learn, grammar], { byEar: 3 });
+  const silent = lesson(1, [learn, grammar], { byEar: 3 });
   assert.equal(stepLeft(silent, true)?.spec.mode, say);
   assert.equal(stepLeft(silent, false)?.spec.mode, reading);
-  assert.equal(stepLeft(lesson(1, [flip, learn, grammar, reading]), false), null);
+  assert.equal(stepLeft(lesson(1, [learn, grammar, reading]), false), null);
 });
 
 test("next is in the lesson you are in, then in the lessons after it", () => {
-  const lessons = [lesson(1), lesson(2, [flip]), lesson(3, modes), lesson(4)];
-  assert.deepEqual(next(lessons, null), [1, flip]);
-  assert.deepEqual(next(lessons, { lessonId: 2 }), [2, learn]);
-  assert.deepEqual(next(lessons, { lessonId: 3 }), [4, flip]);
+  const lessons = [lesson(1), lesson(2, [learn]), lesson(3, modes), lesson(4)];
+  assert.deepEqual(next(lessons, null), [1, learn]);
+  assert.deepEqual(next(lessons, { lessonId: 2 }), [2, grammar]);
+  assert.deepEqual(next(lessons, { lessonId: 3 }), [4, learn]);
   // A lesson gone from the content says nothing about where you are.
-  assert.deepEqual(next(lessons, { lessonId: 99 }), [1, flip]);
+  assert.deepEqual(next(lessons, { lessonId: 99 }), [1, learn]);
 });
 
 test("next never looks back", () => {
@@ -95,15 +111,15 @@ test("next never looks back", () => {
 });
 
 test("the step just finished counts before the server has said so", () => {
-  const lessons = [lesson(1, [flip, learn, grammar, say]), lesson(2)];
-  assert.deepEqual(next(lessons, { lessonId: 1, mode: reading }), [2, flip]);
+  const lessons = [lesson(1, [learn, grammar, say]), lesson(2)];
+  assert.deepEqual(next(lessons, { lessonId: 1, mode: reading }), [2, learn]);
   assert.deepEqual(next([lesson(1)], { lessonId: 1, mode: learn }), [1, grammar]);
   // Done again, with nothing left in the lesson.
-  assert.deepEqual(next([lesson(1, modes), lesson(2)], { lessonId: 1, mode: flip }), [2, flip]);
+  assert.deepEqual(next([lesson(1, modes), lesson(2)], { lessonId: 1, mode: learn }), [2, learn]);
 });
 
 test("a step's address", () => {
-  assert.equal(stepPath(upNext([lesson(7)], null)!), "/chapters/7/flashcards");
+  assert.equal(stepPath(upNext([lesson(7)], null)!), "/chapters/7/learn");
 });
 
 test("a title in its two parts", () => {

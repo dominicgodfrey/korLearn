@@ -2,7 +2,7 @@
 // hand-written rather than generated: the surface is small, and a generator is
 // a build step to maintain for a handful of shapes.
 
-/** One study module. Order matters — this is the order the flow chains them. */
+/** Every study module there can be. Their order in a lesson is in modules.ts. */
 export const STUDY_MODES = [
   "listen",
   "vocab_flip",

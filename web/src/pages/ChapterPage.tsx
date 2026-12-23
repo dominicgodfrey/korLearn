@@ -18,7 +18,7 @@ import {
   Page,
 } from "../components/Page";
 import { introParts, stepLeft, stepPath, stepsOf, titleParts } from "../lesson";
-import type { ModuleSpec } from "../modules";
+import { extrasFor, type ModuleSpec } from "../modules";
 import type { Progress } from "../place";
 import { useLessonPlaces, useUpNext } from "../study";
 
@@ -143,6 +143,16 @@ function Lesson({ lesson }: { lesson: ChapterDetail }) {
             <Icon d={RIGHT} className="text-quiet" />
           </Link>
         )}
+        {extrasFor(lesson.counts).map((m) => {
+          const left = places?.get(m.mode);
+          return (
+            <Link key={m.mode} to={stepPath({ lesson, spec: m })} className={foldRow}>
+              {m.name}
+              <span className="ml-auto text-sm text-quiet">{left && continues(left)}</span>
+              <Icon d={RIGHT} className="text-quiet" />
+            </Link>
+          );
+        })}
       </div>
     </Page>
   );
