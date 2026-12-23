@@ -215,7 +215,7 @@ and review it always is.
 A sentence is compared by its words (`matchSentence` in `mistakes.ts`):
 punctuation is not looked at, and a slip in the spacing is right with a word about
 it. After a miss it is set beside the nearest of the accepted ones, and
-`twinReason` says why a word takes 이에요 and not 예요. It is played either way.
+`sentenceReasons` names the rules that were broken, two at most. It is played either way.
 
 `Tiles` and `SentenceTiles` are two lines over the same `TileForm`, which has the
 tiles, the keys, Check and the verdict.
