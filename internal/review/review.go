@@ -1,4 +1,4 @@
-// Package review works out which words are due back, and when.
+// Package review works out which words and patterns are due back, and when.
 //
 // Like the skill model it is a pure function of the attempts table. Nothing is
 // stored, so a schedule can never drift from the answers behind it, and
@@ -23,6 +23,12 @@
 // cannot recognize you cannot produce either. A miss before a word is in review
 // changes nothing, because it is still being learned in its lesson.
 //
+// A pattern goes by the same rule with two differences. It enters the first time
+// one of its exercises is answered in its lesson, right or wrong: the lesson has
+// taught it, and one that was missed is the one that most needs to come back.
+// And any right answer about it moves it up, since a review asks whatever its
+// lesson has for it, and for some that is only a matching exercise.
+//
 // A miss goes all the way back rather than down one level. It is the simpler
 // rule to explain, and climbing back costs three short answers in eleven days.
 //
@@ -30,6 +36,7 @@
 package review
 
 import (
+	"cmp"
 	"slices"
 	"time"
 )
@@ -37,20 +44,54 @@ import (
 // intervals is how many days a word rests at each level.
 var intervals = [...]int{1, 3, 7, 16, 35}
 
+// Kind is what an Item is.
+type Kind string
+
+const (
+	Word Kind = "word"
+	// Point is a pattern: a grammar point of a lesson.
+	Point Kind = "point"
+	// Skill is a pattern too, known by its skill, where its exercises are of no
+	// one grammar point.
+	Skill Kind = "skill"
+)
+
+// Item names one thing that comes back.
+type Item struct {
+	Kind Kind
+	ID   int64
+}
+
+// IsPattern tells the patterns from the words.
+func (i Item) IsPattern() bool { return i.Kind != Word }
+
 // Try is the slice of an attempts row the schedule reads.
 type Try struct {
-	Word int64
-	// Typed is whether the word had to be produced rather than recognized.
+	Item Item
+	// Typed is whether the answer had to be produced rather than recognized.
 	Typed bool
+	// InLesson is whether it was asked as a step of a lesson.
+	InLesson bool
 	// First is whether it was the first try at that step in its session.
 	First   bool
 	Correct bool
 	At      time.Time
 }
 
-// Word is one word in review.
-type Word struct {
-	ID int64
+// enters is whether a try puts its item in review.
+func (t Try) enters() bool {
+	if t.Item.IsPattern() {
+		return t.InLesson
+	}
+	return t.Typed && t.Correct
+}
+
+// lifts is whether a right answer shows enough to rest the item longer.
+func (t Try) lifts() bool { return t.Typed || t.Item.IsPattern() }
+
+// Entry is one word or pattern in review.
+type Entry struct {
+	Item Item
 	// Level is how many times in a row it has come back and been known, from
 	// 0 up to the last interval.
 	Level int
@@ -67,57 +108,81 @@ func Day(t time.Time, loc *time.Location) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
-// Schedule returns every word in review, the longest overdue first and then the
+// Schedule returns everything in review, the longest overdue first and then the
 // least known. Tries must come oldest first.
-func Schedule(tries []Try, loc *time.Location) []Word {
-	words := map[int64]*Word{}
+func Schedule(tries []Try, loc *time.Location) []Entry {
+	entries := map[Item]*Entry{}
 	for _, t := range tries {
 		day := Day(t.At, loc)
-		w := words[t.Word]
-		if w == nil {
-			if t.Typed && t.Correct {
-				w = &Word{ID: t.Word}
-				words[t.Word] = w
-				w.rest(day)
-			}
-			continue
-		}
+		e := entries[t.Item]
 		switch {
+		case e == nil:
+			if t.enters() {
+				e = &Entry{Item: t.Item}
+				entries[t.Item] = e
+				e.rest(day)
+			}
 		case !t.First:
 		case !t.Correct:
-			w.Level = 0
-			w.rest(day)
-		case t.Typed && !day.Before(w.Due):
-			w.Level = min(w.Level+1, len(intervals)-1)
-			w.rest(day)
+			e.Level = 0
+			e.rest(day)
+		case t.lifts() && !day.Before(e.Due):
+			e.Level = min(e.Level+1, len(intervals)-1)
+			e.rest(day)
 		}
 	}
 
-	out := make([]Word, 0, len(words))
-	for _, w := range words {
-		out = append(out, *w)
+	out := make([]Entry, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, *e)
 	}
-	slices.SortFunc(out, func(a, b Word) int {
-		if d := a.Due.Compare(b.Due); d != 0 {
-			return d
-		}
-		if d := a.Level - b.Level; d != 0 {
-			return d
-		}
-		return int(a.ID - b.ID)
+	slices.SortFunc(out, func(a, b Entry) int {
+		return cmp.Or(
+			a.Due.Compare(b.Due),
+			cmp.Compare(a.Level, b.Level),
+			cmp.Compare(a.Item.Kind, b.Item.Kind),
+			cmp.Compare(a.Item.ID, b.Item.ID),
+		)
 	})
 	return out
 }
 
-func (w *Word) rest(from time.Time) {
-	w.Due = from.AddDate(0, 0, intervals[w.Level])
+func (e *Entry) rest(from time.Time) {
+	e.Due = from.AddDate(0, 0, intervals[e.Level])
 }
 
-// Due splits a schedule at today: the words due by then, and the rest.
-func Due(schedule []Word, today time.Time) (due, later []Word) {
+// Due splits a schedule at today: what is due by then, and the rest.
+func Due(schedule []Entry, today time.Time) (due, later []Entry) {
 	n := 0
 	for n < len(schedule) && !schedule[n].Due.After(today) {
 		n++
 	}
 	return schedule[:n], schedule[n:]
+}
+
+// wordsPerPattern is how many words come before each pattern in a review.
+const wordsPerPattern = 3
+
+// Mix puts what is due in the order a review takes it, however few of them it
+// asks: one pattern after every three words, each kind the longest overdue
+// first. A pattern is a whole sentence to write, so a run of them would make a
+// long review, and a lesson's words, due the same day, would otherwise keep its
+// patterns waiting. Once one kind runs out the rest are the other.
+func Mix(due []Entry) []Entry {
+	var words, patterns []Entry
+	for _, e := range due {
+		if e.Item.IsPattern() {
+			patterns = append(patterns, e)
+		} else {
+			words = append(words, e)
+		}
+	}
+	out := make([]Entry, 0, len(due))
+	for len(words) > 0 || len(patterns) > 0 {
+		n := min(wordsPerPattern, len(words))
+		out, words = append(out, words[:n]...), words[n:]
+		n = min(1, len(patterns))
+		out, patterns = append(out, patterns[:n]...), patterns[n:]
+	}
+	return out
 }

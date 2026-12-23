@@ -11,6 +11,7 @@ import (
 // count twice. A word picked, built and then typed is three answers, each at its
 // stage's weight.
 type Attempt struct {
+	Session  int64
 	ItemType string
 	ItemID   int64
 	Stage    string
@@ -50,6 +51,9 @@ type Estimate struct {
 	Misses int        `json:"misses"`
 	Status string     `json:"status"`
 	LastAt *time.Time `json:"lastAt"`
+	// Unmended is whether something was missed the last time the skill came up,
+	// and not so long ago that it says nothing any more. See unmended.
+	Unmended bool `json:"unmended"`
 	// typed is the mastery the typed answers give on their own.
 	typed float64
 }
@@ -110,12 +114,39 @@ func Mastery(attempts []Attempt, tags map[ItemRef][]string, now time.Time) map[s
 	for range blamePasses - 1 {
 		est = pass(attempts, tags, now, est)
 	}
+	open := unmended(attempts, tags, now)
 	for id, e := range est {
 		e = typedMustAgree(e)
 		e.Status = status(e)
+		e.Unmended = open[id]
 		est[id] = e
 	}
 	return est
+}
+
+// unmended finds the skills with a miss not yet put right: in the latest session
+// that asked for one, some first try at what is there to test it was wrong. A
+// session that goes through it without a miss puts it right, whatever the
+// estimate still says of older ones. Past one half-life a miss is let go. How
+// something sounded to the one who said it is no miss of this kind.
+//
+// The estimate alone cannot say this. One miss among five right answers leaves a
+// skill going well, and nothing would ever send the learner back to it.
+func unmended(attempts []Attempt, tags map[ItemRef][]string, now time.Time) map[string]bool {
+	latest := map[string]int64{}
+	out := map[string]bool{}
+	for _, at := range attempts {
+		ids := tags[ItemRef{at.ItemType, at.ItemID}]
+		if len(ids) == 0 || at.Stage == "spoken" {
+			continue
+		}
+		id := ids[0]
+		if s, ok := latest[id]; !ok || s != at.Session {
+			latest[id], out[id] = at.Session, false
+		}
+		out[id] = out[id] || (!at.Correct && now.Sub(at.At) < HalfLife)
+	}
+	return out
 }
 
 // typedMustAgree keeps a skill out of solid until its typed answers, taken by

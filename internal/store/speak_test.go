@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/dominicgodfrey/korLearn/internal/seed"
+	"github.com/dominicgodfrey/korLearn/internal/skills"
 )
 
 // Marks a learner gives their own voice are kept, for a word and for a
@@ -54,7 +55,7 @@ func TestSpokenMarksLeaveAnItemsRecordAlone(t *testing.T) {
 	scored(t, db, ModeVocabLearn, attempt(0, 1, StageMC, true), attempt(0, 1, StageTyped, false))
 	scored(t, db, ModeSpeak, attempt(0, 1, StageSpoken, true))
 
-	practice, err := db.SkillPracticeItems(ctx, "words")
+	records, err := db.ItemRecords(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,10 +63,10 @@ func TestSpokenMarksLeaveAnItemsRecordAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(practice) != 1 || len(listed) != 1 {
-		t.Fatalf("%d to practice and %d listed, want 1 of each", len(practice), len(listed))
+	if len(listed) != 1 {
+		t.Fatalf("%d listed, want 1", len(listed))
 	}
-	for _, r := range []ItemRecord{practice[0].Record, listed[0].Record} {
+	for _, r := range []ItemRecord{records[skills.ItemRef{Type: ItemVocab, ID: 1}], listed[0].Record} {
 		if r.Attempts != 2 || r.Correct != 1 || r.LastCorrect == nil || *r.LastCorrect {
 			t.Errorf("record = %+v, want 1 of 2 right and missed last time", r)
 		}

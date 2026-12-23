@@ -416,9 +416,12 @@ type ChapterDetail struct {
 	Figures json.RawMessage `json:"figures"`
 }
 
-// byEarSQL is seed's Exercise.ByEar for a row of exercises. CASE keeps the
+// soundSQL is whether a row of exercises is answered from a sound. CASE keeps the
 // payload from being read where it may be empty, which is not JSON.
-const byEarSQL = `CASE WHEN kind = 'pick' AND payload_json <> '' THEN COALESCE(json_extract(payload_json, '$.speak'), '') <> '' ELSE 0 END`
+const soundSQL = `CASE WHEN payload_json <> '' THEN COALESCE(json_extract(payload_json, '$.speak'), '') <> '' ELSE 0 END`
+
+// byEarSQL is seed's Exercise.ByEar for a row of exercises.
+const byEarSQL = `(kind = 'pick' AND ` + soundSQL + `)`
 
 // ChapterByID returns the detail for one chapter, or ErrNotFound.
 func (db *DB) ChapterByID(ctx context.Context, chapterID int64) (ChapterDetail, error) {

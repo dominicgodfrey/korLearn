@@ -100,7 +100,7 @@ func (s *Server) Routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/skills/{slug}/practice", s.skillPracticeItems)
 	mux.HandleFunc("GET /api/practice", s.practice)
 	mux.HandleFunc("GET /api/today", s.today)
-	mux.HandleFunc("GET /api/review", s.reviewWords)
+	mux.HandleFunc("GET /api/review", s.reviewQuestions)
 
 	// Everything else under /api is answered here rather than falling
 	// through to the frontend's catch-all, which would return index.html with

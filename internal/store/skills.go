@@ -238,7 +238,7 @@ func (db *DB) ItemSkillTags(ctx context.Context) (map[skills.ItemRef][]string, e
 // picked, built and typed is three tries, each weighed by its stage in the model.
 func (db *DB) FirstTries(ctx context.Context) ([]skills.Attempt, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT a.item_type, a.item_id, a.stage, a.correct, a.created_at
+		SELECT a.session_id, a.item_type, a.item_id, a.stage, a.correct, a.created_at
 		FROM first_tries a
 		WHERE EXISTS (SELECT 1 FROM item_skills i WHERE i.item_type = a.item_type AND i.item_id = a.item_id)
 		ORDER BY a.id`)
@@ -250,7 +250,7 @@ func (db *DB) FirstTries(ctx context.Context) ([]skills.Attempt, error) {
 	for rows.Next() {
 		var a skills.Attempt
 		var at string
-		if err := rows.Scan(&a.ItemType, &a.ItemID, &a.Stage, &a.Correct, &at); err != nil {
+		if err := rows.Scan(&a.Session, &a.ItemType, &a.ItemID, &a.Stage, &a.Correct, &at); err != nil {
 			return nil, err
 		}
 		t, err := time.Parse(time.RFC3339Nano, at)
@@ -276,15 +276,15 @@ type SkillItem struct {
 
 // SkillItems lists the live items tagged with a skill, primary-tagged first.
 func (db *DB) SkillItems(ctx context.Context, slug string) ([]SkillItem, error) {
+	records, err := db.ItemRecords(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := db.QueryContext(ctx, `
-		WITH `+itemRecords+`
 		SELECT i.item_type, i.item_id, i.rank = 0,
 		       COALESCE(v.chapter_id, e.chapter_id, p.chapter_id),
-		       COALESCE(v.korean, e.prompt, pq.q),
-		       COALESCE(st.n, 0), COALESCE(st.ok, 0), st.last_ok, la.created_at
+		       COALESCE(v.korean, e.prompt, pq.q)
 		FROM item_skills i
-		LEFT JOIN stats st ON st.item_type = i.item_type AND st.item_id = i.item_id
-		LEFT JOIN attempts la ON la.id = st.last_id
 		JOIN skills s ON s.id = i.skill_id
 		LEFT JOIN vocab v ON i.item_type = 'vocab' AND v.id = i.item_id AND v.retired_at IS NULL
 		LEFT JOIN exercises e ON i.item_type = 'exercise' AND e.id = i.item_id AND e.retired_at IS NULL
@@ -300,10 +300,10 @@ func (db *DB) SkillItems(ctx context.Context, slug string) ([]SkillItem, error) 
 	out := []SkillItem{}
 	for rows.Next() {
 		var it SkillItem
-		if err := rows.Scan(&it.ItemType, &it.ItemID, &it.Primary, &it.ChapterID, &it.Text,
-			&it.Record.Attempts, &it.Record.Correct, &it.Record.LastCorrect, &it.Record.LastAt); err != nil {
+		if err := rows.Scan(&it.ItemType, &it.ItemID, &it.Primary, &it.ChapterID, &it.Text); err != nil {
 			return nil, err
 		}
+		it.Record = records[skills.ItemRef{Type: it.ItemType, ID: it.ItemID}]
 		out = append(out, it)
 	}
 	return out, rows.Err()

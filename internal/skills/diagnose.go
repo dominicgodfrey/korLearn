@@ -10,6 +10,9 @@ const (
 	// FindingRoot: a weak or shaky skill with nothing weak upstream of it.
 	// Practising it is the fix; everything in Explains should improve with it.
 	FindingRoot = "root"
+	// FindingMissed: a pattern that is not weak, with a miss not yet put right.
+	// Small, but it is what a tutor would go back to next.
+	FindingMissed = "missed"
 	// FindingProbe: a prerequisite that has never been practised, sitting
 	// upstream of a root. It might be the real cause, and the only way to know
 	// is a few items on it. Suggested, never assumed.
@@ -54,8 +57,14 @@ func causes(g *Graph, est map[string]Estimate, id string) []string {
 // them in the order given never means practising something whose own
 // foundations are known to be shaky.
 //
-// Shaky skills are findings only when something weak depends on them. Shaky
-// with nothing failing downstream is ordinary learning in progress.
+// Shaky skills are roots only when something weak depends on them. Shaky with
+// nothing failing downstream is ordinary learning in progress, and is named only
+// for a miss not yet put right. A set of words is not named for that: each word
+// comes back by itself in review.
+//
+// The order is the one order of what to work on. Progress lists these findings as
+// they come, less the probes, and AutoPlan practices them so, which is why the
+// two always agree on what comes first.
 func Diagnose(g *Graph, est map[string]Estimate) []Finding {
 	get := func(id string) Estimate {
 		if e, ok := est[id]; ok && !g.Empty[id] {
@@ -102,6 +111,13 @@ func Diagnose(g *Graph, est map[string]Estimate) []Finding {
 			Explains: nonNil(weakBelow[s.ID]),
 			Score:    (1 - e.Mastery) * float64(1+len(weakBelow[s.ID])),
 		})
+	}
+
+	for _, s := range g.Skills {
+		// A weak one that is no root is under a finding already.
+		if e := get(s.ID); e.Unmended && e.Status != StatusWeak && !isRoot[s.ID] && s.Kind != KindVocab {
+			out = append(out, Finding{Kind: FindingMissed, Skill: e, Explains: []string{}, Score: 1 - e.Mastery})
+		}
 	}
 
 	// Probes: untested direct prerequisites of a root, a couple per root as in
