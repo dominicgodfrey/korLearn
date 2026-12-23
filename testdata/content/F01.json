@@ -28,7 +28,7 @@
     }
   ],
   "exercises": [
-    { "kind": "fill_blank", "grammarPoint": "f1-copula", "prompt": "저는 학생___.", "answer": ["이에요"] },
+    { "kind": "fill_blank", "grammarPoint": "f1-copula", "prompt": "저는 학생___.", "answer": ["이에요"], "english": "I am a student." },
     { "kind": "fill_blank", "grammarPoint": "f1-topic", "prompt": "이름___ 무엇이에요?", "answer": ["은"] },
     {
       "kind": "matching",

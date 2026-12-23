@@ -175,15 +175,16 @@ func loadLesson(ctx context.Context, tx *sql.Tx, l seed.Lesson, now string) erro
 			pointID = pointIDs[e.GrammarPoint]
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO exercises (chapter_id, grammar_point_id, kind, prompt, payload_json, answer_json, ord, generated, retired_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL)
+			INSERT INTO exercises (chapter_id, grammar_point_id, kind, prompt, payload_json, answer_json, english, ord, generated, retired_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NULL)
 			ON CONFLICT (chapter_id, kind, prompt) DO UPDATE SET
 				grammar_point_id = excluded.grammar_point_id,
 				payload_json     = excluded.payload_json,
 				answer_json      = excluded.answer_json,
+				english          = excluded.english,
 				ord              = excluded.ord,
 				retired_at       = NULL`,
-			chapterID, pointID, e.Kind, e.Prompt, string(e.Payload), string(answer), i); err != nil {
+			chapterID, pointID, e.Kind, e.Prompt, string(e.Payload), string(answer), e.English, i); err != nil {
 			return fmt.Errorf("upsert exercise %q: %w", e.Prompt, err)
 		}
 	}

@@ -35,8 +35,11 @@ type PracticeItem struct {
 	// Accept is what else is right for a word, beside its headword.
 	Accept  []string        `json:"accept"`
 	Payload json.RawMessage `json:"payload"`
-	Primary bool            `json:"primary"`
-	Record  ItemRecord      `json:"record"`
+	// English is what a fill-in-the-blank sentence means. Empty for a word,
+	// whose English is the prompt.
+	English string     `json:"english"`
+	Primary bool       `json:"primary"`
+	Record  ItemRecord `json:"record"`
 }
 
 // itemRecords adds up each item's results over every session. SQLite takes a
@@ -71,6 +74,7 @@ func (db *DB) SkillPracticeItems(ctx context.Context, slug string) ([]PracticeIt
 		       COALESCE(e.answer_json, json_array(v.korean)),
 		       COALESCE(v.accept_json, '[]'),
 		       COALESCE(e.payload_json, ''),
+		       COALESCE(e.english, ''),
 		       COALESCE(st.n, 0), COALESCE(st.ok, 0),
 		       st.last_ok, la.created_at
 		FROM item_skills i
@@ -96,7 +100,7 @@ func (db *DB) SkillPracticeItems(ctx context.Context, slug string) ([]PracticeIt
 			lastOK                  *bool
 		)
 		if err := rows.Scan(&p.ItemType, &p.ItemID, &p.Primary, &p.ChapterID, &p.Kind, &p.Prompt,
-			&answer, &accept, &payload, &p.Record.Attempts, &p.Record.Correct, &lastOK, &p.Record.LastAt); err != nil {
+			&answer, &accept, &payload, &p.English, &p.Record.Attempts, &p.Record.Correct, &lastOK, &p.Record.LastAt); err != nil {
 			return nil, err
 		}
 		p.Record.LastCorrect = lastOK

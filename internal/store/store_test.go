@@ -149,6 +149,50 @@ func TestReloadPreservesRowIDs(t *testing.T) {
 	}
 }
 
+// What a sentence means may be added to a lesson already practiced. The
+// exercise stays the one that was answered.
+func TestExerciseEnglishIsAddedInPlace(t *testing.T) {
+	db := open(t)
+	ctx := context.Background()
+	load := func(english string) ExerciseItem {
+		t.Helper()
+		l := lesson(1)
+		l.Exercises = []seed.Exercise{{
+			Kind: seed.KindFillBlank, Prompt: "저는 유키___.", Answer: []string{"예요"}, English: english,
+		}}
+		if err := db.LoadLessons(ctx, []seed.Lesson{l}); err != nil {
+			t.Fatal(err)
+		}
+		var chapter int64
+		if err := db.QueryRow(`SELECT id FROM chapters`).Scan(&chapter); err != nil {
+			t.Fatal(err)
+		}
+		items, err := db.ChapterExercises(ctx, chapter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items) != 1 {
+			t.Fatalf("%d live exercises, want 1", len(items))
+		}
+		return items[0]
+	}
+
+	before, after := load(""), load("I'm Yuki.")
+	if before.English != "" || after.English != "I'm Yuki." {
+		t.Errorf("english = %q then %q, want none and then the sentence", before.English, after.English)
+	}
+	if after.ID != before.ID {
+		t.Errorf("exercise id changed: %d -> %d", before.ID, after.ID)
+	}
+	var rows int
+	if err := db.QueryRow(`SELECT count(*) FROM exercises`).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 {
+		t.Errorf("%d exercise rows, want 1", rows)
+	}
+}
+
 // Content deleted from a seed file must stop appearing in study without taking
 // its attempt history with it.
 func TestRemovedContentIsRetiredNotDeleted(t *testing.T) {

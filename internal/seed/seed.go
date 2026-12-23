@@ -141,6 +141,9 @@ type Exercise struct {
 	Prompt  string          `json:"prompt"`
 	Answer  []string        `json:"answer"`
 	Payload json.RawMessage `json:"payload,omitempty"`
+	// English is what a fill-in-the-blank sentence means with its answer in
+	// place. It is shown once the question has been answered, never before.
+	English string `json:"english,omitempty"`
 }
 
 // ByEar reports whether the exercise plays a sound and asks which one it was.
@@ -320,6 +323,10 @@ func (l Lesson) validate() error {
 		}
 		if len(e.Answer) == 0 {
 			bad("exercises[%d]: needs at least one accepted answer", i)
+		}
+		if e.English != "" && e.Kind != KindFillBlank {
+			// Nothing would ever show it.
+			bad("exercises[%d]: english is for %s only", i, KindFillBlank)
 		}
 		if e.Kind == KindMatching {
 			if err := checkPairs(e.Payload); err != nil {

@@ -127,6 +127,8 @@ export interface Exercise {
   prompt: string;
   answer: string[];
   payload: ExercisePayload | null;
+  /** What a fill-in-the-blank sentence means; empty where the lesson does not say. */
+  english: string;
 }
 
 export interface PassageQuestion {
@@ -294,6 +296,8 @@ export interface PracticeItem {
   /** For a word: what else is right beside its headword. */
   accept: string[];
   payload: ExercisePayload | null;
+  /** As on an exercise. */
+  english: string;
   primary: boolean;
   record: ItemRecord;
 }
