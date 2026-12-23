@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { fillIn, particleReason } from "./sentence.ts";
+import { fillIn, particleReason, soundReason } from "./sentence.ts";
 
 test("a sentence is put together with its answer, and said without its notes", () => {
   assert.deepEqual(fillIn("케빈___ 미국 사람이에요. (topic)", "은"), {
@@ -54,9 +54,36 @@ test("the other spelling is the same story; another particle is named first; the
   assert.equal(reason(prompt, "은", "도"), "This blank takes 은/는. 케빈 ends in a consonant (ㄴ), so 은.");
   assert.equal(reason(prompt, "은", "가"), "This blank takes 은/는. 케빈 ends in a consonant (ㄴ), so 은.");
   assert.equal(reason("다니엘 씨는 영국 사람___.", "이에요", "이예요"), null);
-  assert.equal(reason("유키 씨___ 1학년이에요. (also)", "도", "는"), null);
   assert.equal(reason("학생이 ___.", "아니에요"), null);
   assert.equal(particleReason(prompt, ["은", "는"], "이"), null);
+});
+
+test("도 is explained by what it replaces", () => {
+  const prompt = "유키 씨___ 1학년이에요. (also)";
+  assert.equal(reason(prompt, "도", "는"), "도 means “too” and replaces 은/는.");
+  assert.equal(reason(prompt, "도", "가"), "도 means “too” and replaces 이/가.");
+  assert.equal(reason(prompt, "도", "에"), null);
+  assert.equal(reason(prompt, "도"), null);
+  assert.equal(reason("아무___ 없어요.", "도", "는"), null, "not the 도 that means too");
+});
+
+test("another answer that is right is never denied", () => {
+  const prompt = "학교___ 가요.";
+  assert.equal(particleReason(prompt, ["로", "에"], "를"), "This blank takes 로 or 에.");
+  assert.equal(particleReason(prompt, ["로", "에"], "으로"), "학교 ends in a vowel, so 로.");
+  assert.equal(particleReason(prompt, ["에", "로"], "를"), null);
+});
+
+test("a word asked for as it sounds gets the rule, unless something else went wrong", () => {
+  const sound = (word: string, answer: string, typed = "") => soundReason(`${word} is said [___]`, [answer], typed);
+  const moves = "The final ㄴ moves over to the next syllable.";
+  assert.equal(sound("단어", "다너", "단어"), moves);
+  assert.equal(sound("단어", "다너", "다어"), moves);
+  assert.equal(sound("단어", "다너"), moves, "not known at all");
+  assert.equal(sound("단어", "다너", "하하하"), moves);
+  assert.equal(sound("단어", "다너", "다노"), null, "the vowel is off, which no rule changes");
+  assert.equal(sound("단어", "단너", "단어"), null, "the lesson says otherwise");
+  assert.equal(soundReason("다니엘 씨는 영국 사람___.", ["이에요"], "예요"), null);
 });
 
 test("a figure is read in Korean, and what cannot be told is not guessed", () => {
@@ -68,6 +95,14 @@ test("a figure is read in Korean, and what cannot be told is not guessed", () =>
   }
   // Written against the rule: something else is going on.
   assert.equal(reason("유키___.", "이에요"), null);
+});
+
+test("every word the public lessons ask for by sound has its rule", () => {
+  const file = new URL("../../content/hangul/H03.json", import.meta.url);
+  const { exercises } = JSON.parse(readFileSync(file, "utf8")) as { exercises: { prompt: string; answer: string[] }[] };
+  const sounds = exercises.filter((e) => e.prompt.includes("is said ["));
+  assert.equal(sounds.length, 19);
+  for (const { prompt, answer } of sounds) assert.notEqual(soundReason(prompt, answer, ""), null, prompt);
 });
 
 test("every sentence of the public Lesson 1 fills in, and none is explained wrongly", () => {

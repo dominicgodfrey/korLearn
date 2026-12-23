@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { isCorrect, normalize, shownAnswer, spokenAnswer, spokenText, wantsHangul } from "../answers";
 import { explainMistake, type Piece, type TaughtWord } from "../mistakes";
-import { fillIn, particleReason, type Filled } from "../sentence";
+import { fillIn, particleReason, soundReason, type Filled } from "../sentence";
 import { langOf } from "../study";
 import { Icon } from "./Icon";
 import { SpeakButton } from "./Module";
@@ -81,7 +81,7 @@ export function Verdict(shown: Shown) {
   const Row = long ? LongRow : ShortRow;
   const sound = lined ? spokenText(lined.answer.map((p) => p.text).join("")) : spokenAnswer(accepted);
   const play = sound ? <SpeakButton text={sound} label="Play the answer" /> : null;
-  const reason = mistake?.reasons.join("; ") || "Not quite";
+  const reason = whyMissed(shown, mistake) || (outcome === "wrong" ? "Not quite" : "");
 
   return (
     <div style={fit(typed, answer, ...(lined ? [lined.typed.map((p) => p.text || "가").join("")] : []))}>
@@ -99,7 +99,7 @@ export function Verdict(shown: Shown) {
         {passed ? (
           <Passed outcome={outcome} />
         ) : (
-          outcome === "wrong" && (
+          reason && (
             <span className="text-balance leading-snug first-letter:uppercase">
               <Mixed>{reason}</Mixed>
             </span>
@@ -150,15 +150,15 @@ function InPlace({ before, filled, after }: Filled) {
   );
 }
 
-/** What is worth saying about a miss in a sentence, in one line, or nothing. */
-function whyMissed({ outcome, typed, accepted, prompt = "" }: Shown, mistake: ReturnType<typeof explainMistake>): string {
-  const others = accepted.slice(1);
+/** What is worth saying about a miss, in one line, or nothing. */
+function whyMissed(shown: Shown, mistake: ReturnType<typeof explainMistake>): string {
+  const { outcome, typed, accepted, prompt = "" } = shown;
+  if (isPass(outcome)) return "";
   const wrote = outcome === "unknown" ? "" : typed;
-  return (
-    particleReason(prompt, accepted, wrote) ??
-    (mistake?.reasons.join("; ") ||
-      (others.length > 0 ? `${others[0]} is right too.` : ""))
-  );
+  const why = particleReason(prompt, accepted, wrote) ?? soundReason(prompt, accepted, wrote);
+  // Under a sentence only the first answer shows, so another is told of here.
+  const other = filledIn(shown)?.korean ? accepted[1] : undefined;
+  return why ?? (mistake?.reasons.join("; ") || (other ? `${other} is right too.` : ""));
 }
 
 /**
@@ -169,7 +169,7 @@ function whyMissed({ outcome, typed, accepted, prompt = "" }: Shown, mistake: Re
 function SentenceVerdict({ shown, sentence }: { shown: Shown; sentence: string }) {
   const { outcome, typed, english } = shown;
   const { mistake, passed } = read(shown);
-  const reason = passed ? "" : whyMissed(shown, mistake);
+  const reason = whyMissed(shown, mistake);
   return (
     <div className="text-lg leading-snug">
       {/* The button is taller than the line it starts, and must not part it
@@ -209,7 +209,7 @@ export function VerdictWords(shown: Shown) {
   const { outcome, typed } = shown;
   const { answer, mistake, passed, alsoShown } = read(shown);
   const sentence = filledIn(shown)?.korean;
-  const reason = passed ? "" : sentence ? whyMissed(shown, mistake) : mistake?.reasons.join("; ");
+  const reason = whyMissed(shown, mistake);
   return (
     <>
       {passed ? `${PASSED[outcome]}. ` : missLead(outcome)}

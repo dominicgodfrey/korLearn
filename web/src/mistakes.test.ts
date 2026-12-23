@@ -64,6 +64,7 @@ test("what cannot be told apart by ear says so", () => {
   const same = "They sound the same.";
   assert.deepEqual(explained("네", "내"), ["[네]", "[내]", `ㅐ, not ㅔ. ${same}`]);
   assert.deepEqual(explained("애", "얘")?.slice(2), ["ㅒ, not ㅐ"]);
+  assert.deepEqual(explained("에요", "예요")?.slice(2), [`ㅖ, not ㅔ. ${same}`]);
   assert.deepEqual(explained("웨", "왜")?.slice(2), [`ㅙ, not ㅞ. ${same}`]);
   assert.deepEqual(explained("선셍님이에오", "선생님이에요")?.slice(2), ["ㅐ, not ㅔ", "ㅛ, not ㅗ"]);
 });
@@ -84,6 +85,8 @@ test("a syllable too many or too few", () => {
   assert.deepEqual(explained("안녕하세", "안녕하세요"), ["안녕하세[]", "안녕하세[요]", "missing 요"]);
   assert.deepEqual(explained("학생이", "학생"), ["학생[이]", "학생[]", "extra 이"]);
   assert.deepEqual(explained("한구", "한국어"), null);
+  assert.deepEqual(explained("머", "머리"), ["머[]", "머[리]", "missing 리"], "half of a short word");
+  assert.deepEqual(explained("리", "머리"), null);
 });
 
 test("spacing", () => {

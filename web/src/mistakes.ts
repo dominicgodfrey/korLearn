@@ -57,7 +57,9 @@ export function explainMistake(
 
   const spacingOnly = bare(got) === bare(best.answer);
   const size = [...bare(best.answer)].reduce((n, c) => n + weight(c), 0);
-  const near = spacingOnly || best.cost <= Math.max(1, Math.floor(size / 3));
+  // 머 for 머리 is half the word, and still plainly that word with its end left off.
+  const cutShort = best.answer.length === got.length + 1 && best.answer.startsWith(got);
+  const near = spacingOnly || cutShort || best.cost <= Math.max(1, Math.floor(size / 3));
 
   const meaning = words && !spacingOnly ? meaningOf(got, accepted, words) : null;
   if (meaning) {
@@ -77,14 +79,16 @@ export function explainMistake(
 
   /** A pair nobody can tell apart by ear, which is worth saying when it is all there is to say. */
   function alone(reason: string): string {
-    const same = reasons.length === 1 && ALIKE.some((v) => v.test(reason));
+    const same =
+      reasons.length === 1 &&
+      (ALIKE.some((v) => v.test(reason)) || (/에요$/.test(got) && /예요$/.test(best!.answer)));
     return same ? `${reason}. They sound the same.` : reason;
   }
 }
 
 const sentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`);
 
-/** Vowels written apart that today's Seoul speech does not keep apart. */
+/** Vowels written apart that today's Seoul speech does not keep apart. 예요 is one word more. */
 const ALIKE = ["ㅐㅔ", "ㅒㅖ", "ㅙㅚㅞ"].map((v) => new RegExp(`^[${v}], not [${v}]$`));
 
 /** The words a text writes, in any of the forms their entries stand for. */

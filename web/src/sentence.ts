@@ -1,10 +1,11 @@
 /**
- * A fill-in-the-blank sentence once it has been answered: whole, and, for a
- * particle that depends on the sound before it, why it is that one. The only
- * imports have none of their own, so `npm test` can run it as is.
+ * A fill-in-the-blank once it has been answered: the sentence whole, why a
+ * particle is that one, and why a word is said as it is. Nothing here needs a
+ * browser, so `npm test` can run it as is.
  */
 import { normalize } from "./answers.ts";
 import { lettersOf } from "./hangul.ts";
+import { pronounce, soundRule } from "./sounds.ts";
 
 /** A prompt with its blank filled, taken apart around what fills it. */
 export interface Filled {
@@ -49,6 +50,9 @@ const PAIRS: [consonant: string, vowel: string][] = [
 /** Others a learner may put in the same place. */
 const OTHERS = ["도", "의", "에", "에서", "만", "하고"];
 
+/** The ones 도 stands in for. */
+const REPLACED_BY_DO = PAIRS.slice(0, 3).flat();
+
 /** The digits as they are said before a particle. Not 0, which is 십, 백 or 천 by its place. */
 const DIGITS = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"];
 
@@ -59,16 +63,25 @@ const DIGITS = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구
  * something other than the particle is what went wrong.
  *
  * `typed` is the wrong answer, or empty when there was none. For another
- * particle altogether, which one this is comes first.
+ * particle altogether, which one this is comes first. Where 도 was wanted that
+ * is the whole of it.
  */
 export function particleReason(prompt: string, accepted: string[], typed: string): string | null {
   const answer = normalize(accepted[0] ?? "");
+  const got = normalize(typed);
+  if (answer === "도") {
+    // Only where the sentence says that it is "too": in 아무도 it is not.
+    if (!/\((also|too)\)/i.test(prompt) || !REPLACED_BY_DO.includes(got)) return null;
+    const pair = PAIRS.find((p) => p.includes(got))!;
+    return `도 means \u201ctoo\u201d and replaces ${pair.join("/")}.`;
+  }
   const pair = PAIRS.find((p) => p.includes(answer));
   // Where both spellings are right there is nothing to explain.
   if (!pair || pair.every((p) => accepted.some((a) => normalize(a) === p))) return null;
-  const got = normalize(typed);
   const other = got !== "" && !pair.includes(got);
   if (other && ![...PAIRS.flat(), ...OTHERS].includes(got)) return null;
+  // Where another particle is right as well, naming the pair alone would deny it.
+  if (other && accepted.length > 1) return `This blank takes ${accepted.join(" or ")}.`;
 
   const word = /[\p{L}\p{N}]+$/u.exec(prompt.split(BLANK)[0] ?? "")?.[0] ?? "";
   const last = word.at(-1) ?? "";
@@ -86,4 +99,29 @@ export function particleReason(prompt: string, accepted: string[], typed: string
     ? `${last} is read ${digit}, which ends in ${what}, so ${answer}.`
     : `${word} ends in ${what}, so ${answer}.`;
   return other ? `This blank takes ${pair.join("/")}. ${why}` : why;
+}
+
+/** "단어 is said [___]": asks for a word as it sounds. */
+const SOUND_ASKED = /^([가-힣 ]+) is said \[_+\]/;
+
+/**
+ * Why a word is said as it is, after a miss on a question that asks for the
+ * sound: "The final ㄴ moves over to the next syllable." Null when it is not
+ * such a question, when the lesson and the rules do not say the same, and when
+ * a letter the rule has nothing to do with is what went wrong.
+ */
+export function soundReason(prompt: string, accepted: string[], typed: string): string | null {
+  const word = SOUND_ASKED.exec(prompt)?.[1] ?? "";
+  const answer = normalize(accepted[0] ?? "");
+  if (word === "" || pronounce(word) !== answer) return null;
+  const got = normalize(typed);
+  const [t, a, w] = [got, answer, word].map((text) => [...text].map(lettersOf));
+  const elsewhere =
+    got.length === answer.length &&
+    a!.some((letters, i) =>
+      (["onset", "vowel", "final"] as const).some(
+        (part) => t![i]?.[part] !== letters?.[part] && w![i]?.[part] === letters?.[part],
+      ),
+    );
+  return elsewhere ? null : soundRule(word);
 }
