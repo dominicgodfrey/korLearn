@@ -74,15 +74,17 @@ go run ./cmd/korlearn -content content
 On Windows, in PowerShell from the repository root:
 
 ```powershell
-npm --prefix web ci
-npm --prefix web run build
+npm.cmd --prefix web ci
+npm.cmd --prefix web run build
 go build -o korlearn.exe ./cmd/korlearn
 .\korlearn.exe
 ```
 
+(`npm.cmd` rather than `npm`, because Windows blocks PowerShell scripts by default and `npm` is one there.)
+
 The database (`korlearn.db`) and the audio cache (`cache\tts`) are created in the current folder; deleting the database only costs history, since lesson content is reloaded from `content/` on every start. Use `-addr localhost:8099` if 8080 is taken. To load a private content pack beside the public one, repeat the flag: `-content content -content ..\korlearn-content`.
 
-Useful flags: `-db` (SQLite path, default `korlearn.db`), `-addr` (default `localhost:8080`), `-llm-model` (empty disables grading), `-tts-url` (default `http://localhost:8123`).
+Useful flags: `-db` (SQLite path, default `korlearn.db`), `-addr` (default `localhost:8080`), `-llm-model` (`-llm-model=` with nothing after it disables grading), `-tts-url` (default `http://localhost:8123`).
 
 To grade written answers with the local model:
 

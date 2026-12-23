@@ -28,7 +28,7 @@ func StaticHandler(dir string) http.Handler {
 	}
 	index := filepath.Join(dir, "index.html")
 	if _, err := os.Stat(index); err != nil {
-		log.Printf("WARNING: frontend not built (no %s); serving the API only. Build it with: npm --prefix web ci && npm --prefix web run build", index)
+		log.Printf("WARNING: frontend not built (no %s); serving the API only. Build it with: npm --prefix web ci, then npm --prefix web run build", index)
 		return notBuilt()
 	}
 

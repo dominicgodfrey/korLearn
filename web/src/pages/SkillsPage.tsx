@@ -18,6 +18,7 @@ import {
   statusText,
 } from "../skillUi";
 import { langOf } from "../study";
+import { isSecondClick } from "../step";
 
 type View = "gaps" | "lineage" | "all";
 
@@ -319,7 +320,7 @@ function StartHere({
               <button
                 type="button"
                 lang={langOf(title(f.skill.skill))}
-                onClick={() => onFocus(f.skill.skill)}
+                onClick={(e) => !isSecondClick(e) && onFocus(f.skill.skill)}
                 className="mt-1.5 text-left text-lg font-medium hover:underline"
               >
                 {title(f.skill.skill)}
@@ -345,10 +346,12 @@ function StartHere({
                     {f.explains.length === 1 ? "is" : "are"} slipping.
                   </>
                 ) : (
-                  // Not said while something it builds on is up for checking.
+                  // Not said while something it builds on is up for checking, nor
+                  // of a skill that builds on nothing.
                   <>
                     Weak on its own.
-                    {!findings.some((o) => o.kind === "probe" && o.explains.includes(f.skill.skill)) &&
+                    {(byId.get(f.skill.skill)?.requires.length ?? 0) > 0 &&
+                      !findings.some((o) => o.kind === "probe" && o.explains.includes(f.skill.skill)) &&
                       " What it builds on looks fine, so practice it directly."}
                   </>
                 )}
@@ -565,7 +568,7 @@ function Related({
               <li key={id}>
                 <button
                   type="button"
-                  onClick={() => onFocus(id)}
+                  onClick={(e) => !isSecondClick(e) && onFocus(id)}
                   className="flex w-full items-center gap-2 text-left text-sm hover:underline"
                 >
                   <Dot status={s.mastery.status} size={7} />
@@ -658,7 +661,7 @@ function AllSkills({
                   <button
                     type="button"
                     aria-pressed={selected === s.id}
-                    onClick={() => onFocus(s.id)}
+                    onClick={(e) => !isSecondClick(e) && onFocus(s.id)}
                     className={`flex w-full items-center gap-2.5 rounded px-1 py-1.5 text-left text-sm hover:bg-stone-100 dark:hover:bg-stone-900 ${
                       selected === s.id ? "font-medium" : ""
                     }`}

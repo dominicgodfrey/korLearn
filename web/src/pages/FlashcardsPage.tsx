@@ -194,6 +194,9 @@ function Deck({
           // A double-click would turn the card and turn it straight back.
           if (!isSecondClick(e)) setFlipped((f) => !f);
         }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.repeat) e.preventDefault();
+        }}
         aria-expanded={flipped}
         className="flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-lg border border-stone-300 bg-white px-6 py-10 text-center dark:border-stone-700 dark:bg-stone-900"
       >

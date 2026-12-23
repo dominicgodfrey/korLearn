@@ -36,8 +36,12 @@ func New(db *store.DB) *Stats {
 // session's own score is computed, so the dashboard and the end-of-session
 // screen can never disagree. Re-drilling an item within a session does not
 // change any of these figures.
+//
+// MATERIALIZED because SQLite otherwise folds the list into the query around it
+// and may read all of it again for every answer: with a few months of study,
+// the grammar list took 18 seconds and everything else waited behind it.
 const firstAttemptsCTE = `
-	WITH firsts AS (
+	WITH firsts AS MATERIALIZED (
 		SELECT a.*
 		FROM attempts a
 		JOIN (

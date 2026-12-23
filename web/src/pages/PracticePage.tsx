@@ -27,7 +27,7 @@ import { PromptExtras } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
 import { REASON_LABEL, STATUS_COLOR, STATUS_LABEL, pctText, statusText } from "../skillUi";
 import { isSecondClick, useStep } from "../step";
-import { langOf, useSession, useStopwatch } from "../study";
+import { langOf, refreshProgress, useSession, useStopwatch } from "../study";
 import { Matching } from "./GrammarPage";
 
 /**
@@ -392,8 +392,7 @@ function Done({
     let live = true;
     void (async () => {
       await finish();
-      // Everything but the plan itself, which must stay the one you just ran.
-      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "practice" });
+      await refreshProgress(qc);
       try {
         const m = await api.skills();
         if (live) setAfter(new Map(m.skills.map((s) => [s.id, s.mastery])));
@@ -456,7 +455,9 @@ function Done({
                     <span className="text-stone-500 dark:text-stone-400">
                       {before ? pctText(s.mastery.mastery) : STATUS_LABEL.untested} →{" "}
                     </span>
-                    <span className="font-medium">{pctText(now.mastery)}</span>
+                    {now.status !== "untested" && (
+                      <span className="font-medium">{pctText(now.mastery)}</span>
+                    )}
                     {before && delta !== 0 && (
                       <span
                         className={

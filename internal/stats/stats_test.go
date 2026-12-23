@@ -570,3 +570,26 @@ func TestCalendarBucketsByLocalDay(t *testing.T) {
 		t.Errorf("range 2026-03-10 = %+v, want just that day", days)
 	}
 }
+
+// The list once took time with the square of the history: seconds after a few
+// months of study, with every other request waiting behind it.
+func TestWeakGrammarPointsStayFastWithALongHistory(t *testing.T) {
+	f := newFixture(t, "가")
+	if _, err := f.db.Exec(`
+		WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000)
+		INSERT INTO sessions (id, chapter_id, mode, started_at, ended_at)
+		SELECT i, ?, 'grammar', '2026-01-01 00:00:00', '2026-01-01 00:01:00' FROM n`, f.chapter); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec(`
+		INSERT INTO attempts (session_id, item_type, item_id, stage, correct, original_correct, created_at)
+		SELECT s.id, 'exercise', e.id, 'typed', s.id % 2, s.id % 2, s.started_at FROM sessions s, exercises e`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	got, err := f.stats.WeakGrammarPoints(ctx, 10)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("got %v, %v", got, err)
+	}
+}

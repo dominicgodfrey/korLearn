@@ -30,7 +30,7 @@ export function LessonSkills({ chapterId }: { chapterId: number }) {
   const tested = here.filter((s) => s.kind !== "vocab" && s.mastery.status !== "untested");
   const focus = tested.length
     ? tested.reduce((a, b) => (b.mastery.mastery < a.mastery.mastery ? b : a))
-    : here[0]!;
+    : (here.find((s) => s.items > 0) ?? here[0]!);
 
   const upstream = [...new Set(here.flatMap((s) => s.requires))]
     .filter((id) => !hereIds.has(id))

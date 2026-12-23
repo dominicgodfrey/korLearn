@@ -1,3 +1,4 @@
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 
 import { api, ApiError, type AttemptInput, type SessionMode } from "./api";
@@ -34,6 +35,7 @@ export function shuffle<T>(items: readonly T[]): T[] {
  * an open session the resume prompt keeps offering.
  */
 export function useSession(chapterId: number | null, mode: SessionMode) {
+  const qc = useQueryClient();
   const [sessionId, setSessionId] = useState<number | null>(null);
   // An answer the server refused is lost for good. One it could not take, being
   // stopped or busy, is held and sent again until it goes through.
@@ -102,10 +104,10 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
         // A lost attempt must not interrupt studying, and must not poison the
         // chain for the answers after it. It is reported on the done screen.
         .catch((e) => setLost(e))
-        .finally(settled);
+        .finally(() => settled(qc));
       return chain.current;
     },
-    [ensure, persist],
+    [ensure, persist, qc],
   );
 
   // Ending is idempotent: the done screen may ask twice (StrictMode runs its
@@ -140,18 +142,33 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
 // wait, the browser asks before closing until the last of them, from whichever
 // run, has been dealt with.
 let unsent = 0;
+let held = false;
 
 function askFirst(e: BeforeUnloadEvent) {
   e.preventDefault();
 }
 
 function warnBeforeClosing() {
-  if (unsent > 0) window.addEventListener("beforeunload", askFirst);
+  if (unsent === 0) return;
+  held = true;
+  window.addEventListener("beforeunload", askFirst);
 }
 
-function settled() {
+function settled(qc: QueryClient) {
   unsent--;
-  if (unsent === 0) window.removeEventListener("beforeunload", askFirst);
+  if (unsent > 0 || !held) return;
+  held = false;
+  window.removeEventListener("beforeunload", askFirst);
+  // They arrived late, maybe after the page now open had read its figures.
+  void refreshProgress(qc);
+}
+
+/**
+ * Has every figure on screen read again after studying. All but the practice
+ * plan, which must stay the one being run.
+ */
+export function refreshProgress(qc: QueryClient) {
+  return qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "practice" });
 }
 
 /**

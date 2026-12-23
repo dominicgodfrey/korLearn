@@ -17,9 +17,15 @@ export function normalize(text: string): string {
     .normalize("NFC")
     // Invisible marks that come along with pasted text.
     .replace(/[\u200b-\u200f\u2060\ufeff]/g, "")
+    // Full-width letters, digits and signs, as some Korean keyboards send them.
+    .replace(/[\uff01-\uff5e]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .trim()
     .replace(/^\[(.*)\]$/u, "$1")
     .replace(/\s+/g, " ")
+    // Between two forms or in a list, spacing is not a mistake.
+    .replace(/ ?\/ ?/g, "/")
+    .replace(/ ?, ?/g, ", ")
+    .trim()
     .replace(/[.!?,﹒。．！？，]+$/u, "")
     .trim()
     .toLowerCase();
@@ -58,6 +64,8 @@ export function acceptedForms(korean: string): string[] {
       [""],
     ),
   );
+  // One of the alternatives, its (으) still written as shown.
+  const shorthand = forms.flatMap((f) => [f, f.replace(/^~/, "")]);
   // The 으 of an ending carries the final consonant after it: ~(으)ㄹ is ~을.
   forms = forms.map((f) =>
     f.replace(/\(으\)([ㄴㄹㅁㅂ])/g, (_, c: string) => `(${EU_WITH_FINAL[c]}|${c})`),
@@ -72,7 +80,7 @@ export function acceptedForms(korean: string): string[] {
   ]);
   forms = forms.flatMap((f) => [f, f.replace(/^~/, "")]);
   // Copied as it is shown, with or without its ~, is right too.
-  return [...new Set([korean, entry, entry.replace(/^~/, ""), ...forms].filter(Boolean))];
+  return [...new Set([korean, entry, entry.replace(/^~/, ""), ...forms, ...shorthand].filter(Boolean))];
 }
 
 const EU_WITH_FINAL: Record<string, string> = { ㄴ: "은", ㄹ: "을", ㅁ: "음", ㅂ: "읍" };

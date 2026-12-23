@@ -133,7 +133,7 @@ func Diagnose(g *Graph, est map[string]Estimate) []Finding {
 			Kind:     FindingProbe,
 			Skill:    get(id),
 			Explains: explains,
-			Score:    0.25 * float64(len(explains)),
+			Score:    0.2 * float64(len(explains)),
 		})
 	}
 

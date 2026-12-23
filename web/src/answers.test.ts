@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { acceptedForms, isCorrect, spokenPassage, spokenText, wrongOptions } from "./answers.ts";
+import { acceptedForms, isCorrect, normalize, spokenPassage, spokenText, wrongOptions } from "./answers.ts";
 
 const accepts = (entry: string, typed: string) => isCorrect(typed, acceptedForms(entry));
 
@@ -71,7 +71,14 @@ test("a dialogue is read without its speakers' names", () => {
 
 test("an entry copied as it is shown is right", () => {
   for (const typed of ["~어/아 보다", "어/아 보다"]) assert.ok(accepts("~어/아 보다", typed), typed);
-  for (const typed of ["~(으)ㄹ 수 있다/없다", "(으)ㄹ 수 있다/없다"]) {
+  for (const typed of ["~(으)ㄹ 수 있다/없다", "(으)ㄹ 수 있다/없다", "~(으)ㄹ 수 있다", "(으)ㄹ 수 없다"]) {
     assert.ok(accepts("~(으)ㄹ 수 있다/없다", typed), typed);
   }
+});
+
+test("spacing around signs and full-width typing are not mistakes", () => {
+  assert.equal(normalize("은 / 는"), "은/는");
+  assert.equal(normalize("이,가"), normalize("이, 가"));
+  assert.equal(normalize("１학년！"), "1학년");
+  assert.equal(normalize("ㄱ"), "ㄱ");
 });

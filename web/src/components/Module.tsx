@@ -7,6 +7,7 @@ import { speak, useKoreanVoice } from "../audio";
 import { useHealth } from "../health";
 import { MODULES } from "../modules";
 import { isSecondClick, useStep } from "../step";
+import { refreshProgress } from "../study";
 import {
   BackLink,
   DocTitle,
@@ -103,7 +104,7 @@ export function ModuleDone({
       if (live) setResult(r);
       // A chapter page opened before the session was closed read it as still
       // open, so anything already showing progress reads it again.
-      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "practice" });
+      void refreshProgress(qc);
     });
     return () => {
       live = false;
