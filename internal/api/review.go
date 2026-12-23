@@ -29,6 +29,10 @@ type Today struct {
 	NextDue *string `json:"nextDue"`
 	// LessonID is the lesson most recently studied, null before the first.
 	LessonID *int64 `json:"lessonId"`
+	// ReviewedAt is when a review was last finished, null before the first. When
+	// each step was is on the lessons, so the client can tell that enough has
+	// been done today.
+	ReviewedAt *string `json:"reviewedAt"`
 }
 
 // schedule splits the words in review into those due today and those resting.
@@ -54,6 +58,10 @@ func (s *Server) today(w http.ResponseWriter, r *http.Request) {
 	}
 	if out.LessonID, err = s.db.LastChapter(r.Context()); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read what was studied last", err)
+		return
+	}
+	if out.ReviewedAt, err = s.db.LastReview(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read what was reviewed last", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)

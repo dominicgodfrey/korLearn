@@ -337,7 +337,8 @@ func (db *DB) Snapshot(ctx context.Context, sessionID int64) (string, error) {
 	return *snapshot, nil
 }
 
-// ResumeFor is how long after its last answer a run can still be picked up.
+// ResumeFor is how long after its last answer a run can still be picked up, or
+// after it began when the only thing kept so far is a mark on its place.
 // Two weeks covers a missed week of class. Past that, "typed correctly" was too
 // long ago to call a word known, and half a run then with half now would share
 // one score.
@@ -368,7 +369,7 @@ func (db *DB) OpenRuns(ctx context.Context, chapterID *int64, skill string) ([]O
 		WHERE s.id IN (SELECT MAX(id) FROM sessions WHERE chapter_id IS ? AND skill IS ? GROUP BY mode)
 		  AND s.ended_at IS NULL
 		  AND s.snapshot_json IS NOT NULL
-		  AND (SELECT MAX(created_at) FROM attempts WHERE session_id = s.id) >= ?
+		  AND COALESCE((SELECT MAX(created_at) FROM attempts WHERE session_id = s.id), s.started_at) >= ?
 		ORDER BY s.id`, chapterID, nullable(skill), since)
 	if err != nil {
 		return nil, fmt.Errorf("query open runs: %w", err)

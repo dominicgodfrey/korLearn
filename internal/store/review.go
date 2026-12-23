@@ -61,3 +61,15 @@ func (db *DB) LastChapter(ctx context.Context) (*int64, error) {
 	}
 	return &id, nil
 }
+
+// LastReview returns when a review with anything answered in it was last
+// finished, or nil if none ever was.
+func (db *DB) LastReview(ctx context.Context) (*string, error) {
+	var at *string
+	if err := db.QueryRowContext(ctx, `
+		SELECT MAX(ended_at) FROM sessions
+		WHERE mode = ? AND score IS NOT NULL`, ModeReview).Scan(&at); err != nil {
+		return nil, fmt.Errorf("find last review: %w", err)
+	}
+	return at, nil
+}

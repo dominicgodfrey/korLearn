@@ -180,3 +180,40 @@ func TestListChaptersProgress(t *testing.T) {
 		t.Errorf("learn = %+v, want never done", p)
 	}
 }
+
+// Only a review that asked something, and was finished, is one that was done.
+func TestTodaySaysWhenAReviewWasDone(t *testing.T) {
+	srv, db := newTestServer(t)
+	ctx := context.Background()
+	reviewedAt := func() *string {
+		t.Helper()
+		var got Today
+		get(t, srv, "/api/today", &got)
+		return got.ReviewedAt
+	}
+	id, err := db.CreateSession(ctx, nil, store.ModeReview)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.EndSession(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if at := reviewedAt(); at != nil {
+		t.Errorf("a review with no answers counts, at %s", *at)
+	}
+	if id, err = db.CreateSession(ctx, nil, store.ModeReview); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.RecordAttempt(ctx, store.Attempt{SessionID: id, ItemType: store.ItemVocab, ItemID: 1, Stage: store.StageTyped, Correct: true}); err != nil {
+		t.Fatal(err)
+	}
+	if at := reviewedAt(); at != nil {
+		t.Errorf("a review not finished counts, at %s", *at)
+	}
+	if _, err := db.EndSession(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if reviewedAt() == nil {
+		t.Error("a finished review is missing")
+	}
+}

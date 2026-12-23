@@ -169,3 +169,31 @@ func TestAttemptSentTwiceIsKeptOnce(t *testing.T) {
 		t.Errorf("another session: id %d, err %v", other, err)
 	}
 }
+
+// The first of two sentences is marked before there is an answer to keep it
+// with. That place alone is worth coming back to, for as long as any other.
+func TestOpenRunsOffersAPlaceWithNoAnswerYet(t *testing.T) {
+	db := open(t)
+	ctx := context.Background()
+	chapterID, _ := fixture(t, db, "하나")
+	id, err := db.CreateSession(ctx, &chapterID, ModeSpeak)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := offered(t, db, chapterID); len(got) != 0 {
+		t.Errorf("a session with no place is offered: %+v", got)
+	}
+	if err := db.SaveSnapshot(ctx, id, `{"n":1}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := offered(t, db, chapterID); got[ModeSpeak].SessionID != id {
+		t.Errorf("offered %+v, want session %d", got, id)
+	}
+	if _, err := db.Exec(`UPDATE sessions SET started_at = ?`,
+		time.Now().UTC().Add(-ResumeFor-time.Hour).Format("2006-01-02T15:04:05.000Z")); err != nil {
+		t.Fatal(err)
+	}
+	if got := offered(t, db, chapterID); len(got) != 0 {
+		t.Errorf("offered after two weeks: %+v", got)
+	}
+}
