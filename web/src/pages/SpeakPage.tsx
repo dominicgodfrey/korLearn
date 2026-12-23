@@ -5,7 +5,15 @@ import { useParams } from "react-router";
 import { api } from "../api";
 import { mayAutoplay, playClip, speak, stopAudio } from "../audio";
 import { Icon, PLAY } from "../components/Icon";
-import { ModuleDone, ModuleFrame, ModuleHeader, LessonLinks, NO_VOICE, SpeakButton } from "../components/Module";
+import {
+  GoOver,
+  LessonLinks,
+  ModuleDone,
+  ModuleFrame,
+  ModuleHeader,
+  NO_VOICE,
+  SpeakButton,
+} from "../components/Module";
 import { useSpeech } from "../speech";
 import { BigKorean, Dock, isChapterId, quietButton, Stage, StepButton } from "../components/Page";
 import type { Line } from "../place";
@@ -185,22 +193,19 @@ const countOf = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
 /** What was marked as not quite there, to hear once more before moving on. */
 function SayAgain({ items }: { items: Saying[] }) {
   return (
-    <div className="mt-8 w-[calc(100vw-3rem)] max-w-md text-left text-ink">
-      <h3 className="font-semibold">Worth saying again</h3>
-      <ul className="mt-2 border-t border-line">
-        {items.map((s) => (
-          <li key={sayingKey(s)} className="flex min-h-14 items-center gap-4 border-b border-line py-2">
-            <div className="min-w-0 grow">
-              <p lang="ko" className="text-lg">
-                {s.korean}
-              </p>
-              <p className="text-sm text-quiet">{s.english}</p>
-            </div>
-            <SpeakButton text={s.korean} />
-          </li>
-        ))}
-      </ul>
-    </div>
+    <GoOver title="Worth saying again">
+      {items.map((s) => (
+        <li key={sayingKey(s)} className="flex min-h-14 items-center gap-4 border-b border-line py-2">
+          <div className="min-w-0 grow">
+            <p lang="ko" className="text-lg">
+              {s.korean}
+            </p>
+            <p className="text-sm text-quiet">{s.english}</p>
+          </div>
+          <SpeakButton text={s.korean} />
+        </li>
+      ))}
+    </GoOver>
   );
 }
 

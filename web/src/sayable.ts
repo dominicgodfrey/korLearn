@@ -19,17 +19,20 @@ export interface Saying {
 /** Things to say in one run: enough to be worth starting, few enough to finish. */
 const FEWEST = 8;
 const USUAL = 10;
-/** Sentences come first, but always leave room for a few words. */
+/** Greetings and sentences come first, but always leave room for a word. */
 const MOST_SENTENCES = 9;
+const MOST_GREETINGS = 3;
 
 /**
- * What one run says: the example sentence of each pattern, then words, ten
- * things in all where the lesson has them.
+ * What one run says: what the lesson gives as said whole (안녕하세요, for 안녕하다),
+ * the example sentence of each pattern, then words, ten things in all where the
+ * lesson has them.
  *
- * Which words is a plain rule, the same every time. Never: particles, counters
- * and entries in shorthand (은/는), which nobody says by themselves. Dictionary
- * forms (반갑다) neither, unless there would be fewer than eight things without
- * them. The rest go in this order: greetings and other whole utterances, then
+ * Which words is a plain rule, the same every time. Never what nobody says by
+ * itself: particles, endings, counters, bare numbers, entries in shorthand
+ * (은/는), and words the lesson marks `notAlone` (씨). Dictionary forms (그렇다)
+ * neither, unless there would be fewer than eight things without them. The rest
+ * go in this order: greetings and other whole utterances, then
  * words, then single syllables; within each, the ones no sentence here already
  * uses come first, and otherwise the lesson's own order holds.
  *
@@ -37,14 +40,21 @@ const MOST_SENTENCES = 9;
  * down the list of words, so saying it again brings others.
  */
 export function sayings(points: GrammarPoint[], vocab: VocabItem[], runs = 0): Saying[] {
-  const sentences = points.flatMap(spokenExample).slice(0, MOST_SENTENCES);
+  const greetings = vocab.filter((v) => v.say).slice(0, MOST_GREETINGS);
+  const sentences = [
+    ...greetings.map(aloneSaying),
+    ...points.flatMap(spokenExample).slice(0, MOST_SENTENCES - greetings.length),
+  ];
   const said = sentences.map((s) => s.korean).join(" ");
 
-  const alone = vocab.filter((v) => !/[~/()]/.test(v.korean) && !NEVER.has(v.pos));
+  const alone = vocab.filter(
+    (v) => !greetings.includes(v) && (v.say || !(v.notAlone || NEVER.has(v.pos) || /[~/()]/.test(v.korean))),
+  );
   const rank = (v: VocabItem) =>
-    2 * (v.korean.length === 1 ? 2 : UTTERANCES.has(v.pos) ? 0 : 1) + (said.includes(v.korean) ? 1 : 0);
-  const words = alone.filter((v) => !DICTIONARY.has(v.pos)).sort((a, b) => rank(a) - rank(b));
-  const forms = alone.filter((v) => DICTIONARY.has(v.pos));
+    2 * (v.korean.length === 1 ? 2 : v.say || UTTERANCES.has(v.pos) ? 0 : 1) + (said.includes(v.korean) ? 1 : 0);
+  const isForm = (v: VocabItem) => !v.say && DICTIONARY.has(v.pos);
+  const words = alone.filter((v) => !isForm(v)).sort((a, b) => rank(a) - rank(b));
+  const forms = alone.filter(isForm);
 
   const room = Math.min(USUAL - sentences.length, words.length);
   const from = words.length > 0 ? (runs * room) % words.length : 0;
@@ -53,7 +63,7 @@ export function sayings(points: GrammarPoint[], vocab: VocabItem[], runs = 0): S
   return [...sentences, ...[...chosen, ...forms.slice(0, short)].map(aloneSaying)];
 }
 
-const NEVER = new Set(["particle", "counter"]);
+const NEVER = new Set(["particle", "ending", "suffix", "prefix", "counter", "number"]);
 const DICTIONARY = new Set(["verb", "adjective", "copula"]);
 const UTTERANCES = new Set(["expression", "interjection"]);
 
@@ -61,8 +71,8 @@ const aloneSaying = (v: VocabItem): Saying => ({
   itemType: "vocab",
   itemId: v.id,
   part: 0,
-  korean: v.korean,
-  english: v.english.join(", "),
+  korean: v.say?.korean ?? v.korean,
+  english: v.say?.english ?? v.english.join(", "),
 });
 
 /**

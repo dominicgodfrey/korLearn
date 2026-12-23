@@ -61,9 +61,11 @@ and what you should be able to do by the end. English on purpose: this is the on
 matters more than the immersion. Authored as `intro` in the seed file. Read-only, records no
 attempts, is not scored.
 
-**Letters by ear.** Added 2026-12, for the Hangul lessons. It opens on the lesson's chart, to press and
-hear, and then plays one sound at a time with two to four close choices: 어 or 오, 가, 카 or 까. After a
-wrong pick the choices become play buttons, so the two that were confused can be heard side by side.
+**Letters by ear.** Added 2026-12, for the Hangul lessons. It plays one sound at a time with two to four close choices: 어 or 오, 가, 카 or 까. The lesson's chart
+comes a few rows at a time, to press and hear, each right before the first pair that needs it. After a
+wrong pick the choices become play buttons, so the two that were confused can be heard side by side. A
+sound that was missed comes back at the end, twice at the most; the first try decides the score, and
+the finish screen lists what was still missed, to hear again.
 It comes first because it is what the words are made of. The pairs are authored (`pick` exercises that
 carry a sound), ordered easy to hard, and a test keeps out any two that sound the same: 낫 and 낮, 개
 and 게. `stage = 'mc'`.
@@ -85,8 +87,9 @@ recognition), then fill-in-blank (typed Hangul, deterministic grading). One exam
 deliberate constraint — the seed schema carries a single `example` per point, so a chapter cannot
 quietly turn into a grammar textbook.
 
-**Listen and repeat.** Added 2026-12. About ten things to say: each pattern's example, a sentence at a
-time, then useful words (the rule for which is `sayings` in `web/src/sayable.ts`). For each: hear it and
+**Listen and repeat.** Added 2026-12. About ten things to say: the lesson's greetings as people say them
+(`say` in the content), each pattern's example, a sentence at a time, then useful words (the rule for
+which is `sayings` in `web/src/sayable.ts`; never what nobody says by itself). For each: hear it and
 say it while seeing it; say it from the English alone; then hear the voice and yourself one after the
 other, and mark it. There is no pronunciation score, ever, for the reason given under Phase 3. The
 recording stays in the page's memory, is never sent or stored, and goes when the next item comes; the
@@ -123,7 +126,8 @@ is exempt — reading it records nothing, so it is never marked done.
 
 Added 2026-12. The app opens on Today: one sitting, one button. The sitting is the words due back,
 then the next step of the lesson you are in. "Just 5 minutes" is at most eight of the words due and
-ends there.
+ends there. Once a lesson has been finished today, or a review and a step have, and no words are due, it
+says that this is a good place to stop; the next step is still one press away. It counts no streaks.
 
 **What is next** has one owner, `web/src/lesson.ts`, which Today, the lesson page and the finish
 screens all ask. It is the next step of the lesson most recently studied, or of the first lesson
@@ -138,7 +142,8 @@ so cramming never raises a word; missed in any way, it starts again tomorrow. Re
 raises it, but failing to does count as a miss. Days are local days.
 
 `GET /api/review` returns at most 20 words, the most overdue first. `/review` asks them typed, from
-the English, and asks a missed one once more at the end, unscored by the first-try rule.
+the English, and asks a missed one once more at the end, unscored by the first-try rule. The count on top
+is of words, so a miss holds it and never makes the review longer.
 
 No time estimate is shown. `attempts.elapsed_ms` could give one from a learner's own pace later.
 

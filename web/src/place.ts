@@ -355,20 +355,50 @@ export function restorePractice(
   return { steps, marks: line.marks };
 }
 
-/** One question of a review: a word, or a word missed earlier in it. */
-export interface ReviewCard {
-  word: VocabItem;
-  again: boolean;
+/**
+ * One question of a run in which what was missed joins the end of the line, so
+ * the line grows. `again` is how many times it has come back: 0 at first.
+ */
+export interface Turn<T> {
+  item: T;
+  again: number;
 }
 
 const AGAIN = ":again";
 
-export const reviewKey = ({ word, again }: ReviewCard): Key =>
-  again ? `${word.id}${AGAIN}` : word.id;
+/** 6 the first time, then "6:again" and "6:again2". */
+export const turnKey = (key: Key, again: number): Key =>
+  again === 0 ? key : `${key}${AGAIN}${again > 1 ? again : ""}`;
+
+const itemOf = (key: Key): string => String(key).split(AGAIN)[0]!;
+
+/** What a saved run of turns can ask, from what the lesson has now, for restoreLine. */
+export function turnsOf<T>(saved: Line, live: readonly T[], keyOf: (item: T) => Key): Turn<T>[] {
+  const keys = new Set(saved.items);
+  const back = (again: number): Turn<T>[] => {
+    const turns = live.filter((item) => keys.has(turnKey(keyOf(item), again)));
+    return turns.length > 0 ? [...turns.map((item) => ({ item, again })), ...back(again + 1)] : [];
+  };
+  return [...live.map((item) => ({ item, again: 0 })), ...back(1)];
+}
 
 /**
- * The place in a review. A word missed the first time joins the end of the
- * line, so the line grows; it is asked once more and no further, however that
+ * How far down a line, in things rather than questions: one that is to come back
+ * is not done yet, so missing something holds the count and never moves the end.
+ */
+export function lineProgress({ items, marks }: Line): Progress {
+  const left = new Set(items.slice(marks.length).map(itemOf)).size;
+  const total = new Set(items.map(itemOf)).size;
+  return { done: total - left, total };
+}
+
+/** One question of a review. */
+export type ReviewCard = Turn<VocabItem>;
+
+export const reviewKey = ({ item, again }: ReviewCard): Key => turnKey(item.id, again);
+
+/**
+ * The place in a review. A word missed the first time is asked once more and no further, however that
  * goes, since tomorrow is when it is tested again.
  */
 export interface ReviewPlace extends Line {
@@ -380,11 +410,4 @@ export interface ReviewPlace extends Line {
 export function reviewWords(saved: ReviewPlace): number[] {
   if (!Array.isArray(saved.items)) return [];
   return saved.items.filter((key): key is number => typeof key === "number");
-}
-
-/** A saved review with its words as they are now, for restoreLine to place. */
-export function reviewCards(saved: ReviewPlace, words: VocabItem[]): ReviewCard[] {
-  const again = new Set(saved.items);
-  const cards = words.map((word) => ({ word, again: false }));
-  return [...cards, ...words.map((word) => ({ word, again: true })).filter((c) => again.has(reviewKey(c)))];
 }

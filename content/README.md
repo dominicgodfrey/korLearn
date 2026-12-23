@@ -27,12 +27,17 @@ content/
   "coverageExempt": [],                // vocab excused from the comprehension rule
   "vocab": [
     {
-      "korean": "안녕하세요",
-      "english": ["hello"],            // at least one gloss
-      "pos": "expression",             // see below; any non-empty string is accepted
-      "speechLevel": "polite",         // deferential | polite | intimate | plain | "" 
+      "korean": "안녕하다",
+      "english": ["to be well"],       // at least one gloss
+      "pos": "adjective",              // see below; any non-empty string is accepted
+      "speechLevel": "",               // deferential | polite | intimate | plain | "" 
       "irregular": null,               // "ㅂ" | "ㄷ" | "ㅅ" | "ㅎ" | "르" | "으" | "ㄹ" | null
-      "notes": ""
+      "notes": "",
+      "say": {                         // optional: the entry as people say it, for a
+        "korean": "안녕하세요.",         //   dictionary form nobody says (안녕하다)
+        "english": "Hello."
+      },
+      "notAlone": false                // optional: true for a word never said by itself (씨)
     }
   ],
   "grammarPoints": [
@@ -143,6 +148,14 @@ from the syllable right before the blank ("사람 ends in a consonant (ㅁ), so
 이에요."). Nothing has to be written for that. It says nothing where it cannot
 tell, as after a word in Latin letters.
 
+## What is said out loud
+
+"Listen and repeat" opens on the words that have a `say` (three at most), goes on
+with each grammar point's example, and fills up with words. It leaves out what
+nobody says by itself: anything whose `pos` is particle, ending, suffix, prefix,
+counter or number, and any word marked `notAlone`. The word list shows a `say`
+under its word. Adding or changing one keeps the word's id and its history.
+
 ## Editing content
 
 Restart the binary. Rows are matched on their natural keys and updated in place,
@@ -225,9 +238,11 @@ A `pick` is answered by choosing, and counts as recognition like multiple choice
 
 With `payload.speak` it is asked by ear, in the "Letters by ear" step and nowhere
 else in the lesson; without, it is asked in the grammar step. A lesson has that
-step as soon as it has one such exercise. The step opens on the lesson's first
-figure, so that should be the chart of its sounds. Exercises are asked in file
-order: put the easy pairs first, and move the right answer around.
+step as soon as it has one such exercise. The lesson's first figure should be the
+chart of its sounds. If it is of kind `letters`, each row is shown right before the
+first pair with a letter from it, so keep the pairs of a row together; any other
+kind is shown whole at the start. Exercises are asked in file order: put the easy
+pairs first, and move the right answer around.
 
 When the sound is one of the choices the screen asks "Which one do you hear?"
 and the prompt only names the exercise, in lists of what was missed. Never offer

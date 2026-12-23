@@ -6,7 +6,7 @@ import { api } from "../api";
 import { ModuleDone, ModuleHeader } from "../components/Module";
 import { ErrorBox, Loading, Page, secondaryButton, Sitting } from "../components/Page";
 import { TypeWord } from "../components/TypeWord";
-import { reviewCards, reviewKey, reviewWords, type ReviewCard, type ReviewPlace } from "../place";
+import { reviewKey, reviewWords, turnsOf, type ReviewCard, type ReviewPlace } from "../place";
 import { findRun, shuffle, useLine, useStopwatch, type Pickup } from "../study";
 import { TaughtUpTo } from "../taught";
 import { SHORT_REVIEW } from "../today";
@@ -23,14 +23,14 @@ async function planReview(short: boolean): Promise<Plan> {
   const saved = await findRun<ReviewPlace>({ mode: "review" });
   const ids = saved ? reviewWords(saved.state) : [];
   if (saved && ids.length > 0) {
-    const cards = reviewCards(saved.state, await api.review(ids));
+    const cards = turnsOf(saved.state, await api.review(ids), (word) => word.id);
     if (cards.length > 0) return { cards, short: saved.state.short, saved };
   }
   const due = await api.review();
   // The most overdue come first, which decides which words are asked. In which
   // order is chance: side by side as the lesson has them, one gives away the next.
   const words = shuffle(short ? due.slice(0, SHORT_REVIEW) : due);
-  return { cards: words.map((word) => ({ word, again: false })), short, saved: null };
+  return { cards: words.map((item) => ({ item, again: 0 })), short, saved: null };
 }
 
 /**
@@ -76,7 +76,7 @@ export function ReviewPage() {
       <Sitting>
         <Run
           key={round}
-          cards={round === 0 ? data.cards : data.cards.filter((c) => !c.again)}
+          cards={round === 0 ? data.cards : data.cards.filter((c) => c.again === 0)}
           short={data.short}
           pickup={{ saved: round === 0 ? data.saved : null, restart: () => setRound(round + 1) }}
         />
@@ -95,15 +95,15 @@ function Run({
   pickup: Pickup<ReviewPlace>;
 }) {
   const run = useLine({ mode: "review" }, pickup, cards, { keyOf: reviewKey, extra: { short } });
-  const { items, index, error } = run;
+  const { items, index, progress, error } = run;
   const watch = useStopwatch();
   const card = items[index];
 
   if (!card) {
-    const missed = items.filter((c, i) => !c.again && run.marks[i] === false).length;
+    const missed = items.filter((c, i) => c.again === 0 && run.marks[i] === false).length;
     return (
       <>
-        <ModuleHeader title="Review" to="/" done={items.length} total={items.length} />
+        <ModuleHeader title="Review" to="/" {...progress} />
         <ModuleDone
           mode="review"
           ends={short}
@@ -118,14 +118,14 @@ function Run({
     );
   }
 
-  const { word, again } = card;
+  const { item: word, again } = card;
   return (
     <>
       <ModuleHeader
         title="Review"
         to="/"
-        done={index}
-        total={items.length}
+        {...progress}
+        again={again > 0}
         error={error}
         pickedUp={run.pickedUp}
       />
@@ -143,7 +143,7 @@ function Run({
               userAnswer: typed,
               elapsedMs: watch.elapsed(),
             },
-            { again: correct || again ? undefined : { word, again: true } },
+            { again: correct || again > 0 ? undefined : { item: word, again: 1 } },
           );
           watch.reset();
         }}

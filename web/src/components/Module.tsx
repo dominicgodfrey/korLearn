@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { isNotFound, type StudyMode } from "../api";
 import { speak } from "../audio";
-import { stepPath, titleParts, type Here } from "../lesson";
+import { lessonName, stepPath, type Here } from "../lesson";
 import { useSpeech } from "../speech";
 import { isSecondClick, useStep } from "../step";
 import { refreshProgress, useUpNext, type PickedUp } from "../study";
@@ -33,6 +33,7 @@ export function ModuleHeader({
   done,
   total,
   fraction,
+  again = false,
   error,
   to,
   pickedUp,
@@ -49,6 +50,8 @@ export function ModuleHeader({
    * zero for the entire first pass and reads as broken.
    */
   fraction?: number;
+  /** What is asked now was missed earlier in the run, and is back. */
+  again?: boolean;
   /** An answer still waiting to be saved, or lost. */
   error?: unknown;
   /** Where leaving goes, when that is not the lesson. */
@@ -78,6 +81,7 @@ export function ModuleHeader({
         </div>
         <p className="shrink-0 text-sm tabular-nums text-quiet">
           {done} of {total}
+          {again && ", again"}
         </p>
       </div>
       {pickedUp && <PickedUpNote run={pickedUp} />}
@@ -189,7 +193,7 @@ function NextLinks({ here, back }: { here?: Here; back: { to: string; name: stri
   const same = !here || next?.lesson.id === here.lessonId;
   const on = next && {
     to: same ? stepPath(next) : `/chapters/${next.lesson.id}`,
-    name: same ? `Next: ${next.spec.name}` : `Next lesson: ${titleParts(next.lesson.title).english}`,
+    name: same ? `Next: ${next.spec.name}` : `Next: ${lessonName(next.lesson)}`,
   };
   return (
     <>
@@ -200,6 +204,16 @@ function NextLinks({ here, back }: { here?: Here; back: { to: string; name: stri
         </Link>
       )}
     </>
+  );
+}
+
+/** What went wrong in a run, listed under its score to go over once more. */
+export function GoOver({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mt-8 w-[calc(100vw-3rem)] max-w-md text-left text-ink">
+      <h3 className="font-semibold">{title}</h3>
+      <ul className="mt-2 border-t border-line">{children}</ul>
+    </div>
   );
 }
 
@@ -304,7 +318,7 @@ export function SpeakButton({
   named = false,
 }: {
   text: string;
-  label?: string;
+  label?: ReactNode;
   /** Whether the label is there to be seen, beside the icon. */
   named?: boolean;
 }) {

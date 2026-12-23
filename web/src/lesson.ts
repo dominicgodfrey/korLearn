@@ -80,6 +80,34 @@ export function furthest(lessons: Chapter[], last: number | null): Chapter | und
   return reached.at(-1) ?? lessons[0];
 }
 
+/**
+ * What is next, and the lesson it is in, for a screen that may not know yet
+ * whether there is a voice. What is the same either way is said at once, and the
+ * rest left undefined, so nobody is shown a step that is then taken back.
+ */
+export function nextStep(
+  lessons: Chapter[],
+  here: Here | null,
+  voice: boolean | undefined,
+): { step?: Step | null; lesson?: Chapter | null } {
+  const step = upNext(lessons, here, voice ?? true);
+  const lesson = step?.lesson ?? null;
+  if (voice !== undefined) return { step, lesson };
+  const silent = upNext(lessons, here, false);
+  if (lesson?.id !== silent?.lesson.id) return {};
+  return step?.spec === silent?.spec ? { step, lesson } : { lesson };
+}
+
+/** The names of the steps still to do, from where you are on, that need a voice. */
+export function soundLeft(lessons: Chapter[], here: Here | null): string[] {
+  const at = here ? Math.max(lessons.findIndex((l) => l.id === here.lessonId), 0) : 0;
+  const names = lessons
+    .slice(at)
+    .flatMap((l) => stepsOf(l).filter((m) => m.needsVoice && !isDone(l, m.mode)))
+    .map((m) => m.name);
+  return [...new Set(names)];
+}
+
 /** The lesson with a step counted as finished now, before the server says so. */
 function finish(lesson: Chapter, mode: StudyMode | undefined): Chapter {
   return {
@@ -91,6 +119,14 @@ function finish(lesson: Chapter, mode: StudyMode | undefined): Chapter {
     ),
   };
 }
+
+/**
+ * A lesson by its book and number, "Hangul, Lesson 1": every book counts from 1.
+ * The textbooks go by the part of their title that tells them apart. The space
+ * before the number does not break, so no line begins with a stray "1".
+ */
+export const lessonName = ({ book, lessonNo }: Pick<Chapter, "book" | "lessonNo">) =>
+  `${book.replace(/^Integrated Korean /, "")}, Lesson\u00a0${lessonNo}`;
 
 /** "인사 — Greetings" in its two parts. A title with no Korean is all English. */
 export function titleParts(title: string): { korean: string; english: string } {

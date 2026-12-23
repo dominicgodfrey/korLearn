@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { OpenRun, PracticeItem, PracticeStep, SkillMastery, VocabItem } from "./api.ts";
 import {
   climb,
+  lineProgress,
   ladderFraction,
   ladderProgress,
   met,
@@ -16,9 +17,10 @@ import {
   restoreLadder,
   restoreLine,
   restorePractice,
-  reviewCards,
   reviewKey,
   reviewWords,
+  turnKey,
+  turnsOf,
   startLadder,
   unpack,
   type Ladder,
@@ -304,6 +306,7 @@ test("a practice session keeps its plan and reads its items again", () => {
 
 test("a review comes back with the missed words still at the end", () => {
   const word = (id: number) => ({ id }) as VocabItem;
+  const idOf = (w: VocabItem) => w.id;
   // 5 and 6 were missed, and 5 has been asked again.
   const saved: ReviewPlace = stored({
     short: false,
@@ -312,12 +315,37 @@ test("a review comes back with the missed words still at the end", () => {
   });
   assert.deepEqual(reviewWords(saved), [5, 7, 6]);
 
-  const back = restoreLine(saved, reviewCards(saved, [5, 7, 6].map(word)), reviewKey)!;
+  const back = restoreLine(saved, turnsOf(saved, [5, 7, 6].map(word), idOf), reviewKey)!;
   assert.deepEqual(back.items.map(reviewKey), saved.items);
   assert.deepEqual(back.marks, saved.marks);
 
   // 5 has left its lesson: both times it was asked go with it.
-  const less = restoreLine(saved, reviewCards(saved, [7, 6].map(word)), reviewKey)!;
+  const less = restoreLine(saved, turnsOf(saved, [7, 6].map(word), idOf), reviewKey)!;
   assert.deepEqual(less.items.map(reviewKey), [7, 6, "6:again"]);
   assert.deepEqual(less.marks, [true, false]);
+});
+
+test("a line counts things, so one that comes back holds the count and not the end", () => {
+  const at = (items: (string | number)[], ...marks: (boolean | null)[]) => {
+    const { done, total } = lineProgress({ items, marks });
+    return `${done} of ${total}`;
+  };
+  assert.equal(at([5, 6, 7]), "0 of 3");
+  assert.equal(at([5, 6, 7], true), "1 of 3");
+  // 6 is missed: the count stays where it was, and so does the end.
+  assert.equal(at([5, 6, 7, "6:again"], true, false), "1 of 3");
+  assert.equal(at([5, 6, 7, "6:again"], true, false, true), "2 of 3");
+  assert.equal(at([5, 6, 7, "6:again"], true, false, true, true), "3 of 3");
+  // Missed again, where it may come back twice.
+  assert.equal(at([5, 6, "6:again", "6:again2"], true, false, false), "1 of 2");
+  assert.equal(at([]), "0 of 0");
+});
+
+test("what came back twice is there twice when the run is picked up", () => {
+  const live = [{ id: 5 }, { id: 6 }];
+  const idOf = (x: { id: number }) => x.id;
+  const keys = (items: (string | number)[]) =>
+    turnsOf({ items, marks: [] }, live, idOf).map((t) => turnKey(t.item.id, t.again));
+  assert.deepEqual(keys([5, 6]), [5, 6]);
+  assert.deepEqual(keys([5, 6, "6:again", "5:again", "6:again2"]), [5, 6, "5:again", "6:again", "6:again2"]);
 });

@@ -2,8 +2,8 @@
  * What one sitting holds, said in a sentence and one button. Only types are
  * imported from the app, so `npm test` can run it as is.
  */
-import type { Today } from "./api";
-import { stepPath, type Step } from "./lesson.ts";
+import type { Chapter, Today } from "./api";
+import { canRun, isDone, lessonName, stepLeft, stepPath, stepsOf, type Step } from "./lesson.ts";
 import type { Progress } from "./place";
 
 /** The most words in "Just 5 minutes". */
@@ -15,6 +15,8 @@ export interface Sitting {
   resumes: boolean;
   /** One plain sentence or two. */
   holds: string;
+  /** Whether it starts with the words due. */
+  review: boolean;
   /** Whether a short review can be offered instead. */
   short: boolean;
 }
@@ -45,14 +47,57 @@ export function plan(
       : null;
   if (words) {
     const then = next ? `, then ${begun ? "the rest of " : ""}${name}` : "";
-    return { to: "/review", resumes: !!reviewed, holds: `${words}${then}.`, short: !reviewed };
+    return { to: "/review", resumes: !!reviewed, holds: `${words}${then}.`, review: true, short: !reviewed };
   }
   if (!next) return null;
   const to = stepPath(next);
-  if (!begun) return { to, resumes: false, holds: `${name}. ${next.spec.summary}`, short: false };
+  if (!begun) return { to, resumes: false, holds: `${name}. ${next.spec.summary}`, review: false, short: false };
   // Learning words counts only those typed right, so its first pass is at 0.
   const far = begun.done > 0 ? `, ${begun.done} of ${begun.total} done` : "";
-  return { to, resumes: true, holds: `Picking up ${name}${far}.`, short: false };
+  return { to, resumes: true, holds: `Picking up ${name}${far}.`, review: false, short: false };
+}
+
+/**
+ * What has been done today, once it is enough: a lesson finished, or a review
+ * and a step. Null while it is not. Nothing is locked and nothing is counted up;
+ * it only says that stopping here is fine, because the next word is better
+ * learned tomorrow than tenth in a row.
+ */
+export function enoughToday(
+  lessons: Chapter[],
+  reviewedAt: string | null,
+  voice: boolean,
+  now: Date,
+): string | null {
+  const today = (at: string | null) => at !== null && new Date(at).toDateString() === now.toDateString();
+  // Finished today for the first time: going over an old step again finishes nothing.
+  const whole = lessons.find(
+    (l) =>
+      l.progress.some((p) => p.sessions === 1 && today(p.lastEndedAt)) &&
+      stepsOf(l).every((m) => isDone(l, m.mode) || !canRun(m, voice)),
+  );
+  if (whole) return `You finished ${lessonName(whole)} today.`;
+  const step = lessons.some((l) => l.progress.some((p) => today(p.lastEndedAt)));
+  return step && today(reviewedAt) ? "You reviewed your words and finished a step today." : null;
+}
+
+/** What comes after a good place to stop: the step, and its lesson if that is another. */
+export function afterwards(next: Step, at: number | null, begun: Progress | undefined): string {
+  const where = next.lesson.id === at ? "" : `, in ${lessonName(next.lesson)}`;
+  return `Next is ${begun ? "the rest of " : ""}${next.spec.name}${where}.`;
+}
+
+/**
+ * Why there is no next step: everything is finished, or the end was reached
+ * past lessons never done, or what is left is all sound and nothing here speaks.
+ */
+export function whyNothingNext(lessons: Chapter[], sound: string[]): string {
+  if (sound.length > 0) {
+    return `What is left is all sound: ${sound.join(" and ")}. That needs a Korean voice, and there isn\u2019t one here right now.`;
+  }
+  return lessons.every((l) => stepLeft(l, true) === null)
+    ? "Every lesson is finished."
+    : "You are at the end of the last lesson.";
 }
 
 function count(words: number): string {

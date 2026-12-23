@@ -85,6 +85,13 @@ type Vocab struct {
 	// Accept lists other typed answers that are just as right as Korean, where
 	// the headword's own notation cannot say so: 예 for 네, 일학년 for 1학년.
 	Accept []string `json:"accept,omitempty"`
+	// Say is the entry as people say it, where the dictionary form is something
+	// nobody says: 안녕하세요. for 안녕하다. Optional, and no part of what the entry
+	// is found by.
+	Say *Say `json:"say,omitempty"`
+	// NotAlone marks a word that is never said by itself, like 씨, which follows
+	// a name. Listen and repeat does not ask for it.
+	NotAlone bool `json:"notAlone,omitempty"`
 	// POS is a part of speech: noun, verb, adjective, adverb, particle, expression.
 	POS string `json:"pos"`
 	// SpeechLevel is deferential, polite, intimate, plain, or empty where the
@@ -97,6 +104,12 @@ type Vocab struct {
 	// Skills tags the entry with skill-map ids beyond the vocab skills that
 	// already list it by word. Resolved against the skill map at load time.
 	Skills []string `json:"skills,omitempty"`
+}
+
+// Say is something to say, and what it means said that way.
+type Say struct {
+	Korean  string `json:"korean"`
+	English string `json:"english"`
 }
 
 // GrammarPoint is a named pattern that exercises can be attributed to, so the
@@ -270,6 +283,14 @@ func (l Lesson) validate() error {
 		}
 		if strings.TrimSpace(v.POS) == "" {
 			bad("vocab[%d] (%s): pos is empty", i, v.Korean)
+		}
+		if v.Say != nil {
+			if strings.TrimSpace(v.Say.Korean) == "" || strings.TrimSpace(v.Say.English) == "" {
+				bad("vocab[%d] (%s): say needs both korean and english", i, v.Korean)
+			}
+			if v.NotAlone {
+				bad("vocab[%d] (%s): has a say, so it cannot be notAlone", i, v.Korean)
+			}
 		}
 	}
 

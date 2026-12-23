@@ -17,7 +17,7 @@ import {
   NotFound,
   Page,
 } from "../components/Page";
-import { introParts, stepLeft, stepPath, stepsOf, titleParts } from "../lesson";
+import { canRun, introParts, lessonName, nextStep, stepPath, stepsOf, titleParts } from "../lesson";
 import { extrasFor, type ModuleSpec } from "../modules";
 import type { Progress } from "../place";
 import { useLessonPlaces, useUpNext } from "../study";
@@ -64,7 +64,8 @@ function Lesson({ lesson }: { lesson: ChapterDetail }) {
   const { first, rest } = introParts(lesson.intro);
   // With every step done, on to the lesson after.
   const { next, voice } = useUpNext({ lessonId: lesson.id });
-  const left = stepLeft(lesson, voice);
+  // Undefined while it hangs on a voice that is not known of yet, null when done.
+  const { step: left } = nextStep([lesson], null, voice);
   const begun = left && places?.get(left.spec.mode);
 
   return (
@@ -97,26 +98,29 @@ function Lesson({ lesson }: { lesson: ChapterDetail }) {
             progress={lesson.progress.find((p) => p.mode === m.mode)}
             left={places?.get(m.mode)}
             next={m.mode === left?.spec.mode}
+            silent={!canRun(m, voice ?? true)}
           />
         ))}
       </ol>
 
-      {/* Kept waiting for the place, so it never says Start and then Continue. */}
-      <Dock onPage>
-        <div className="flex min-h-14 w-full sm:justify-start">
-          {left
-            ? places && (
-                <Link to={stepPath(left)} className={mainButton}>
-                  {begun ? "Continue" : "Start"}
-                </Link>
-              )
-            : next && (
-                <Link to={`/chapters/${next.lesson.id}`} className={mainButton}>
-                  Next lesson: {titleParts(next.lesson.title).english}
-                </Link>
-              )}
-        </div>
-      </Dock>
+      {/* Kept waiting for the place, so it never says Start and then Continue.
+          With nothing left here or after, there is nothing to press. */}
+      {(left !== null || next !== null) && (
+        <Dock onPage>
+          <div className="flex min-h-14 w-full sm:justify-start">
+            {left && places && (
+              <Link to={stepPath(left)} className={mainButton}>
+                {begun ? "Continue" : "Start"}
+              </Link>
+            )}
+            {left === null && next && (
+              <Link to={`/chapters/${next.lesson.id}`} className={mainButton}>
+                Next: {lessonName(next.lesson)}
+              </Link>
+            )}
+          </div>
+        </Dock>
+      )}
 
       <div className="sm:mt-6">
         {rest && (
@@ -181,6 +185,7 @@ function StepRow({
   progress,
   left,
   next,
+  silent,
 }: {
   number: number;
   spec: ModuleSpec;
@@ -189,6 +194,8 @@ function StepRow({
   /** How far a run was left, when opening the step picks it up. */
   left: Progress | undefined;
   next: boolean;
+  /** It is all sound, and nothing here speaks Korean. */
+  silent: boolean;
 }) {
   const done = (progress?.sessions ?? 0) > 0;
   return (
@@ -206,7 +213,13 @@ function StepRow({
             {spec.name}
           </span>
           <span className={`text-sm ${next || left ? "" : "text-quiet"}`}>
-            {left ? continues(left) : done ? result(progress?.bestScore ?? null) : next ? "Next" : ""}
+            {silent && !done
+              ? "Needs a Korean voice"
+              : left
+                ? continues(left)
+                : done
+                  ? result(progress?.bestScore ?? null)
+                  : next && "Next"}
           </span>
         </span>
       </Link>

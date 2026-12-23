@@ -38,6 +38,7 @@ src/
   modules.ts        the steps of a lesson, in order, and their addresses
   lesson.ts         a lesson's title, what is left in it, and what comes next
   today.ts          what one sitting holds, in a sentence
+  ear.ts            letters by ear: which rows of the chart come when, what is still missed
   sayable.ts        what listen and repeat has you say, and what is recorded
   recorder.ts       one take from the microphone, kept in memory
   audio.ts          every sound the app makes, one at a time
@@ -87,7 +88,13 @@ asks `/api/health` once up front. With no Ollama running, comprehension falls
 back to marking your own answer against the model answer and says so once. With
 no TTS sidecar and no cached audio, play buttons are not shown at all, unless
 the browser has a Korean voice of its own. The two modules that are all sound
-(`needsVoice` in `modules.ts`) then say so and are not offered as the next step.
+(`needsVoice` in `modules.ts`) then say so and are not offered as the next step. A browser may take up to a
+second to list its voices. Until then `useUpNext` leaves out what depends on it,
+and Today keeps the room, so no step is offered and then swapped for another.
+
+The built files in `/assets` are sent gzipped to browsers that take it and kept
+by them for good, since their names change with every build; `index.html` is never
+kept. See `internal/api/static.go` and `gzip.go`.
 
 ## Recording
 
@@ -207,7 +214,8 @@ starts it again.
 
 ## Sessions
 
-A session is created lazily, on the first recorded attempt, so opening a module
+A session is created lazily, on the first recorded attempt or the first mark kept
+without one (the first of two sentences in listen and repeat), so opening a module
 and backing out leaves nothing behind. Attempts go through a queue in
 `writer.ts` rather than firing in parallel: the last answer of a module has to
 reach the server before `endSession` does — otherwise it is refused and lost —
@@ -233,4 +241,9 @@ one with its own shape, as Learn has.
   its last answer. "Start over" clears the place and leaves the session open:
   its answers count toward skills and weak spots, but part of a run gets no
   score.
+- Answers the server could not take are held and tried again, ever more slowly.
+  Opening a run or Today sends them at once and waits for them, so it goes on
+  after the last of them.
+- What was missed in a review or in letters by ear joins the end of the line as
+  the same item again (`Turn` in `place.ts`). Counts are of items, not questions.
 - An answer is sent with a key, so one whose reply was lost is kept once.

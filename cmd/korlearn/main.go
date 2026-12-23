@@ -329,6 +329,9 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 		}
 		for _, v := range vocab {
 			texts = append(texts, v.Korean)
+			if v.Say != nil {
+				texts = append(texts, v.Say.Korean)
+			}
 			// Practice reads an entry like 비(가) 오다 without its brackets.
 			if spoken := spokenText(v.Korean); spoken != "" {
 				texts = append(texts, spoken)

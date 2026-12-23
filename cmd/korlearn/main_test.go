@@ -19,7 +19,7 @@ import (
 )
 
 const publicLesson = `{"schemaVersion":3,"book":"Public","lesson":1,"position":1,"title":"One","intro":"Intro.",
- "vocab":[{"korean":"하나","english":["one"],"pos":"number"}],
+ "vocab":[{"korean":"하나","english":["one"],"pos":"number","say":{"korean":"하나요.","english":"Just one."}}],
  "grammarPoints":[{"id":"g","title":"G","explanation":"","example":{"korean":"예문 [예문]","english":"Example"}},
   {"id":"h","title":"H","explanation":"","example":{"korean":"누구예요? 저예요.","english":"Who is it? It's me."}}],
  "exercises":[
@@ -120,7 +120,7 @@ func TestPrewarmCoversEveryPlayButtonAndLeavesTheDatabaseAlone(t *testing.T) {
 	}
 
 	slices.Sort(spoken)
-	want := []string{"나", "누구예요?", "누구예요? 저예요.", "반", "밥이에요? 네, 밥이에요.", "밥이에요? 예, 밥이에요.", "방", "비 오다", "아", "어", "엄마", "예문", "와", "으막", "저예요.", "채기에요", "책, 밥", "책이에요?", "하나", "학생"}
+	want := []string{"나", "누구예요?", "누구예요? 저예요.", "반", "밥이에요? 네, 밥이에요.", "밥이에요? 예, 밥이에요.", "방", "비 오다", "아", "어", "엄마", "예문", "와", "으막", "저예요.", "채기에요", "책, 밥", "책이에요?", "하나", "하나요.", "학생"}
 	if !slices.Equal(spoken, want) {
 		t.Errorf("prewarmed %q\n     want %q", spoken, want)
 	}

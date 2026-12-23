@@ -81,6 +81,12 @@ export function VocabListPage() {
   );
 }
 
+/** What there is to add to a word: not its note, if that only gives how it is said. */
+function extra({ irregular, notes, say }: VocabItem): string {
+  const said = say && notes.includes(say.korean.replace(/[.?!]+$/, ""));
+  return [irregular && `${irregular} irregular`, !said && notes].filter(Boolean).join(". ");
+}
+
 const takeFocus = (el: HTMLElement | null) => el?.focus();
 
 function WordRow({ word: v, hidden }: { word: VocabItem; hidden: boolean }) {
@@ -98,11 +104,9 @@ function WordRow({ word: v, hidden }: { word: VocabItem; hidden: boolean }) {
           className="outline-none"
         >
           {v.english.join(", ")}
-          {(v.notes || v.irregular) && (
+          {extra(v) && (
             <span className="block text-sm text-quiet">
-              <Mixed>
-                {[v.irregular && `${v.irregular} irregular`, v.notes].filter(Boolean).join(". ")}
-              </Mixed>
+              <Mixed>{extra(v)}</Mixed>
             </span>
           )}
         </span>
@@ -121,6 +125,20 @@ function WordRow({ word: v, hidden }: { word: VocabItem; hidden: boolean }) {
       <span className="flex justify-center">
         <SpeakButton text={v.korean} />
       </span>
+      {v.say && (
+        <>
+          <span className="text-sm text-quiet">
+            People say{" "}
+            <span lang="ko" className="block text-lg text-ink">
+              {v.say.korean}
+            </span>
+          </span>
+          <span className="self-end leading-7">{shown && v.say.english}</span>
+          <span className="flex justify-center self-end">
+            <SpeakButton text={v.say.korean} />
+          </span>
+        </>
+      )}
     </li>
   );
 }

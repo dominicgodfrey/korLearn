@@ -22,7 +22,7 @@ const answer = (itemId: number): AnswerInput => ({
  * A server that keeps what it is sent the way the real one does: an answer and
  * its place together, and an answer with a key it has seen only once.
  */
-function fake(sessionId: number | null = null) {
+function fake(sessionId: number | null = null, wait: (ms: number) => Promise<void> = async () => {}) {
   const kept: AttemptInput[] = [];
   const log: string[] = [];
   const s = {
@@ -61,7 +61,7 @@ function fake(sessionId: number | null = null) {
     waiting: (e: unknown) => (s.waiting = e),
     lost: (e: unknown) => (s.lost = e),
   };
-  const writer = new Writer(server, sessionId, trouble, async () => {});
+  const writer = new Writer(server, sessionId, trouble, wait);
   return { s, writer };
 }
 
@@ -171,4 +171,41 @@ test("giving a run up clears its place after the answers before it", async () =>
   await writer.settled();
   assert.deepEqual(s.log, ["answer 1"]);
   assert.equal(s.place, null);
+});
+
+test("a move that keeps a mark starts the session itself", async () => {
+  const { s, writer } = fake();
+  writer.move("first sentence marked", true);
+  writer.record(answer(1), "second");
+  await writer.settled();
+  assert.deepEqual(s.log, ["start", "place", "answer 1"]);
+  assert.equal(s.place, "second");
+});
+
+test("hurrying sends what is held at once, and all that waits behind it", async () => {
+  // A wait that never ends by itself.
+  const { s, writer } = fake(7, () => new Promise(() => {}));
+  s.failures = [{ error: new Down() }];
+  writer.record(answer(1), "one");
+  writer.record(answer(2), "two");
+  await new Promise((r) => setTimeout(r));
+  assert.equal(writer.stuck, true);
+  assert.deepEqual(s.log, []);
+  await writer.hurry();
+  assert.deepEqual(s.log, ["answer 1", "answer 2"]);
+  assert.equal(s.place, "two");
+  assert.equal(writer.stuck, false);
+});
+
+test("hurrying a server that is still down does not wait for it", async () => {
+  const { s, writer } = fake(7, () => new Promise(() => {}));
+  s.failures = [{ error: new Down() }, { error: new Down() }];
+  writer.record(answer(1), "one");
+  await new Promise((r) => setTimeout(r));
+  await writer.hurry();
+  assert.deepEqual(s.log, []);
+  assert.equal(writer.stuck, true);
+  // And asked once more, once it is back, it goes through.
+  await writer.hurry();
+  assert.deepEqual(s.log, ["answer 1"]);
 });

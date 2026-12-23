@@ -102,6 +102,10 @@ export interface VocabItem {
   english: string[];
   /** Other typed answers that are just as right. */
   accept: string[];
+  /** The word as it is really said, 안녕하세요. for 안녕하다. Null for as it stands. */
+  say: { korean: string; english: string } | null;
+  /** Never said by itself, like 씨. */
+  notAlone: boolean;
   pos: string;
   speechLevel: string;
   irregular: string | null;
@@ -325,6 +329,8 @@ export interface Today {
   nextDue: string | null;
   /** The lesson most recently studied. */
   lessonId: number | null;
+  /** When a review was last finished. */
+  reviewedAt: string | null;
 }
 
 /**

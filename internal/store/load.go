@@ -124,19 +124,29 @@ func loadLesson(ctx context.Context, tx *sql.Tx, l seed.Lesson, now string) erro
 		if err != nil {
 			return err
 		}
+		say := ""
+		if v.Say != nil {
+			b, err := json.Marshal(v.Say)
+			if err != nil {
+				return err
+			}
+			say = string(b)
+		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO vocab (chapter_id, korean, english_json, accept_json, pos, speech_level, irregular, notes, ord, retired_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+			INSERT INTO vocab (chapter_id, korean, english_json, accept_json, say_json, not_alone, pos, speech_level, irregular, notes, ord, retired_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
 			ON CONFLICT (chapter_id, korean) DO UPDATE SET
 				english_json = excluded.english_json,
 				accept_json  = excluded.accept_json,
+				say_json     = excluded.say_json,
+				not_alone    = excluded.not_alone,
 				pos          = excluded.pos,
 				speech_level = excluded.speech_level,
 				irregular    = excluded.irregular,
 				notes        = excluded.notes,
 				ord          = excluded.ord,
 				retired_at   = NULL`,
-			chapterID, v.Korean, string(english), string(accept), v.POS, v.SpeechLevel, v.Irregular, v.Notes, i); err != nil {
+			chapterID, v.Korean, string(english), string(accept), say, v.NotAlone, v.POS, v.SpeechLevel, v.Irregular, v.Notes, i); err != nil {
 			return fmt.Errorf("upsert vocab %q: %w", v.Korean, err)
 		}
 	}

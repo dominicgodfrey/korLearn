@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import type { Chapter, Today } from "../api";
 import {
   Dock,
   ErrorBox,
@@ -8,19 +9,20 @@ import {
   mainButton,
   Page,
   quietButton,
-  secondaryButton,
+  secondaryButtonTall,
   Stage,
 } from "../components/Page";
-import { titleParts } from "../lesson";
+import { lessonName, soundLeft, titleParts, type Step } from "../lesson";
+import type { Progress } from "../place";
 import { useLessonPlaces, useUpNext } from "../study";
-import { plan, whenDue } from "../today";
+import { afterwards, enoughToday, plan, whenDue, whyNothingNext } from "../today";
 
 /**
  * The first screen: what this sitting holds, and one button that starts it.
  * What is next is worked out in lesson.ts, and how it is put in today.ts.
  */
 export function TodayPage() {
-  const { lessons, today, next, error } = useUpNext();
+  const { lessons, today, voice, next, lesson: current, error } = useUpNext();
   const places = useLessonPlaces(next?.lesson.id ?? 0, !!next);
 
   if (error) {
@@ -30,14 +32,14 @@ export function TodayPage() {
       </Page>
     );
   }
-  if (!lessons || !today || next === undefined || (next && !places)) {
+  if (!lessons || !today || current === undefined) {
     return (
       <Page title="">
         <Loading />
       </Page>
     );
   }
-  const lesson = next?.lesson ?? lessons.find((l) => l.id === today.lessonId) ?? lessons[0];
+  const lesson = current ?? lessons.find((l) => l.id === today.lessonId) ?? lessons[0];
   if (!lesson) {
     return (
       <Page title="">
@@ -46,9 +48,14 @@ export function TodayPage() {
     );
   }
 
-  const sitting = plan(today, today.reviewed, next, next ? places?.get(next.spec.mode) : undefined);
   const { korean, english } = titleParts(lesson.title);
   const now = new Date();
+  // Whether there is a voice can take a second to know, and with it what comes
+  // next. The room is kept until then: no step is offered only to be swapped.
+  const known = next !== undefined && (next === null || places !== undefined);
+  const { heading, says, main, short } = known
+    ? sittingOf(lessons, today, voice ?? true, next, next ? places?.get(next.spec.mode) : undefined, now)
+    : {};
 
   return (
     <Page title="">
@@ -71,29 +78,21 @@ export function TodayPage() {
             {korean}
           </p>
         )}
-        <h1 className="mt-6 text-2xl font-semibold leading-snug sm:text-3xl">
-          {sitting ? `Lesson ${lesson.lessonNo}, ${english}` : "Done for today"}
+        <h1 className="mt-6 min-h-[1.375em] text-balance text-2xl font-semibold leading-snug sm:text-3xl">
+          {known && (heading ?? `${lessonName(lesson)}: ${english}`)}
         </h1>
-        <p className="mt-2.5 max-w-[24em] text-balance text-lg">
-          {!sitting
-            ? `Every lesson is finished.${today.nextDue ? ` Words come back for review ${whenDue(today.nextDue, now)}.` : ""}`
-            : today.lessonId === null && next
-              ? `korLearn teaches you Korean, one short step at a time. First: ${next.spec.name}.`
-              : sitting.holds}
-        </p>
+        <p className="mt-2.5 min-h-14 max-w-[24em] text-balance text-lg">{says}</p>
       </Stage>
       <Dock onPage>
-        {sitting ? (
-          <Link to={sitting.to} className={mainButton}>
-            {sitting.resumes ? "Continue" : "Start"}
-          </Link>
-        ) : (
-          <Link to="/practice" className={secondaryButton}>
-            Practice weak spots
-          </Link>
-        )}
+        <div className="flex min-h-14 w-full justify-center">
+          {main && (
+            <Link to={main.to} className={main.quiet ? quietMain : mainButton}>
+              {main.name}
+            </Link>
+          )}
+        </div>
         <div className="flex flex-wrap justify-center gap-x-5 sm:gap-x-8">
-          {sitting?.short && (
+          {short && (
             <Link to="/review?short" className={quietButton}>
               Just 5 minutes
             </Link>
@@ -105,6 +104,54 @@ export function TodayPage() {
       </Dock>
     </Page>
   );
+}
+
+/** As wide as the main button, for going on when nothing asks you to. */
+const quietMain = `${secondaryButtonTall} w-full text-lg sm:w-80`;
+
+/** What the screen says and offers, once what is next is known. */
+function sittingOf(
+  lessons: Chapter[],
+  today: Today & { reviewed: Progress | undefined },
+  voice: boolean,
+  next: Step | null,
+  begun: Progress | undefined,
+  now: Date,
+): {
+  /** Left out where the lesson is the heading. */
+  heading?: string;
+  says?: string;
+  main?: { to: string; name: string; quiet?: boolean };
+  short?: boolean;
+} {
+  const here = today.lessonId === null ? null : { lessonId: today.lessonId };
+  const sitting = plan(today, today.reviewed, next, begun);
+  if (!sitting) {
+    const back = today.nextDue ? ` Words come back for review ${whenDue(today.nextDue, now)}.` : "";
+    return {
+      heading: "Done for today",
+      says: whyNothingNext(lessons, voice ? [] : soundLeft(lessons, here)) + back,
+      main: { to: "/practice", name: "Practice weak spots", quiet: true },
+    };
+  }
+  const name = sitting.resumes ? "Continue" : "Start";
+  // Words due always come first, so what is left once they are done is a step.
+  const enough = sitting.review ? null : enoughToday(lessons, today.reviewedAt, voice, now);
+  if (enough && next) {
+    return {
+      heading: "A good place to stop",
+      says: `${enough} ${afterwards(next, today.lessonId, begun)}`,
+      main: { to: sitting.to, name: "Keep going", quiet: true },
+    };
+  }
+  return {
+    says:
+      here === null && next
+        ? `korLearn teaches you Korean, one short step at a time. First: ${next.spec.name}.`
+        : sitting.holds,
+    main: { to: sitting.to, name },
+    short: sitting.short,
+  };
 }
 
 /** What a korLearn with nothing in it says. */
