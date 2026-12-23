@@ -96,6 +96,7 @@ field means content that never appears in study:
 - Unknown fields are rejected. (Caveat: JSON field matching is
   case-insensitive, so `speechlevel` still binds to `speechLevel`.)
 - `position` must be unique across every file in every book.
+- Type quotation marks and apostrophes straight. The app curls them.
 - Vocab is unique per lesson by `korean`; exercises by `(kind, prompt)`;
   passages by `korean`. Duplicates would overwrite each other on load.
 - `grammarPoint` on an exercise must name a `grammarPoints` id in the same file.

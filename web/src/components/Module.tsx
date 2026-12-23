@@ -309,8 +309,8 @@ export function ModuleFrame({
  * Speaks Korean text, through the sidecar or the browser's own voice.
  *
  * Renders nothing when neither can speak, so a page of words does not fill
- * with dead buttons, nor for a text with nothing to say in it. If one play still fails, the button says so and can be
- * tried again.
+ * with dead buttons, nor for a text with nothing to say in it. If one play still
+ * fails, the button says so and can be tried again.
  */
 export function SpeakButton({
   text,

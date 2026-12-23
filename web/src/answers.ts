@@ -125,8 +125,9 @@ export function acceptedForms(korean: string): string[] {
 
 const EU_WITH_FINAL: Record<string, string> = { ㄴ: "은", ㄹ: "을", ㅁ: "음", ㅂ: "읍" };
 
-/** A figure as it is said before a counter like 학년: 12 is 십이. */
+/** A figure as it is said before a counter like 학년: 12 is 십이. One past the thousands is left. */
 function inWords(figure: string): string {
+  if (figure.length > 4) return figure;
   const said = [...figure].map((d, i) => {
     const place = ["", "십", "백", "천"][figure.length - 1 - i] ?? "";
     if (d === "0") return "";
@@ -138,7 +139,7 @@ function inWords(figure: string): string {
 /** What an answer says, however it is spaced, with figures in words and its parts in one order. */
 const inSubstance = (text: string) =>
   normalize(text)
-    .replace(/(?<!\d)\d{1,4}(?!\d)/g, inWords)
+    .replace(/\d+/g, inWords)
     .replace(/\s/g, "")
     .split(/[/,]/)
     .sort()
