@@ -1,6 +1,7 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 
+import { stopAudio } from "./audio";
 import { api, ApiError, type AttemptInput, type SessionMode } from "./api";
 
 /** Whether a string contains Hangul, so it can be marked lang="ko". */
@@ -54,6 +55,11 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
 
   const persist = useCallback(async <T,>(send: () => Promise<T>): Promise<T> => {
     for (let tries = 0; ; tries++) {
+      // Stopped, the server refuses at once. Frozen, it says nothing at all.
+      const slow = window.setTimeout(() => {
+        setWaiting(new TypeError("no reply"));
+        warnBeforeClosing();
+      }, NO_REPLY_MS);
       try {
         const result = await send();
         setWaiting(null);
@@ -66,6 +72,8 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
         setWaiting(e);
         warnBeforeClosing();
         await new Promise((r) => setTimeout(r, Math.min(500 * 2 ** tries, 4000)));
+      } finally {
+        window.clearTimeout(slow);
       }
     }
   }, []);
@@ -92,6 +100,8 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
   const record = useCallback(
     (attempt: Omit<AttemptInput, "sessionId">) => {
       unsent++;
+      // On to the next: a word still loading must not be spoken over it.
+      stopAudio();
       chain.current = chain.current
         .then(() =>
           // Held at the head of the chain while it is retried, so the answers
@@ -142,6 +152,7 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
 // wait, the browser asks before closing until the last of them, from whichever
 // run, has been dealt with.
 let unsent = 0;
+const NO_REPLY_MS = 4000;
 let held = false;
 
 function askFirst(e: BeforeUnloadEvent) {

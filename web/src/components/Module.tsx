@@ -251,9 +251,12 @@ export function useSpeech() {
   const health = useHealth();
   const voice = useKoreanVoice();
   return {
-    known: health.known && (health.tts || voice !== "unknown"),
+    known: health.known && (health.listening || voice !== "unknown"),
     sidecar: health.tts,
     available: health.tts || voice === "yes",
+    // With only some words cached, buttons are worth showing and listening
+    // drills are not worth asking.
+    listening: health.listening || voice === "yes",
   };
 }
 
@@ -269,10 +272,12 @@ export function SpeakButton({
   text,
   label,
   large = false,
+  onFail,
 }: {
   text: string;
   label?: string;
   large?: boolean;
+  onFail?: () => void;
 }) {
   const speech = useSpeech();
   const [failed, setFailed] = useState(false);
@@ -288,7 +293,11 @@ export function SpeakButton({
       onClick={(e) => {
         e.stopPropagation();
         setFailed(false);
-        void speak(text, { sidecar: speech.sidecar }).then((ok) => !ok && setFailed(true));
+        void speak(text, { sidecar: speech.sidecar }).then((ok) => {
+          if (ok) return;
+          setFailed(true);
+          onFail?.();
+        });
       }}
       className={[
         large

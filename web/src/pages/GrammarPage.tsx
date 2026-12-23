@@ -68,9 +68,9 @@ export function GrammarPage() {
   const steps = useMemo(
     () =>
       grammar.data && exercises.data
-        ? plan(grammar.data, exercises.data.filter((e) => canAsk(e.payload, speech.available)))
+        ? plan(grammar.data, exercises.data.filter((e) => canAsk(e.payload, speech.listening)))
         : [],
-    [grammar.data, exercises.data, speech.available],
+    [grammar.data, exercises.data, speech.listening],
   );
 
   return (

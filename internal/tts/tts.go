@@ -84,6 +84,12 @@ type Cache struct {
 
 	mu        sync.Mutex
 	downUntil time.Time
+
+	// turn is held while a clip is made. The sidecar makes one at a time, so
+	// clips asked for together queue up either way; waiting here, before the
+	// clock starts, keeps the last of them from timing out behind the others
+	// and passing for an outage.
+	turn chan struct{}
 }
 
 // New returns a cache tuned for serving clicks: a short timeout and a
@@ -99,6 +105,7 @@ func New(dir, sidecarURL, voice string) *Cache {
 		Client:  &http.Client{},
 		Timeout: ServeTimeout,
 		DownFor: DownFor,
+		turn:    make(chan struct{}, 1),
 	}
 }
 
@@ -124,8 +131,28 @@ func (c *Cache) Path(ctx context.Context, text string) (string, error) {
 
 	// Checked after the cache, so a prewarmed clip still plays while the
 	// sidecar is stopped.
+	down := fmt.Errorf("%w at %s; retrying shortly", ErrSidecarDown, c.SidecarURL)
 	if c.isDown() {
-		return "", fmt.Errorf("%w at %s; retrying shortly", ErrSidecarDown, c.SidecarURL)
+		return "", down
+	}
+	select {
+	case c.turn <- struct{}{}:
+		defer func() { <-c.turn }()
+	case <-ctx.Done():
+		return "", ctx.Err() // moved on before its turn came
+	}
+	// Whoever was ahead may have made this very clip, or found the sidecar gone.
+	if playable(path) {
+		return path, nil
+	}
+	if c.isDown() {
+		return "", down
+	}
+	if c.DownFor > 0 {
+		// The sidecar finishes what it has started, wanted or not. Giving up on
+		// it would lose the clip and hand its delay to the next one. A batch
+		// has nobody behind it, and stops at Ctrl-C.
+		ctx = context.WithoutCancel(ctx)
 	}
 
 	audio, err := c.synthesize(ctx, text)
@@ -138,6 +165,12 @@ func (c *Cache) Path(ctx context.Context, text string) (string, error) {
 	return path, nil
 }
 
+// Has reports whether the clip for text is in the cache, so that it plays with
+// no sidecar at all.
+func (c *Cache) Has(text string) bool {
+	return playable(filepath.Join(c.Dir, c.key(norm.NFC.String(text))+".wav"))
+}
+
 // Status reports whether audio can be served: sidecar is true when the
 // sidecar answers its health check within a second, and cached is true when
 // the cache already holds at least one clip, which plays with no sidecar at
@@ -146,13 +179,18 @@ func (c *Cache) Path(ctx context.Context, text string) (string, error) {
 // A healthy answer also clears a remembered outage, so restarting the sidecar
 // is noticed by the next status check rather than half a minute later.
 func (c *Cache) Status(ctx context.Context) (sidecar, cached bool) {
-	sidecar = c.probe(ctx)
-	if sidecar {
-		c.mu.Lock()
-		c.downUntil = time.Time{}
-		c.mu.Unlock()
+	return c.Up(ctx), c.HasAny()
+}
+
+// Up is the sidecar half of Status.
+func (c *Cache) Up(ctx context.Context) bool {
+	if !c.probe(ctx) {
+		return false
 	}
-	return sidecar, c.hasCachedAudio()
+	c.mu.Lock()
+	c.downUntil = time.Time{}
+	c.mu.Unlock()
+	return true
 }
 
 func (c *Cache) probe(ctx context.Context) bool {
@@ -171,11 +209,11 @@ func (c *Cache) probe(ctx context.Context) bool {
 	return resp.StatusCode == http.StatusOK
 }
 
-// hasCachedAudio reports whether Dir holds at least one finished clip. It
+// HasAny reports whether Dir holds at least one finished clip. It
 // reads the directory in small batches and stops at the first wav, so a cache
 // of thousands of clips costs no more than one of a few. Temporary files from
 // a write in progress do not count.
-func (c *Cache) hasCachedAudio() bool {
+func (c *Cache) HasAny() bool {
 	d, err := os.Open(c.Dir)
 	if err != nil {
 		return false

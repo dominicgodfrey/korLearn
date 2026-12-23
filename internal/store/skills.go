@@ -339,3 +339,24 @@ func (db *DB) SkillItems(ctx context.Context, slug string) ([]SkillItem, error) 
 	}
 	return out, rows.Err()
 }
+
+// ListeningTexts returns what the live listening drills play.
+func (db *DB) ListeningTexts(ctx context.Context) ([]string, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT DISTINCT json_extract(NULLIF(e.payload_json, ''), '$.speak') AS speak
+		FROM exercises e JOIN chapters c ON c.id = e.chapter_id
+		WHERE e.retired_at IS NULL AND c.retired_at IS NULL AND speak <> ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

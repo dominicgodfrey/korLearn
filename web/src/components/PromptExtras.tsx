@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { api, type ExercisePayload } from "../api";
 import { Figure } from "./Figure";
@@ -14,6 +15,15 @@ export function canAsk(payload: ExercisePayload | null | undefined, audio: boole
   return audio || !payload?.speak;
 }
 
+function NoAudio() {
+  return (
+    <p role="status" className="text-sm text-stone-500 dark:text-stone-400">
+      Audio isn&rsquo;t available right now, so this one can&rsquo;t be heard. Check your answer to
+      see what it was.
+    </p>
+  );
+}
+
 /**
  * What an exercise shows besides its prompt: a sound to listen to (dictation,
  * letter recognition) and the figure it is answered from (a map for location
@@ -27,6 +37,7 @@ export function PromptExtras({
   chapterId: number;
 }) {
   const speech = useSpeech();
+  const [silent, setSilent] = useState(false);
   const wantsFigure = Boolean(payload?.figure);
   const chapter = useQuery({
     queryKey: ["chapter", chapterId],
@@ -39,18 +50,24 @@ export function PromptExtras({
     <div className="mt-4 space-y-4">
       {payload?.speak &&
         (speech.known && !speech.available ? (
-          <p className="text-sm text-stone-500 dark:text-stone-400">
-            Audio isn&rsquo;t available right now, so this one can&rsquo;t be heard. Check your
-            answer to see what it was.
-          </p>
+          <NoAudio />
         ) : (
           <div className="flex items-center gap-3">
             {/* A label that does not name the text: here the text is the
                 answer, and the button's name would give it away. */}
-            <SpeakButton text={payload.speak} label="Play the sound" large />
-            <span className="text-sm text-stone-500 dark:text-stone-400">
-              Play, then write what you hear
-            </span>
+            <SpeakButton
+              text={payload.speak}
+              label="Play the sound"
+              large
+              onFail={() => setSilent(true)}
+            />
+            {silent ? (
+              <NoAudio />
+            ) : (
+              <span className="text-sm text-stone-500 dark:text-stone-400">
+                Play, then write what you hear
+              </span>
+            )}
           </div>
         ))}
       {chapter.isLoading && <Loading what="figure" />}

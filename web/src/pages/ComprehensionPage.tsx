@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 
@@ -14,7 +14,7 @@ import {
   textField,
 } from "../components/Page";
 import { stopAudio } from "../audio";
-import { useHealth } from "../health";
+import { healthQuery, useHealth } from "../health";
 import { langOf, useSession, useStopwatch } from "../study";
 
 interface Step {
@@ -62,9 +62,12 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
   // found down by the first answer it refuses. Either way the explanation is
   // given once, on the first question it affects, not on every one after.
   const health = useHealth();
-  const [graderFailed, setGraderFailed] = useState(false);
+  const qc = useQueryClient();
+  // One failure may be the model still loading, so the next question asks
+  // again. Two in a row and the rest of the run is marked by hand.
+  const [failures, setFailures] = useState(0);
   const [noticeOn, setNoticeOn] = useState<number | null>(null);
-  const graderOffline = !health.grader || graderFailed;
+  const graderOffline = !health.grader || failures >= 2;
 
   const { record, finish, error } = useSession(chapterId, "comprehension");
   const watch = useStopwatch();
@@ -93,6 +96,7 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
       elapsedMs: watch.elapsed(),
       rubric: rubric ? JSON.stringify(rubric) : undefined,
     });
+    if (rubric) setFailures(0);
     watch.reset();
     if (correct) setRight((n) => n + 1);
     setIndex((i) => i + 1);
@@ -146,7 +150,9 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
         graderOffline={graderOffline}
         explainOffline={noticeOn === null || noticeOn === step.question.id}
         onUngraded={() => {
-          setGraderFailed(true);
+          setFailures((n) => n + 1);
+          // Gone for good, it is not worth another wait: the check says so.
+          void qc.invalidateQueries({ queryKey: healthQuery.queryKey });
           setNoticeOn((n) => n ?? step.question.id);
         }}
         onDone={(correct, typed, rubric) => answered(step.question, correct, typed, rubric)}

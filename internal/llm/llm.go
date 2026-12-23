@@ -335,7 +335,8 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 		// One-syllable entries are skipped: they turn up inside unrelated
 		// words constantly, and a false demotion punishes a correct answer,
 		// which is far worse than the lenient grade it would be replacing.
-		if len([]rune(word)) < 2 {
+		// 사람 is skipped because the word beside it makes the claim.
+		if len([]rune(word)) < 2 || word == "사람" {
 			continue
 		}
 		// The correction only has to contain the word: it may join two words
@@ -357,8 +358,8 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 }
 
 // spelled matches a year or a lesson whose number is written in Hangul or set
-// apart: 이학년, 이 학년, 2 학년.
-var spelled = regexp.MustCompile(`(^|[^가-힣\d])([일이삼사]|\d+)\s*(학년|과)`)
+// apart: 이학년, 이 학년, 2 학년. 사과 written together is an apple.
+var spelled = regexp.MustCompile(`(^|[^가-힣\d])(?:([일이삼사]|\d+)\s*학년|([일이삼]|사\s|\d+)\s*과)`)
 
 // digits writes those the one way the word list does, 2학년, since to the model
 // and the learner they are the same word.

@@ -55,6 +55,11 @@ export function TypedAnswer({
   return (
     <form
       onKeyDown={onKeyDown}
+      // The verdict moves the buttons down, so the second press of a
+      // double-click lands beside them and would take focus off Continue.
+      onMouseDown={(e) => {
+        if (e.detail > 1 && e.target !== input.current) e.preventDefault();
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         if (verdict !== null) {
