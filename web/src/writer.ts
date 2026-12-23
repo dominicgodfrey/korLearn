@@ -98,6 +98,14 @@ export class Writer {
     else this.push({ place });
   }
 
+  /**
+   * Whether an answer would be lost if the page went now: the server cannot take
+   * it, or there is no session yet to hand it over to.
+   */
+  get atRisk(): boolean {
+    return this.stuck || (this.id === null && this.queue.some((w) => w.attempt));
+  }
+
   /** Resolves once everything handed over so far is saved, or lost. */
   settled(): Promise<unknown> {
     return this.chain;
@@ -139,7 +147,8 @@ export class Writer {
 
   /**
    * The page is going away: hands over everything still waiting at once. Order
-   * is lost, so only one of them carries the place, the newest. If the page
+   * is lost, so only one of them carries the place, the newest, and the server
+   * keeps that over an older one still on its way: see Snapshot in place.ts. If the page
    * comes back after all the queue carries on, and the server knows each answer
    * it has already seen by its key.
    */

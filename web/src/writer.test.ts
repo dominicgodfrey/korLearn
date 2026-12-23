@@ -32,10 +32,13 @@ function fake(sessionId: number | null = null, wait: (ms: number) => Promise<voi
     sessions: 0,
     /** Thrown by the next requests, in order; "after" ones do their work first. */
     failures: [] as { error: Error; after?: boolean }[],
+    /** Holds up the requests made while it is set. */
+    slow: null as Promise<void> | null,
     waiting: null as unknown,
     lost: null as unknown,
   };
   async function request<T>(work: () => T): Promise<T> {
+    if (s.slow) await s.slow;
     const failure = s.failures.shift();
     if (failure && !failure.after) throw failure.error;
     const result = work();
@@ -162,6 +165,20 @@ test("a page going away hands over what is waiting, and may come back", async ()
   await writer.settled();
   assert.deepEqual(s.kept.map((a) => a.itemId).sort(), [1, 2, 3]);
   assert.equal(s.place, "three");
+});
+
+test("the first answer is at risk until there is a session to hand it over to", async () => {
+  const { s, writer } = fake();
+  assert.equal(writer.atRisk, false);
+  let land = () => {};
+  s.slow = new Promise<void>((r) => (land = r));
+  writer.record(answer(1), "one");
+  assert.equal(writer.atRisk, true);
+  s.slow = null;
+  land();
+  await writer.settled();
+  writer.record(answer(2), "two");
+  assert.equal(writer.atRisk, false, "the page hands it over as it goes");
 });
 
 test("giving a run up clears its place after the answers before it", async () => {

@@ -304,6 +304,10 @@ func (db *DB) SaveSnapshot(ctx context.Context, sessionID int64, snapshot string
 // saveSnapshot reports whether the session was there and still open. One
 // statement, for the same reason as RecordAttempt: a session ended in another
 // tab between a check and the write would get its snapshot back.
+//
+// It looks at one thing inside: "by" and "n", the screen a place comes from and
+// which of its places it is. A page that closes hands over all it has at once, so
+// an older one can land last, and then the newer one stays.
 func saveSnapshot(ctx context.Context, q interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, sessionID int64, snapshot []byte) (bool, error) {
@@ -312,7 +316,11 @@ func saveSnapshot(ctx context.Context, q interface {
 		value = string(snapshot)
 	}
 	res, err := q.ExecContext(ctx,
-		`UPDATE sessions SET snapshot_json = ? WHERE id = ? AND ended_at IS NULL`, value, sessionID)
+		`UPDATE sessions SET snapshot_json = CASE
+			WHEN json_extract(?1, '$.by') = json_extract(snapshot_json, '$.by')
+			 AND json_extract(?1, '$.n') < json_extract(snapshot_json, '$.n') THEN snapshot_json
+			ELSE ?1 END
+		WHERE id = ?2 AND ended_at IS NULL`, value, sessionID)
 	if err != nil {
 		return false, fmt.Errorf("save snapshot: %w", err)
 	}

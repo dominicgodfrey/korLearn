@@ -197,3 +197,38 @@ func TestOpenRunsOffersAPlaceWithNoAnswerYet(t *testing.T) {
 		t.Errorf("offered after two weeks: %+v", got)
 	}
 }
+
+// A page that closes sends all it has at once, and the last to land may not be
+// the last that was made.
+func TestAnOlderPlaceDoesNotReplaceANewerOne(t *testing.T) {
+	db := open(t)
+	ctx := context.Background()
+	chapterID, ids := fixture(t, db, "하나")
+	id := placed(t, db, chapterID, ids[0], ModeReview, `{"by":"a","n":2,"at":"two"}`)
+
+	for _, c := range []struct{ name, sent, want string }{
+		{"older", `{"by":"a","n":1,"at":"one"}`, `{"by":"a","n":2,"at":"two"}`},
+		{"newer", `{"by":"a","n":10,"at":"ten"}`, `{"by":"a","n":10,"at":"ten"}`},
+		{"from another screen", `{"by":"b","n":1,"at":"on"}`, `{"by":"b","n":1,"at":"on"}`},
+		{"from before places were numbered", `{"at":"old"}`, `{"at":"old"}`},
+	} {
+		// With an answer, which is kept either way, and on its own.
+		a := attempt(id, ids[0], StageFlip, true)
+		a.Snapshot = json.RawMessage(c.sent)
+		if _, err := db.RecordAttempt(ctx, a); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if err := db.SaveSnapshot(ctx, id, c.sent); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got, err := db.Snapshot(ctx, id); err != nil || got != c.want {
+			t.Errorf("%s: place is %s, %v, want %s", c.name, got, err, c.want)
+		}
+	}
+	if err := db.SaveSnapshot(ctx, id, "null"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.Snapshot(ctx, id); got != "" {
+		t.Errorf("given up, the place is %s", got)
+	}
+}
