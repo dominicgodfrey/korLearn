@@ -1,6 +1,7 @@
 package skills
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -443,5 +444,33 @@ func TestSolidSkillEndsTheSearchForACause(t *testing.T) {
 	est["finals"] = Estimate{Skill: "finals", Status: StatusShaky, Mastery: 0.7, Attempts: 9, Misses: 2}
 	if fs := Diagnose(g, est); len(fs) != 1 || fs[0].Skill.Skill != "vowels" {
 		t.Errorf("findings = %+v, want vowels alone", fs)
+	}
+}
+
+// Skills with nothing to drill are never named, and do not use up the places
+// for the prerequisites that could be checked.
+func TestEmptySkillsAreNeverSuggested(t *testing.T) {
+	g := FromStored([]Skill{
+		{ID: "u1"}, {ID: "u2"}, {ID: "p3"},
+		{ID: "top", Requires: []string{"u1", "u2", "p3"}},
+	}, map[string]int{})
+	g.Empty = map[string]bool{"u1": true, "u2": true}
+	est := map[string]Estimate{
+		"u1":  {Skill: "u1", Mastery: 0.1, Evidence: 5, Status: StatusWeak, Misses: 1},
+		"top": {Skill: "top", Mastery: 0.2, Evidence: 5, Status: StatusWeak, Misses: 1},
+	}
+	var found []string
+	for _, f := range Diagnose(g, est) {
+		found = append(found, f.Kind+" "+f.Skill.Skill)
+	}
+	if !slices.Equal(found, []string{"root top", "probe p3"}) {
+		t.Errorf("findings = %v", found)
+	}
+	var steps []string
+	for _, s := range PlanFor(g, est, "top") {
+		steps = append(steps, s.Skill)
+	}
+	if !slices.Equal(steps, []string{"p3", "top"}) {
+		t.Errorf("plan = %v", steps)
 	}
 }

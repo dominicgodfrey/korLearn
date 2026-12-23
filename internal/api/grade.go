@@ -76,14 +76,15 @@ func (s *Server) grade(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	rubric, err := s.grader.Grade(r.Context(), llm.Request{
+	ask := llm.Request{
 		Passage:      gc.Passage,
 		Question:     gc.Question,
 		Reference:    gc.Reference,
 		Answer:       req.Answer,
 		Lexicon:      words,
 		ContentWords: content,
-	})
+	}
+	rubric, err := s.grader.Grade(r.Context(), ask)
 	if err != nil {
 		// The grader being unreachable or unusable is not the user's mistake
 		// and must not read like one; 503 is what the client falls back on.
@@ -92,9 +93,9 @@ func (s *Server) grade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, gradingOffline, err)
 		return
 	}
-	// An answer with no Hangul is settled without calling the model, so it
-	// proves nothing about whether the model is reachable.
-	if len(lexicon.Tokens(req.Answer)) > 0 {
+	// An answer settled without calling the model proves nothing about whether
+	// the model is reachable.
+	if !llm.Settled(ask) {
 		s.graderUp.set(true)
 	}
 	writeJSON(w, http.StatusOK, rubric)

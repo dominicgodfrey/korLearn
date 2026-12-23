@@ -62,22 +62,17 @@ func (s *Server) skillState(ctx context.Context, now time.Time) (SkillMap, *skil
 		out.Skills[i] = SkillView{SkillRow: r, Mastery: e}
 	}
 	g := skills.FromStored(list, pos)
-	// A finding is something to go and practise, so a skill with nothing to
-	// drill is never one: its misses count as unexplained rather than as the
-	// cause, and it is not offered as a check either.
 	drillable, err := s.db.DrillableSkills(ctx)
 	if err != nil {
 		return SkillMap{}, nil, nil, err
 	}
-	judged := make(map[string]skills.Estimate, len(est))
-	for id, e := range est {
-		if drillable[id] {
-			judged[id] = e
+	g.Empty = map[string]bool{}
+	for _, sk := range list {
+		if !drillable[sk.ID] {
+			g.Empty[sk.ID] = true
 		}
 	}
-	out.Diagnosis = slices.DeleteFunc(skills.Diagnose(g, judged), func(f skills.Finding) bool {
-		return !drillable[f.Skill.Skill]
-	})
+	out.Diagnosis = skills.Diagnose(g, est)
 	if out.Diagnosis == nil {
 		out.Diagnosis = []skills.Finding{}
 	}

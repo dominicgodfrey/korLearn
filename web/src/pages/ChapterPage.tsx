@@ -20,8 +20,8 @@ import {
 import { canRun, introParts, lessonName, nextStep, stepPath, stepsOf, titleParts } from "../lesson";
 import { extrasFor, type ModuleSpec } from "../modules";
 import type { Progress } from "../place";
+import { isSecondClick } from "../step";
 import { useLessonPlaces, useUpNext } from "../study";
-
 export function ChapterPage() {
   const id = Number(useParams().id);
   const valid = isChapterId(id);
@@ -202,6 +202,8 @@ function StepRow({
     <li>
       <Link
         to={to}
+        // This can land under the pointer that double-clicked the way here.
+        onClick={(e) => isSecondClick(e) && e.preventDefault()}
         className="group flex min-h-[3.75rem] items-center gap-3.5 border-b border-line py-2 text-lg"
       >
         <span className="flex w-6 shrink-0 justify-center tabular-nums text-quiet">
