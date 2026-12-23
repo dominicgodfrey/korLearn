@@ -623,13 +623,13 @@
     {
       "kind": "pick",
       "grammarPoint": "hg-basic-consonants",
-      "prompt": "바 or 마?",
+      "prompt": "사 or 마?",
       "answer": [
         "마"
       ],
       "payload": {
         "choices": [
-          "바",
+          "사",
           "마"
         ],
         "speak": "마",
@@ -725,6 +725,22 @@
           "따"
         ],
         "speak": "다",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-consonants",
+      "prompt": "바 or 마?",
+      "answer": [
+        "마"
+      ],
+      "payload": {
+        "choices": [
+          "바",
+          "마"
+        ],
+        "speak": "마",
         "source": "Written for korLearn"
       }
     },

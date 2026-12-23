@@ -150,3 +150,17 @@ func TestChoicesOfAPick(t *testing.T) {
 		t.Errorf("by ear: got %v, want none", got)
 	}
 }
+
+// How a word is said is Korean the reader sees, so it is looked over too; made
+// from the word itself, it passes.
+func TestChecksHowAWordIsSaid(t *testing.T) {
+	l := lesson(1, []string{"안녕하다"}, "")
+	l.Vocab[0].Say = &seed.Say{Korean: "안녕하세요.", English: "Hello."}
+	if got := Run([]seed.Lesson{l}); len(got) != 0 {
+		t.Errorf("flagged its own word: %v", got)
+	}
+	l.Vocab[0].Say = &seed.Say{Korean: "안녕하세요, 선생님.", English: "Hello, teacher."}
+	if got := Run([]seed.Lesson{l}); len(got) != 1 || got[0].Where != "vocab[0].say.korean" {
+		t.Errorf("got %v, want 선생님 in vocab[0].say.korean", got)
+	}
+}

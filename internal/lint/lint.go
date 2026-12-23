@@ -67,6 +67,11 @@ func Run(lessons []seed.Lesson) []Finding {
 			}
 		}
 
+		for i, v := range l.Vocab {
+			if v.Say != nil {
+				check(fmt.Sprintf("vocab[%d].say.korean", i), v.Say.Korean)
+			}
+		}
 		for i, g := range l.GrammarPoints {
 			check(fmt.Sprintf("grammarPoints[%d].example.korean", i), g.Example.Korean)
 		}

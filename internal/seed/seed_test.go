@@ -129,6 +129,18 @@ func TestParseErrors(t *testing.T) {
 			want: "english gloss",
 		},
 		{
+			name: "say without a meaning",
+			json: `{"schemaVersion":3,"book":"b","lesson":1,"position":1,"title":"t",
+				"vocab":[{"korean":"안녕하다","english":["a"],"pos":"adjective","say":{"korean":"안녕하세요."}}]}`,
+			want: "say needs both",
+		},
+		{
+			name: "said and never said",
+			json: `{"schemaVersion":3,"book":"b","lesson":1,"position":1,"title":"t",
+				"vocab":[{"korean":"씨","english":["a"],"pos":"noun","notAlone":true,"say":{"korean":"지민 씨.","english":"Jimin."}}]}`,
+			want: "cannot be notAlone",
+		},
+		{
 			name: "unknown exercise kind",
 			json: `{"schemaVersion":2,"book":"b","lesson":1,"position":1,"title":"t",
 				"exercises":[{"kind":"dictation","prompt":"p","answer":["a"]}]}`,

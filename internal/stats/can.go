@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -62,6 +63,7 @@ func (s *Stats) Can(ctx context.Context, now time.Time) (Can, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT f.item_type, f.stage, f.correct, f.created_at,
 		       COALESCE(v.korean, g.title, ''),
+		       COALESCE(CASE WHEN v.say_json <> '' THEN json_extract(v.say_json, '$.korean') END, ''),
 		       COALESCE(CASE WHEN e.payload_json <> '' THEN json_extract(e.payload_json, '$.speak') END, '')
 		FROM first_tries f
 		LEFT JOIN vocab          v ON f.item_type = 'vocab'         AND v.id = f.item_id AND v.retired_at IS NULL
@@ -75,10 +77,10 @@ func (s *Stats) Can(ctx context.Context, now time.Time) (Can, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			kind, stage, createdAt, text, heard string
-			right                               bool
+			kind, stage, createdAt, text, said, heard string
+			right                                     bool
 		)
-		if err := rows.Scan(&kind, &stage, &right, &createdAt, &text, &heard); err != nil {
+		if err := rows.Scan(&kind, &stage, &right, &createdAt, &text, &said, &heard); err != nil {
 			return Can{}, err
 		}
 		at, err := time.Parse(time.RFC3339Nano, createdAt)
@@ -93,6 +95,10 @@ func (s *Stats) Can(ctx context.Context, now time.Time) (Can, error) {
 		case text == "":
 			// An exercise: it shows its pattern, which the estimate covers.
 		case stage == store.StageSpoken:
+			// 안녕하세요, not the dictionary's 안녕하다, is what was said.
+			if said != "" {
+				text = strings.TrimRight(said, ".?!")
+			}
 			say.add(text, right, at)
 		case kind != store.ItemVocab:
 		case stage == store.StageTyped, stage == store.StageTiles:

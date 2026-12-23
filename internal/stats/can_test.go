@@ -28,6 +28,7 @@ func canFixture(t *testing.T) *fixture {
 		Vocab: []seed.Vocab{
 			{Korean: "학생", English: []string{"student"}, POS: "noun"},
 			{Korean: "이름", English: []string{"name"}, POS: "noun"},
+			{Korean: "안녕하다", English: []string{"to be well"}, POS: "adjective", Say: &seed.Say{Korean: "안녕하세요.", English: "Hello."}},
 		},
 		GrammarPoints: []seed.GrammarPoint{{ID: "do", Title: "N도 (point)"}},
 		Exercises: []seed.Exercise{
@@ -192,4 +193,14 @@ func TestCanSay(t *testing.T) {
 	c := f.can()
 	wantList(t, "say", c.Say, "학생*", "N도 (point)")
 	wantList(t, "read", c.Read)
+}
+
+// Listed as what came out of your mouth, not as the entry it is filed under.
+func TestCanSayListsAWordAsItIsSaid(t *testing.T) {
+	f := canFixture(t)
+	f.try("vocab", "spoken", 3, true, 0)
+	f.try("vocab", "mc", 3, true, 0)
+	c := f.can()
+	wantList(t, "say", c.Say, "안녕하세요*")
+	wantList(t, "read", c.Read, "안녕하다*")
 }

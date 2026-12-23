@@ -633,22 +633,6 @@
     {
       "kind": "pick",
       "grammarPoint": "hg-basic-vowels",
-      "prompt": "우 or 으?",
-      "answer": [
-        "우"
-      ],
-      "payload": {
-        "choices": [
-          "우",
-          "으"
-        ],
-        "speak": "우",
-        "source": "Written for korLearn"
-      }
-    },
-    {
-      "kind": "pick",
-      "grammarPoint": "hg-basic-vowels",
       "prompt": "으 or 이?",
       "answer": [
         "으"
@@ -659,6 +643,22 @@
           "이"
         ],
         "speak": "으",
+        "source": "Written for korLearn"
+      }
+    },
+    {
+      "kind": "pick",
+      "grammarPoint": "hg-basic-vowels",
+      "prompt": "우 or 으?",
+      "answer": [
+        "우"
+      ],
+      "payload": {
+        "choices": [
+          "우",
+          "으"
+        ],
+        "speak": "우",
         "source": "Written for korLearn"
       }
     },

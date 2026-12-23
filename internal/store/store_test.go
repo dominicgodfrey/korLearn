@@ -537,3 +537,35 @@ func TestBookRenameKeepsTheLesson(t *testing.T) {
 		t.Errorf("chapters = %+v, want the same one under its new title", chapters)
 	}
 }
+
+// How a word is said can be added to a lesson already studied, and taken out
+// again, without it becoming another word.
+func TestSayIsNoPartOfWhichWordItIs(t *testing.T) {
+	db := open(t)
+	ctx := context.Background()
+	load := func(change func(v *seed.Vocab)) VocabItem {
+		t.Helper()
+		l := lesson(1, "안녕하다")
+		change(&l.Vocab[0])
+		if err := db.LoadLessons(ctx, []seed.Lesson{l}); err != nil {
+			t.Fatal(err)
+		}
+		words, err := db.ChapterVocab(ctx, 1)
+		if err != nil || len(words) != 1 {
+			t.Fatalf("words = %+v, %v", words, err)
+		}
+		return words[0]
+	}
+	plain := load(func(*seed.Vocab) {})
+	if plain.Say != nil || plain.NotAlone {
+		t.Errorf("with neither given: %+v", plain)
+	}
+	want := seed.Say{Korean: "안녕하세요.", English: "Hello."}
+	said := load(func(v *seed.Vocab) { v.Say = &want })
+	if said.ID != plain.ID || said.Say == nil || *said.Say != want {
+		t.Errorf("with a say: %+v, want id %d", said, plain.ID)
+	}
+	if got := load(func(v *seed.Vocab) { v.NotAlone = true }); got.ID != plain.ID || got.Say != nil || !got.NotAlone {
+		t.Errorf("with notAlone: %+v", got)
+	}
+}

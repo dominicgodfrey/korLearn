@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/dominicgodfrey/korLearn/internal/seed"
 )
 
 // Retired content stays in the database to keep attempt history intact, so
@@ -84,14 +86,18 @@ func (db *DB) Chapters(ctx context.Context) ([]Chapter, error) {
 }
 
 type VocabItem struct {
-	ID          int64    `json:"id"`
-	Korean      string   `json:"korean"`
-	English     []string `json:"english"`
-	Accept      []string `json:"accept"`
-	POS         string   `json:"pos"`
-	SpeechLevel string   `json:"speechLevel"`
-	Irregular   *string  `json:"irregular"`
-	Notes       string   `json:"notes"`
+	ID      int64    `json:"id"`
+	Korean  string   `json:"korean"`
+	English []string `json:"english"`
+	Accept  []string `json:"accept"`
+	// Say is the word as it is really said, null when that is Korean as it stands.
+	Say *seed.Say `json:"say"`
+	// NotAlone is whether it is never said by itself.
+	NotAlone    bool    `json:"notAlone"`
+	POS         string  `json:"pos"`
+	SpeechLevel string  `json:"speechLevel"`
+	Irregular   *string `json:"irregular"`
+	Notes       string  `json:"notes"`
 	// TypedBefore is whether it has ever been typed right, in any run. Learn
 	// leaves out the step that leads up to typing for a word that has.
 	TypedBefore bool `json:"typedBefore"`
@@ -128,7 +134,7 @@ func (db *DB) Words(ctx context.Context, ids []int64) ([]VocabItem, error) {
 
 func (db *DB) vocab(ctx context.Context, where string, arg any) ([]VocabItem, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT v.id, v.korean, v.english_json, v.accept_json, v.pos, v.speech_level, v.irregular, v.notes,
+		SELECT v.id, v.korean, v.english_json, v.accept_json, v.say_json, v.not_alone, v.pos, v.speech_level, v.irregular, v.notes,
 		       EXISTS (SELECT 1 FROM attempts a
 		               WHERE a.item_type = 'vocab' AND a.item_id = v.id
 		                 AND a.stage = 'typed' AND a.correct = 1)
@@ -144,10 +150,10 @@ func (db *DB) vocab(ctx context.Context, where string, arg any) ([]VocabItem, er
 	items := []VocabItem{}
 	for rows.Next() {
 		var (
-			v               VocabItem
-			english, accept string
+			v                    VocabItem
+			english, accept, say string
 		)
-		if err := rows.Scan(&v.ID, &v.Korean, &english, &accept, &v.POS, &v.SpeechLevel, &v.Irregular, &v.Notes, &v.TypedBefore); err != nil {
+		if err := rows.Scan(&v.ID, &v.Korean, &english, &accept, &say, &v.NotAlone, &v.POS, &v.SpeechLevel, &v.Irregular, &v.Notes, &v.TypedBefore); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(english), &v.English); err != nil {
@@ -155,6 +161,11 @@ func (db *DB) vocab(ctx context.Context, where string, arg any) ([]VocabItem, er
 		}
 		if err := json.Unmarshal([]byte(accept), &v.Accept); err != nil {
 			return nil, fmt.Errorf("vocab %d: bad accept_json: %w", v.ID, err)
+		}
+		if say != "" {
+			if err := json.Unmarshal([]byte(say), &v.Say); err != nil {
+				return nil, fmt.Errorf("vocab %d: bad say_json: %w", v.ID, err)
+			}
 		}
 		items = append(items, v)
 	}
