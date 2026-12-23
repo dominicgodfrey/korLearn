@@ -72,6 +72,8 @@ test("only the word is read aloud", () => {
   assert.equal(spokenText("한국어 [한구거]"), "한국어");
   assert.equal(spokenText("비(가) 오다"), "비 오다");
   assert.equal(spokenText("[으막]"), "으막");
+  assert.equal(spokenText("은/는"), "은, 는", "a pause, never the slash");
+  assert.equal(spokenText("안녕히 가세요 / 안녕히 계세요"), "안녕히 가세요, 안녕히 계세요");
   assert.equal(spokenText("ㅇ + ㅏ = 아"), "");
   assert.equal(spokenText("ㄱ ㅋ ㄲ"), "");
   assert.equal(spokenText("k"), "");

@@ -22,7 +22,8 @@ export function Meet({
   of: number;
   onNext: () => void;
 }) {
-  useSaysItself(spokenText(word.korean));
+  const spoken = spokenText(word.korean);
+  useSaysItself(spoken);
   const id = useId();
   return (
     <>
@@ -37,7 +38,7 @@ export function Meet({
           <BigKorean>{word.korean}</BigKorean>
           {/* Its room is kept while it is not known whether there is a voice. */}
           <div className="h-11">
-            <SpeakButton text={word.korean} />
+            <SpeakButton text={spoken} />
           </div>
           <p className="text-phrase">{word.english.join(", ")}</p>
           {word.notes && (

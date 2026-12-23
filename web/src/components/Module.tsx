@@ -309,7 +309,7 @@ export function ModuleFrame({
  * Speaks Korean text, through the sidecar or the browser's own voice.
  *
  * Renders nothing when neither can speak, so a page of words does not fill
- * with dead buttons. If one play still fails, the button says so and can be
+ * with dead buttons, nor for a text with nothing to say in it. If one play still fails, the button says so and can be
  * tried again.
  */
 export function SpeakButton({
@@ -324,7 +324,7 @@ export function SpeakButton({
 }) {
   const speech = useSpeech();
   const [failed, setFailed] = useState(false);
-  if (!speech.known || !speech.available) return null;
+  if (!text || !speech.known || !speech.available) return null;
 
   return (
     <button

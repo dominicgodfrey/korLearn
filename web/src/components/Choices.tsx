@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { normalize } from "../answers";
+import { normalize, spokenText } from "../answers";
 import { isSecondClick } from "../step";
 import { Icon } from "./Icon";
 import { SpeakButton } from "./Module";
@@ -62,7 +62,7 @@ export function Choices({
         </p>
         {/* Its room is kept while it is not known whether there is a voice. */}
         <div className="h-11">
-          <SpeakButton text={korean} />
+          <SpeakButton text={spokenText(korean)} />
         </div>
         <p role="status" className="flex min-h-11 items-center justify-center gap-1.5">
           {chosen === null ? (

@@ -328,13 +328,16 @@ func prewarmAudio(ctx context.Context, db *store.DB, audio *tts.Cache) error {
 			return err
 		}
 		for _, v := range vocab {
-			texts = append(texts, v.Korean)
 			if v.Say != nil {
 				texts = append(texts, v.Say.Korean)
 			}
-			// Practice reads an entry like 비(가) 오다 without its brackets.
-			if spoken := spokenText(v.Korean); spoken != "" {
-				texts = append(texts, spoken)
+			// The entry, then what a miss can be lined up with and played: each
+			// half of 은/는 by itself, and every other spelling that is right.
+			forms := append([]string{v.Korean}, strings.Split(v.Korean, "/")...)
+			for _, form := range append(forms, v.Accept...) {
+				if spoken := spokenText(form); spoken != "" {
+					texts = append(texts, spoken)
+				}
 			}
 		}
 
@@ -443,10 +446,10 @@ func exerciseTexts(e store.ExerciseItem) []string {
 	if whole {
 		return out
 	}
-	// As spokenAnswer in web/src/answers.ts: the first one with a sound.
+	// Any of them may be what a miss is lined up with and played as.
 	for _, a := range e.Answer {
 		if spoken := spokenText(a); spoken != "" {
-			return append(out, spoken)
+			out = append(out, spoken)
 		}
 	}
 	return out
@@ -474,6 +477,9 @@ func filledIn(prompt, answer string) string {
 	return strings.Join(strings.Fields(before+answer+after), " ")
 }
 
+// betweenForms is the slash in 은/는, which is read as a pause.
+var betweenForms = regexp.MustCompile(`\s*/\s*`)
+
 // spokenNote matches the notes in a label that are shown and not read aloud.
 var spokenNote = regexp.MustCompile(`\[.*?\]|\(.*?\)`)
 
@@ -484,7 +490,8 @@ func spokenText(label string) string {
 	if strings.ContainsAny(label, "+=") {
 		return ""
 	}
-	spoken := strings.Join(strings.Fields(spokenNote.ReplaceAllString(label, "")), " ")
+	spoken := betweenForms.ReplaceAllString(spokenNote.ReplaceAllString(label, ""), ", ")
+	spoken = strings.Join(strings.Fields(spoken), " ")
 	spoken = strings.ReplaceAll(spoken, " ,", ",")
 	if hangulText.MatchString(spoken) {
 		return spoken

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router";
 
+import { spokenText } from "../answers";
 import { api, isNotFound, type VocabItem } from "../api";
 import { SpeakButton } from "../components/Module";
 import {
@@ -123,7 +124,7 @@ function WordRow({ word: v, hidden }: { word: VocabItem; hidden: boolean }) {
         </button>
       )}
       <span className="flex justify-center">
-        <SpeakButton text={v.korean} />
+        <SpeakButton text={spokenText(v.korean)} />
       </span>
       {v.say && (
         <>

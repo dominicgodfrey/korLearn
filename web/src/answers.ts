@@ -194,13 +194,15 @@ const SYLLABLE = /[가-힣]/;
 /**
  * What to read aloud for a label that is shown with notes in it. "한국어
  * [한구거]" is one word and how it sounds, so only the word is spoken; a label
- * that is nothing but a pronunciation, like "[으막]", is read as it says.
- * Empty when there is nothing to pronounce, as in the sum "ㅇ + ㅏ = 아".
+ * that is nothing but a pronunciation, like "[으막]", is read as it says, and
+ * forms with a slash between them, 은/는, one after the other. Empty when there
+ * is nothing to pronounce, as in the sum "ㅇ + ㅏ = 아".
  */
 export function spokenText(label: string): string {
   if (label.includes("+") || label.includes("=")) return "";
   const spoken = label
     .replace(/\[.*?\]|\(.*?\)/g, "")
+    .replace(/\s*\/\s*/g, ", ")
     .replace(/\s+/g, " ")
     .replace(/ ,/g, ",")
     .trim();

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 
+import { spokenText } from "../answers";
 import { api, type VocabItem } from "../api";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import {
@@ -223,7 +224,7 @@ function Deck({
   const korean = (
     <>
       <BigKorean>{card.korean}</BigKorean>
-      <SpeakButton text={card.korean} />
+      <SpeakButton text={spokenText(card.korean)} />
     </>
   );
   const english = card.english.join(", ");
