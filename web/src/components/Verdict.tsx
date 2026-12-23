@@ -74,7 +74,8 @@ function read({ outcome, typed, accepted, words }: Shown) {
 /**
  * How an answer went, in the place it was given: what was written stays where
  * it was written, the answer goes under it, and only what differs is marked. By
- * a line as well as a color, so it reads without one.
+ * weight as well as color, so it reads without one, and never by a line: near a
+ * letter that reads as part of it, as ㅠ on a line, or 으 over one.
  *
  * It belongs in a `written` box, whose sizes the field and the tiles share, so
  * that nothing moves when this takes over from them.
@@ -152,7 +153,7 @@ function InPlace({ before, filled, after }: Filled) {
   return (
     <>
       <Mixed>{before}</Mixed>
-      <span lang={langOf(filled)} className={`underline ${LINE} ${RIGHT.text}`}>
+      <span lang={langOf(filled)} className={RIGHT.text}>
         {filled}
       </span>
       <Mixed>{after}</Mixed>
@@ -195,11 +196,11 @@ function SentenceVerdict({ shown, sentence }: { shown: Shown; sentence: string }
         {outcome === "wrong" && (
           <p>
             <span className="text-quiet">You wrote </span>
-            <span lang={langOf(typed)} className="font-medium">
+            <span lang={langOf(typed)}>
               {mistake?.lined ? (
                 <Marked pieces={mistake.lined.typed} beside={mistake.lined.answer} mark={WRONG} />
               ) : (
-                <span className={`underline ${LINE} ${WRONG.text}`}>{typed}</span>
+                <span className={WRONG.text}>{typed}</span>
               )}
             </span>
           </p>
@@ -262,7 +263,8 @@ interface RowProps {
 function ShortRow({ name, lang, play, children }: RowProps) {
   return (
     <div className="written-row grid grid-cols-[4rem_1fr_4rem] items-center">
-      <span aria-hidden="true" className="whitespace-nowrap text-left text-sm text-quiet">
+      {/* As narrow as its words, on two lines, so that it stays clear of a long answer. */}
+      <span aria-hidden="true" className="w-min text-left text-sm leading-tight text-quiet">
         {name}
       </span>
       <span aria-hidden="true" lang={lang} className="written-text">
@@ -297,14 +299,12 @@ interface Mark {
   line: string;
 }
 
-/** The line under what is marked, solid unless the mark says otherwise. */
-const LINE = "decoration-[max(2px,0.05em)] underline-offset-[0.14em]";
-const WRONG: Mark = { text: "text-bad decoration-dashed", line: "border-bad border-dashed" };
-const RIGHT: Mark = { text: "text-good", line: "border-good" };
+const WRONG: Mark = { text: "font-bold text-bad", line: "border-bad border-dashed" };
+const RIGHT: Mark = { text: "font-bold text-good", line: "border-good" };
 
 function Marked({ pieces, beside, mark }: { pieces: Piece[]; beside: Piece[]; mark: Mark }) {
   return pieces.map(({ text, same }, i) => {
-    if (same) return <span key={i}>{text}</span>;
+    if (same) return <span key={i} className="font-normal">{text}</span>;
     if (text === " ") {
       // A space drawn, since the space itself is what to see.
       return <span key={i} className={`mx-[0.08em] inline-block h-[0.2em] w-[0.4em] border-2 border-t-0 ${mark.line}`} />;
@@ -316,7 +316,7 @@ function Marked({ pieces, beside, mark }: { pieces: Piece[]; beside: Piece[]; ma
       );
     }
     return (
-      <span key={i} className={`underline ${LINE} ${mark.text}`}>
+      <span key={i} className={mark.text}>
         {text}
       </span>
     );
