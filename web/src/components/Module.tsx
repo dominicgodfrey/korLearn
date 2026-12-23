@@ -272,12 +272,13 @@ export function SpeakButton({
   text,
   label,
   large = false,
-  onFail,
+  onPlayed,
 }: {
   text: string;
   label?: string;
   large?: boolean;
-  onFail?: () => void;
+  /** Told after each play whether anything could be heard. */
+  onPlayed?: (ok: boolean) => void;
 }) {
   const speech = useSpeech();
   const [failed, setFailed] = useState(false);
@@ -294,9 +295,8 @@ export function SpeakButton({
         e.stopPropagation();
         setFailed(false);
         void speak(text, { sidecar: speech.sidecar }).then((ok) => {
-          if (ok) return;
-          setFailed(true);
-          onFail?.();
+          setFailed(!ok);
+          onPlayed?.(ok);
         });
       }}
       className={[

@@ -86,7 +86,7 @@ function Ladder({
   const [recent, setRecent] = useState<Result[]>([]);
   const [checkpoint, setCheckpoint] = useState(false);
 
-  const { record, finish, error } = useSession(chapterId, "vocab_learn");
+  const { record, finish, error } = useSession(chapterId, "vocab_learn", answered);
   const watch = useStopwatch();
 
   const card = queue[0];

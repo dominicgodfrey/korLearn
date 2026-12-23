@@ -97,7 +97,7 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
   const [right, setRight] = useState(0);
   const [asked, setAsked] = useState(0);
 
-  const { record, finish, error } = useSession(chapterId, "grammar");
+  const { record, finish, error } = useSession(chapterId, "grammar", index);
   const watch = useStopwatch();
 
   const step = steps[index];

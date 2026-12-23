@@ -211,7 +211,7 @@ function Run({ steps, onAgain }: { steps: PracticeStep[]; onAgain: () => void })
   );
   const [i, setI] = useState(0);
   const [results, setResults] = useState<boolean[]>([]);
-  const { record, finish, error } = useSession(null, "skill_practice");
+  const { record, finish, error } = useSession(null, "skill_practice", i);
   const clock = useStopwatch();
 
   if (i >= cards.length) {

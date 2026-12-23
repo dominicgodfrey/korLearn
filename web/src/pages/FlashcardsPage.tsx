@@ -106,7 +106,7 @@ function Deck({
   const [knew, setKnew] = useState(0);
   const cardRef = useRef<HTMLButtonElement>(null);
 
-  const { record, finish, error } = useSession(chapterId, "vocab_flip");
+  const { record, finish, error } = useSession(chapterId, "vocab_flip", index);
   const watch = useStopwatch();
 
   const card = deck[index];

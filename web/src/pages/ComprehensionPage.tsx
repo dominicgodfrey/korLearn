@@ -13,7 +13,6 @@ import {
   StepButton,
   textField,
 } from "../components/Page";
-import { stopAudio } from "../audio";
 import { healthQuery, useHealth } from "../health";
 import { langOf, useSession, useStopwatch } from "../study";
 
@@ -69,14 +68,13 @@ function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }
   const [noticeOn, setNoticeOn] = useState<number | null>(null);
   const graderOffline = !health.grader || failures >= 2;
 
-  const { record, finish, error } = useSession(chapterId, "comprehension");
+  const step = steps[index];
+  // The passage, not the question: one still being read goes on for the next
+  // question about it.
+  const { record, finish, error } = useSession(chapterId, "comprehension", step?.passage.id);
   const watch = useStopwatch();
 
-  const step = steps[index];
   const passageId = useId();
-  // A passage still being read must not go on over the next one.
-  const passage = step?.passage.id;
-  useEffect(() => stopAudio, [passage]);
 
   function answered(
     question: PassageQuestion,

@@ -1,5 +1,5 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { stopAudio } from "./audio";
 import { api, ApiError, type AttemptInput, type SessionMode } from "./api";
@@ -34,9 +34,15 @@ export function shuffle<T>(items: readonly T[]): T[] {
  * Lazily on purpose: opening a module and backing out should leave nothing
  * behind, and a session created on mount would sit in the database forever as
  * an open session the resume prompt keeps offering.
+ *
+ * `onScreen` says which card, question or passage is showing; it changes when
+ * the run moves on.
  */
-export function useSession(chapterId: number | null, mode: SessionMode) {
+export function useSession(chapterId: number | null, mode: SessionMode, onScreen: number | undefined) {
   const qc = useQueryClient();
+  // A sound belongs to what it was played for: a word still loading must not
+  // be spoken over the next card.
+  useEffect(() => stopAudio, [onScreen]);
   const [sessionId, setSessionId] = useState<number | null>(null);
   // An answer the server refused is lost for good. One it could not take, being
   // stopped or busy, is held and sent again until it goes through.
@@ -100,8 +106,6 @@ export function useSession(chapterId: number | null, mode: SessionMode) {
   const record = useCallback(
     (attempt: Omit<AttemptInput, "sessionId">) => {
       unsent++;
-      // On to the next: a word still loading must not be spoken over it.
-      stopAudio();
       chain.current = chain.current
         .then(() =>
           // Held at the head of the chain while it is retried, so the answers

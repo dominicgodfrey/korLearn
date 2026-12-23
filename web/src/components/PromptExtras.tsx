@@ -59,7 +59,7 @@ export function PromptExtras({
               text={payload.speak}
               label="Play the sound"
               large
-              onFail={() => setSilent(true)}
+              onPlayed={(ok) => setSilent(!ok)}
             />
             {silent ? (
               <NoAudio />
