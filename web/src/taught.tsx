@@ -11,7 +11,10 @@ interface Taught {
   words: LexiconWord[];
   /** The letters, as the keys that type them. Null once that is all of them. */
   letters: ReadonlySet<string> | null;
-  /** False until it is known. Until then it reads as no words and every letter. */
+  /**
+   * False until it is known, or cannot be. Until then, and then, it reads as no
+   * words and every letter.
+   */
   ready: boolean;
 }
 
@@ -28,7 +31,7 @@ export const useTaught = () => useContext(UpToHere);
  * other lesson can read, whether they learned it here or not.
  */
 export function TaughtUpTo({ lesson, children }: { lesson?: number; children: ReactNode }) {
-  const lessons = useQuery({ queryKey: ["chapters"], queryFn: api.chapters }).data;
+  const { data: lessons, isError: unknown } = useQuery({ queryKey: ["chapters"], queryFn: api.chapters });
   const last = useQuery({
     queryKey: ["last-lesson"],
     queryFn: async () => (await api.today()).lessonId,
@@ -53,7 +56,7 @@ export function TaughtUpTo({ lesson, children }: { lesson?: number; children: Re
   });
 
   const set = lexicon.data;
-  const ready = !lexicon.isPending && charts.ready;
+  const ready = here ? !lexicon.isPending && charts.ready : unknown;
   const taught = useMemo<Taught>(() => {
     if (!set || charts.figures.length === 0) return { words: set?.words ?? [], letters: null, ready };
     const text = [

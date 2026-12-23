@@ -7,7 +7,7 @@ import { api, type LexiconWord, type VocabItem } from "../api";
 import { Choices } from "../components/Choices";
 import { Meet } from "../components/Meet";
 import { ModuleDone, ModuleFrame, ModuleHeader } from "../components/Module";
-import { Dock, isChapterId, quietButton, Stage, StepButton } from "../components/Page";
+import { Dock, isChapterId, Loading, quietButton, Stage, StepButton } from "../components/Page";
 import { Tiles } from "../components/Tiles";
 import { TypeWord } from "../components/TypeWord";
 import { allKeys } from "../hangul";
@@ -22,6 +22,7 @@ import {
   startLadder,
   type Answer,
   type Ladder as Place,
+  type Steps,
 } from "../place";
 import { isSecondClick } from "../step";
 import { shuffle, usePickup, useRun, useStopwatch, type Pickup } from "../study";
@@ -30,6 +31,12 @@ import { buildForm, cutOf, tilesFor } from "../tiles";
 
 /** An answer with its word, as a checkpoint shows it. */
 type Result = Omit<Answer, "word"> & { word: VocabItem };
+
+/** The word a question is about: as the lesson lists it, or as it is said. */
+const asked = (word: VocabItem, said?: boolean): VocabItem =>
+  said && word.say
+    ? { ...word, korean: word.say.korean, english: [word.say.english], accept: [], notes: "" }
+    : word;
 
 export function LearnPage() {
   const chapterId = Number(useParams().id);
@@ -99,15 +106,20 @@ function Ladder({
   // about: a lesson reloaded mid-run must not take a word off the ladder.
   const [words] = useState(taught);
   const byId = useMemo(() => new Map(words.map((w) => [w.id, w])), [words]);
-  const { ready } = useTaught();
   const navigate = useNavigate();
-  const stepsOf = (id: number) => {
-    const word = byId.get(id);
-    const form = buildForm(word?.korean ?? "");
+  const stepsUp = (korean: string, typedBefore: boolean) => {
+    const form = buildForm(korean);
     return {
       buildable: form !== null,
-      typedBefore: word?.typedBefore ?? false,
+      typedBefore,
       easy: form !== null && !letters && cutOf(form, letters) === "letter",
+    };
+  };
+  const stepsOf = (id: number): Steps => {
+    const { korean = "", say = null, typedBefore = false } = byId.get(id) ?? {};
+    return {
+      ...stepsUp(korean, typedBefore),
+      ...(say && { said: stepsUp(say.korean, typedBefore) }),
     };
   };
 
@@ -133,8 +145,9 @@ function Ladder({
   const fresh = queue.filter((c) => c.stage === "mc" && !stepsOf(c.word).typedBefore).length;
   const meeting = byId.get(meet[0] ?? 0);
   const stage = queue[0]?.stage;
-  const word = byId.get(queue[0]?.word ?? 0);
-  const missed = missedIn(place.recent).map((r) => ({ ...r, word: byId.get(r.word)! }));
+  const listed = byId.get(queue[0]?.word ?? 0);
+  const word = listed && asked(listed, queue[0]?.said);
+  const missed = missedIn(place.recent).map((r) => ({ ...r, word: asked(byId.get(r.word)!, r.said) }));
 
   function next(correct: boolean, given: string, graderSaid = correct, fixed = false) {
     if (!word || !stage) return;
@@ -209,15 +222,15 @@ function Ladder({
           number={fresh - meet.length + 1}
           of={fresh}
           onNext={() => {
-            run.move(met(place));
+            // Kept from the first one on: a set of words met is something to lose.
+            run.move(met(place), true);
             watch.reset();
           }}
         />
       ) : stage === "mc" ? (
         <Picked key={answered} word={word!} known={knownBy(place, words)} lexicon={lexicon} onAnswer={next} />
       ) : stage === "tiles" ? (
-        // Which letters may be offered has to be known first.
-        ready && <Built key={answered} word={word!} lexicon={lexicon} letters={letters} onAnswer={next} />
+        <Built key={answered} word={word!} lexicon={lexicon} letters={letters} onAnswer={next} />
       ) : (
         <TypeWord key={answered} word={word!} onDone={next} />
       )}
@@ -231,10 +244,11 @@ function knownBy({ later }: Place, words: VocabItem[]): VocabItem[] {
   return words.filter((w) => !unseen.has(w.id));
 }
 
-/** What was missed, each word once, as it went the first time. */
+/** What was missed, each word once, as it went the first time. How it is said is a word of its own here. */
 function missedIn(recent: Answer[]): Answer[] {
-  const first = new Map<number, Answer>();
-  for (const r of recent) if (!r.correct && !first.has(r.word)) first.set(r.word, r);
+  const first = new Map<string, Answer>();
+  const key = (r: Answer) => `${r.word}${r.said ?? ""}`;
+  for (const r of recent) if (!r.correct && !first.has(key(r))) first.set(key(r), r);
   return [...first.values()];
 }
 
@@ -286,7 +300,7 @@ function Missed({ results }: { results: Result[] }) {
     <ul aria-label="Missed just now" className="mt-6 w-full border-t border-line text-left text-ink">
       {results.map((r) => (
         <li
-          key={r.word.id}
+          key={`${r.word.id}${r.said ?? ""}`}
           className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 border-b border-line py-3"
         >
           <span lang="ko" className="text-xl font-medium">
@@ -339,9 +353,16 @@ function Built({ word, lexicon, letters, onAnswer }: AskProps & { letters: boole
   const form = buildForm(word.korean) ?? word.korean;
   const cut = cutOf(form, letters);
   const taught = useTaught();
-  const [tiles] = useState(() =>
-    tilesFor(word, form, { cut, lexicon, letters: taught.letters ?? allKeys, shuffle }),
-  );
+  // Dealt once, as soon as it is known which letters may be offered.
+  const [tiles, setTiles] = useState<string[] | null>(null);
+  if (!tiles) {
+    if (taught.ready) setTiles(tilesFor(word, form, { cut, lexicon, letters: taught.letters ?? allKeys, shuffle }));
+    return (
+      <Stage>
+        <Loading />
+      </Stage>
+    );
+  }
   return (
     <Tiles
       prompt={word.english.join(", ")}
