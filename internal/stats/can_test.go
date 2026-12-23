@@ -144,7 +144,7 @@ func TestCanCountsWritingAWordAsReadingIt(t *testing.T) {
 
 // Building a word starts from its English, so like typing it that proves it can
 // be read and a slip in the order of the tiles does not say that it can't.
-func TestCanTakesTilesAsWritingNotReading(t *testing.T) {
+func TestCanTakesTilesAsReadingNotWriting(t *testing.T) {
 	f := canFixture(t)
 	f.try("vocab", "mc", 1, true, 1)
 	f.try("vocab", "tiles", 1, false, 0)
