@@ -70,15 +70,18 @@ export function enoughToday(
   now: Date,
 ): string | null {
   const today = (at: string | null) => at !== null && new Date(at).toDateString() === now.toDateString();
-  // Finished today for the first time: going over an old step again finishes nothing.
-  const whole = lessons.find(
-    (l) =>
-      l.progress.some((p) => p.sessions === 1 && today(p.lastEndedAt)) &&
-      stepsOf(l).every((m) => isDone(l, m.mode) || !canRun(m, voice)),
+  // Only the steps, since what a lesson has beside them is no part of finishing it.
+  const steps = lessons.flatMap((lesson) =>
+    stepsOf(lesson)
+      .flatMap((m) => lesson.progress.filter((p) => p.mode === m.mode && today(p.lastEndedAt)))
+      .map((p) => ({ lesson, first: p.sessions === 1, at: p.lastEndedAt! })),
   );
-  if (whole) return `You finished ${lessonName(whole)} today.`;
-  const step = lessons.some((l) => l.progress.some((p) => today(p.lastEndedAt)));
-  return step && today(reviewedAt) ? "You reviewed your words and finished a step today." : null;
+  // Finished today for the first time: going over an old step again finishes nothing.
+  const whole = steps
+    .filter(({ lesson, first }) => first && stepsOf(lesson).every((m) => isDone(lesson, m.mode) || !canRun(m, voice)))
+    .reduce<(typeof steps)[number] | null>((a, b) => (a && a.at >= b.at ? a : b), null);
+  if (whole) return `You finished ${lessonName(whole.lesson)} today.`;
+  return steps.length > 0 && today(reviewedAt) ? "You reviewed your words and finished a step today." : null;
 }
 
 /** What comes after a good place to stop: the step, and its lesson if that is another. */
