@@ -131,17 +131,21 @@ func run(cfg config) error {
 		defer ln.Close()
 	}
 
+	// Read before the database is opened: started from the wrong folder, it
+	// would otherwise leave an empty korlearn.db behind there.
+	content, err := readContent(cfg.contentPaths)
+	if err != nil {
+		return err
+	}
 	db, err := store.Open(dbPath)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-
-	lessons, err := loadContent(ctx, db, cfg.contentPaths)
-	if err != nil {
+	if err := content.save(ctx, db); err != nil {
 		return err
 	}
-	log.Printf("loaded %d lessons from %s into %s", lessons, strings.Join(cfg.contentPaths, ", "), dbPath)
+	log.Printf("loaded %d lessons from %s into %s", len(content.lessons), strings.Join(cfg.contentPaths, ", "), dbPath)
 
 	// The sidecar is a separate process, so it can be started, stopped, or
 	// missing independently. Serving uses short timeouts and remembers an
@@ -489,7 +493,13 @@ func figureTexts(raw json.RawMessage) []string {
 	return out
 }
 
-// loadContent parses and loads every lesson file, returning how many it found.
+// curriculum is what the content directories hold between them.
+type curriculum struct {
+	lessons []seed.Lesson
+	graph   *skills.Graph
+}
+
+// readContent parses every lesson file and skill map.
 //
 // A missing content directory is fatal, and so is a set of directories with
 // no lessons in it. The app has nothing to show without lessons, and starting
@@ -497,14 +507,14 @@ func figureTexts(raw json.RawMessage) []string {
 // korlearn was run from a directory other than the repository root, where the
 // relative default does not resolve. A private pack passed with -content that
 // does not exist is almost always a typo, so it is not skipped either.
-func loadContent(ctx context.Context, db *store.DB, paths []string) (int, error) {
+func readContent(paths []string) (curriculum, error) {
 	var fsyss []fs.FS
 	for _, path := range paths {
 		if _, err := os.Stat(path); err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
-				return 0, fmt.Errorf("content directory %s not found: run korlearn from the repository root, or pass -content with the path to the lesson files", path)
+				return curriculum{}, fmt.Errorf("content directory %s not found: run korlearn from the repository root, or pass -content with the path to the lesson files", path)
 			}
-			return 0, fmt.Errorf("cannot read content directory %s: %w", path, err)
+			return curriculum{}, fmt.Errorf("cannot read content directory %s: %w", path, err)
 		}
 		fsys := os.DirFS(path)
 		// Each directory has to hold something. An empty private pack beside
@@ -514,7 +524,7 @@ func loadContent(ctx context.Context, db *store.DB, paths []string) (int, error)
 		own, lessonErr := seed.LoadDir(fsys)
 		maps, mapErr := skills.LoadDirs(fsys)
 		if lessonErr == nil && mapErr == nil && len(own) == 0 && len(maps) == 0 {
-			return 0, fmt.Errorf("content directory %s contains no lessons: pass -content with the path to the lesson files", path)
+			return curriculum{}, fmt.Errorf("content directory %s contains no lessons: pass -content with the path to the lesson files", path)
 		}
 		fsyss = append(fsyss, fsys)
 	}
@@ -523,29 +533,34 @@ func loadContent(ctx context.Context, db *store.DB, paths []string) (int, error)
 	if err != nil {
 		// Bad content is fatal. Starting anyway would serve a curriculum that
 		// silently disagrees with the files on disk.
-		return 0, err
+		return curriculum{}, err
 	}
 	if len(lessons) == 0 {
-		return 0, fmt.Errorf("content directory %s contains no lessons: pass -content with the path to the lesson files", strings.Join(paths, ", "))
+		return curriculum{}, fmt.Errorf("content directory %s contains no lessons: pass -content with the path to the lesson files", strings.Join(paths, ", "))
 	}
 	list, err := skills.LoadDirs(fsyss...)
 	if err != nil {
-		return 0, err
+		return curriculum{}, err
 	}
 	graph, err := skills.Resolve(lessons, list)
 	if err != nil {
-		return 0, err
+		return curriculum{}, err
 	}
-	if err := db.LoadLessons(ctx, lessons); err != nil {
-		return 0, err
+	return curriculum{lessons, graph}, nil
+}
+
+// save loads the curriculum into the database, retiring what is no longer in it.
+func (c curriculum) save(ctx context.Context, db *store.DB) error {
+	if err := db.LoadLessons(ctx, c.lessons); err != nil {
+		return err
 	}
-	if err := db.LoadSkills(ctx, graph); err != nil {
-		return 0, err
+	if err := db.LoadSkills(ctx, c.graph); err != nil {
+		return err
 	}
-	if len(graph.Skills) > 0 {
-		log.Printf("skill map: %d skills, %d tagged items", len(graph.Skills), len(graph.Tags))
+	if len(c.graph.Skills) > 0 {
+		log.Printf("skill map: %d skills, %d tagged items", len(c.graph.Skills), len(c.graph.Tags))
 	}
-	return len(lessons), nil
+	return nil
 }
 
 // dirList is a repeatable -content flag. The public content/ directory and a

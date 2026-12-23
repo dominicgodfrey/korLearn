@@ -52,7 +52,10 @@ export function ComprehensionPage() {
   );
 }
 
-function Run({ chapterId, steps }: { chapterId: number; steps: Step[] }) {
+function Run({ chapterId, steps: planned }: { chapterId: number; steps: Step[] }) {
+  // As it stood at the start: a lesson read again after it changed must not
+  // swap the question on screen.
+  const [steps] = useState(planned);
   const [index, setIndex] = useState(0);
   const [right, setRight] = useState(0);
   // The grader can be known down before anything is asked (health check) or

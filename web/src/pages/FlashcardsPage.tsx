@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 
 import { api, type VocabItem } from "../api";
@@ -98,9 +98,9 @@ function Deck({
   words: VocabItem[];
   direction: Direction;
 }) {
-  // Shuffled once per mount: reshuffling on every render would move the deck
-  // under the reader between cards.
-  const deck = useMemo(() => shuffle(words), [words]);
+  // Shuffled once per mount: reshuffling would move the deck under the reader
+  // between cards, also when the lesson is read again and has changed.
+  const [deck] = useState(() => shuffle(words));
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [knew, setKnew] = useState(0);

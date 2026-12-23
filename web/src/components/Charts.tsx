@@ -11,12 +11,14 @@ import type { CalendarDay, TrendPoint } from "../api";
  */
 export function Sparkline({ points }: { points: TrendPoint[] }) {
   if (points.length < 2) return null;
+  // More than this in so little space is a smudge.
+  const shown = points.slice(-30);
 
   const w = 120;
   const h = 28;
-  const step = w / (points.length - 1);
+  const step = w / (shown.length - 1);
   const y = (score: number) => h - 2 - score * (h - 4);
-  const path = points.map((p, i) => `${i * step},${y(p.score)}`).join(" ");
+  const path = shown.map((p, i) => `${i * step},${y(p.score)}`).join(" ");
   const last = points[points.length - 1]!;
 
   return (
@@ -37,7 +39,7 @@ export function Sparkline({ points }: { points: TrendPoint[] }) {
         strokeLinecap="round"
       />
       <circle
-        cx={(points.length - 1) * step}
+        cx={(shown.length - 1) * step}
         cy={y(last.score)}
         r="2.5"
         className="fill-stone-700 dark:fill-stone-200"

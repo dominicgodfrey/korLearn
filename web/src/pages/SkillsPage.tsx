@@ -462,7 +462,8 @@ function SkillPanel({
       <div className="flex items-start gap-3">
         <div className="min-w-0">
           <p className="text-xs text-stone-500 dark:text-stone-400">
-            {KIND_LABEL[skill.kind]} · {lessonLabel(skill)}
+            {KIND_LABEL[skill.kind] !== skill.book && `${KIND_LABEL[skill.kind]} · `}
+            {lessonLabel(skill)}
           </p>
           <h3
             ref={heading}
@@ -667,7 +668,7 @@ function AllSkills({
                     }`}
                   >
                     <Dot status={s.mastery.status} size={7} />
-                    <span lang={langOf(s.title)} className="truncate">
+                    <span lang={langOf(s.title)} className="sm:truncate">
                       {s.title}
                     </span>
                     <span className="ml-auto shrink-0 text-xs text-stone-500 dark:text-stone-400">

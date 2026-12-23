@@ -116,7 +116,8 @@ export function DashboardPage() {
           </h2>
           <Heatmap days={calendar.data.filter((d) => d.day >= from)} weeks={WEEKS} />
           <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-            Each square is a day. Darker squares mean more answers that day.
+            Each square is a day. <span className="dark:hidden">Darker</span>
+            <span className="hidden dark:inline">Lighter</span> squares mean more answers that day.
           </p>
         </section>
       )}

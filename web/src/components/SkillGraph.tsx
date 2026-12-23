@@ -228,7 +228,12 @@ export function SkillGraph({
                 // Keyboard focus traces a lineage the way hovering does.
                 // A tap, or focus handed back after closing a panel, does not:
                 // there would be no way to put the graph back.
-                onFocus={(e) => e.currentTarget.matches(":focus-visible") && setHover(s.id)}
+                onFocus={(e) => {
+                  if (!e.currentTarget.matches(":focus-visible")) return;
+                  setHover(s.id);
+                  // Browsers do not bring all of an SVG shape into view.
+                  e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                }}
                 onBlur={() => setHover(null)}
                 // Selecting twice deselects, so a double-click would do nothing.
                 onClick={(e) => {

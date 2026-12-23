@@ -22,6 +22,9 @@
       "english": [
         "child"
       ],
+      "accept": [
+        "어린이"
+      ],
       "pos": "noun"
     },
     {
@@ -215,7 +218,8 @@
       "grammarPoint": "hg-basic-vowels",
       "prompt": "Listen #1: write the syllable you hear.",
       "answer": [
-        "아"
+        "아",
+        "ㅏ"
       ],
       "payload": {
         "speak": "아",
@@ -227,7 +231,8 @@
       "grammarPoint": "hg-basic-vowels",
       "prompt": "Listen #2: write the syllable you hear.",
       "answer": [
-        "어"
+        "어",
+        "ㅓ"
       ],
       "payload": {
         "speak": "어",
@@ -239,7 +244,8 @@
       "grammarPoint": "hg-basic-vowels",
       "prompt": "Listen #3: write the syllable you hear.",
       "answer": [
-        "오"
+        "오",
+        "ㅗ"
       ],
       "payload": {
         "speak": "오",
@@ -251,7 +257,8 @@
       "grammarPoint": "hg-basic-vowels",
       "prompt": "Listen #4: write the syllable you hear.",
       "answer": [
-        "우"
+        "우",
+        "ㅜ"
       ],
       "payload": {
         "speak": "우",
@@ -263,7 +270,8 @@
       "grammarPoint": "hg-basic-vowels",
       "prompt": "Listen #5: write the syllable you hear.",
       "answer": [
-        "으"
+        "으",
+        "ㅡ"
       ],
       "payload": {
         "speak": "으",
@@ -275,7 +283,8 @@
       "grammarPoint": "hg-basic-vowels",
       "prompt": "Listen #6: write the syllable you hear.",
       "answer": [
-        "이"
+        "이",
+        "ㅣ"
       ],
       "payload": {
         "speak": "이",

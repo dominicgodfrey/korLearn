@@ -184,3 +184,19 @@ func TestStaticServesAnOlderBuild(t *testing.T) {
 		t.Errorf("status %d, want the page itself", resp.StatusCode)
 	}
 }
+
+// Building the frontend while the app runs is enough; no restart is needed.
+func TestFrontendBuiltAfterStart(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "dist")
+	srv := httptest.NewServer(StaticHandler(dir))
+	defer srv.Close()
+	if code, _, _ := fetch(t, srv, "/"); code != http.StatusNotFound {
+		t.Errorf("before the build: %d", code)
+	}
+	if err := os.Rename(buildDir(t), dir); err != nil {
+		t.Fatal(err)
+	}
+	if code, body, _ := fetch(t, srv, "/skills"); code != http.StatusOK || !strings.Contains(body, "app") {
+		t.Errorf("after the build: %d %q", code, body)
+	}
+}

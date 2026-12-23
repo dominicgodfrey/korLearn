@@ -447,7 +447,7 @@ function Done({
               <span className="ml-auto text-xs tabular-nums text-stone-500 dark:text-stone-400">
                 {ok}/{mine.length} right
               </span>
-              <span className="w-44 shrink-0 text-right text-sm tabular-nums">
+              <span className="text-sm tabular-nums max-sm:w-full sm:w-44 sm:shrink-0 sm:text-right">
                 {now ? (
                   <>
                     {/* A skill with nothing behind it has no figure to start
