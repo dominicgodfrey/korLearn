@@ -21,8 +21,9 @@ import { fit, isLong, Verdict, VerdictWords, type Outcome } from "./Verdict";
  * A slip (see slipOf) is not called wrong at once. What kind of thing is off is
  * said, without the answer, and there is one more go. It is recorded once, as
  * the miss it began as, with what was typed first: a score is the share of
- * first tries that were right, and the first try was not. What the second go
- * saves is being asked again, which `fixed` tells the caller.
+ * first tries that were right, and the first try was not. `fixed` tells the
+ * caller, which asks for the word once more: it has not been typed right by
+ * itself yet.
  */
 export function TypedAnswer({
   label,
