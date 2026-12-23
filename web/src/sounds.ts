@@ -6,11 +6,18 @@
 
 import { keysOf, lettersOf, syllable, type Letters } from "./hangul.ts";
 
+/** Words joined from two, where the second keeps its own start: 맛없다 is [마덥따]. */
+const IRREGULAR = /맛없|멋없|값없|밟|넓적|넓죽|첫인상/;
 /**
- * Words joined from two, where the second keeps its own start or gains an ㄴ:
- * 맛없다 is [마덥따] and 십육 is [심뉵]. Nothing in the spelling says so.
+ * What may gain an ㄴ when it is joined on after a consonant: 십육 is [심뉵] and
+ * 서울역 [서울력], but 번역 is [버녁]. Nothing in the spelling says which.
  */
-const IRREGULAR = /맛없|멋없|값없|밟|넓적|넓죽|십육|꽃잎|깻잎|나뭇잎|색연필|첫인상|한여름/;
+const JOINED_ON = /^(육|역|약|잎|여름|연필)/;
+/**
+ * The ending after a stem in ㄴ or ㅁ is said tense, so 담다 is [담따]. After the
+ * same letters it stays plain in 간다, where the ㄴ is part of the ending.
+ */
+const ENDING = /^(다|습니다)$/;
 
 /** What a consonant at the end of a syllable is said as, before another or at the end. */
 const CLOSED: Record<string, string> = {
@@ -26,23 +33,85 @@ const NASAL: Record<string, string> = { ㄱ: "ㅇ", ㄷ: "ㄴ", ㅂ: "ㅁ" };
 const TENSES = "ㄱㄲㅋㄳㄺㄷㅅㅆㅈㅊㅌㅂㅍㅄㄿㄵㄼㄾ";
 
 /** The text as it is said, or null where that cannot be told from its spelling. */
-export function pronounce(text: string): string | null {
-  if (!/^[가-힣]+( [가-힣]+)*$/.test(text) || IRREGULAR.test(text)) return null;
-  const words = text.split(" ").map(pronounceWord);
-  return words.includes(null) ? null : words.join(" ");
+export const pronounce = (text: string): string | null => say(text)?.sound ?? null;
+
+/**
+ * Why a text is not said as it is spelled, in one line: "The final ㄴ moves over
+ * to the next syllable." Null when it is, when that cannot be told, and when it
+ * takes more than one thing to explain.
+ */
+export function soundRule(text: string): string | null {
+  const said = say(text);
+  return (said?.rules.length === 1 && said.rules[0]) || null;
 }
 
-function pronounceWord(word: string): string | null {
+interface Said {
+  sound: string;
+  /** What changed, a line for each place it did. Empty where there is no line for it. */
+  rules: string[];
+}
+
+function say(text: string): Said | null {
+  if (!/^[가-힣]+( [가-힣]+)*$/.test(text) || IRREGULAR.test(text)) return null;
+  const words = text.split(" ").map(sayWord);
+  if (!words.every((w) => w !== null)) return null;
+  return { sound: words.map((w) => w.sound).join(" "), rules: words.flatMap((w) => w.rules) };
+}
+
+function sayWord(word: string): Said | null {
   const said = [...word].map((c) => ({ ...lettersOf(c)! }));
+  const rules: string[] = [];
   for (let i = 0; i < said.length; i++) {
-    if (!meet(said[i]!, said[i + 1])) return null;
+    const [a, b] = [said[i]!, said[i + 1]];
+    const rest = word.slice(i + 1);
+    if (a.final && JOINED_ON.test(rest)) return null;
+    if ("ㄴㅁㄻ".includes(a.final || " ") && ENDING.test(rest)) return null;
+    const was = [{ ...a }, b && { ...b }] as const;
+    if (!meet(a, b)) return null;
+    const rule = ruleOf(was, [a, b]);
+    if (rule) rules.push(rule);
   }
   for (const s of said) {
+    const { vowel } = s;
     // 희 is said 히, and 져 is said 저: the tongue is there already.
     if (s.vowel === "ㅢ" && s.onset !== "ㅇ") s.vowel = "ㅣ";
     if (s.vowel === "ㅕ" && "ㅈㅉㅊ".includes(s.onset)) s.vowel = "ㅓ";
+    if (s.vowel !== vowel) rules.push("");
   }
-  return said.map(syllable).join("");
+  return { sound: said.map(syllable).join(""), rules };
+}
+
+type Meeting = readonly [Letters, Letters | undefined];
+
+/** What `meet` did at one place, in words, or empty when it did nothing. */
+function ruleOf([a, b]: Meeting, [nowA, nowB]: Meeting): string {
+  const [final, onset] = [a.final, b?.onset ?? ""];
+  const [end, start] = [nowA.final, nowB?.onset ?? ""];
+  if (final === end && onset === start) return "";
+  const last = keysOf(final).at(-1)!;
+  const only = keysOf(final).length > 1 ? CLOSED[final]! : "";
+
+  if (onset === "ㅇ") {
+    if (last === "ㅎ") {
+      const over = start === "ㅇ" ? "" : `, and the final ${start} moves over to the next syllable`;
+      return `ㅎ is not said before a vowel${over}.`;
+    }
+    const as = start === last ? "" : `, where it becomes ${start}`;
+    return `The final ${last} moves over to the next syllable${as}.`;
+  }
+  if ((last === "ㅎ" && "ㅋㅌㅊㅆ".includes(start || " ")) || onset === "ㅎ") {
+    return `${last} and ${onset} together become ${start}.`;
+  }
+  const parts: string[] = [];
+  if (only) parts.push(`of ${final} only ${only} is said`);
+  const heard = only || final;
+  if (end !== heard) {
+    const where = onset && CLOSED[heard] !== end ? `before ${onset}` : "at the end of a syllable";
+    parts.push(`${heard} ${where} becomes ${end}`);
+  }
+  if (start !== onset) parts.push(`${onset} after ${parts.length > 0 ? "it" : final} becomes ${start}`);
+  const line = parts.join(", and ");
+  return `${line[0]!.toUpperCase()}${line.slice(1)}.`;
 }
 
 /** Changes the end of one syllable and the start of the next as they are said together. */

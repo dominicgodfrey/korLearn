@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { pronounce } from "./sounds.ts";
+import { pronounce, soundRule } from "./sounds.ts";
 
 const said = (pairs: Record<string, string | null>) => {
   for (const [spelled, sound] of Object.entries(pairs)) assert.equal(pronounce(spelled), sound, spelled);
@@ -53,5 +53,32 @@ test("saying it as it is said changes nothing more", () => {
 });
 
 test("no guess where the spelling does not say", () => {
+  // 담다 is [담따] and 간다 is [간다]; 서울역 is [서울력] and 번역 is [버녁].
+  said({
+    담다: null, 닮다: null, 젊다: null, 신다: null, 간다: null, 안습니다: null, 서울역: null, 번역: null,
+    앉다: "안따", 남기다: "남기다", 운동하다: "운동하다", 목요일: "모교일", 지역: "지역",
+  });
   said({ 맛없다: null, 십육: null, 꽃잎: null, 읽고: null, "1학년": null, ㅏ: null, "": null, yes: null });
+});
+
+test("why a word is said as it is, in one line", () => {
+  const rules: Record<string, string | null> = {
+    단어: "The final ㄴ moves over to the next syllable.",
+    값이: "The final ㅅ moves over to the next syllable, where it becomes ㅆ.",
+    좋아요: "ㅎ is not said before a vowel.",
+    많아: "ㅎ is not said before a vowel, and the final ㄴ moves over to the next syllable.",
+    합니다: "ㅂ before ㄴ becomes ㅁ.",
+    한국말: "ㄱ before ㅁ becomes ㅇ.",
+    좋다: "ㅎ and ㄷ together become ㅌ.",
+    축하: "ㄱ and ㅎ together become ㅋ.",
+    식당: "ㄷ after ㄱ becomes ㄸ.",
+    닭: "Of ㄺ only ㄱ is said.",
+    앉다: "Of ㄵ only ㄴ is said, and ㄷ after it becomes ㄸ.",
+    독립: "ㄱ before ㄹ becomes ㅇ, and ㄹ after it becomes ㄴ.",
+    설날: "ㄴ after ㄹ becomes ㄹ.",
+    낮: "ㅈ at the end of a syllable becomes ㄷ.",
+    // Nothing changes, two things do, and it cannot be told.
+    사람: null, 있습니다: null, 희망: null, 담다: null,
+  };
+  for (const [word, rule] of Object.entries(rules)) assert.equal(soundRule(word), rule, word);
 });
