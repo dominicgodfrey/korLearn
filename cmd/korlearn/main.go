@@ -280,9 +280,10 @@ func runLint(dirs []string) error {
 	}
 	fmt.Printf("skill map: %d skills, %d tagged items\n\n", len(graph.Skills), len(graph.Tags))
 
-	// Two checks with deliberately different weight. Vocabulary sequencing is a
-	// heuristic over an agglutinative language and can only advise; coverage is
-	// a set comparison and can be trusted to fail the run.
+	// Checks with deliberately different weight. Vocabulary sequencing is a
+	// heuristic over an agglutinative language and can only advise; coverage and
+	// the answers of a sentence are set comparisons, and can be trusted to fail
+	// the run.
 	findings := lint.Run(lessons)
 	for _, f := range findings {
 		fmt.Println(f)
@@ -295,8 +296,19 @@ func runLint(dirs []string) error {
 		}
 	}
 
-	fmt.Printf("\n%d lessons checked: %d to review, %d coverage gap(s)\n",
-		len(lessons), len(findings), len(gaps))
+	unlisted := lint.Sentences(lessons)
+	if len(unlisted) > 0 {
+		fmt.Println()
+		for _, u := range unlisted {
+			fmt.Println(u)
+		}
+	}
+
+	fmt.Printf("\n%d lessons checked: %d to review, %d coverage gap(s), %d unlisted answer(s)\n",
+		len(lessons), len(findings), len(gaps), len(unlisted))
+	if len(unlisted) > 0 {
+		return fmt.Errorf("%d unlisted answer(s): a sentence would mark each of these wrong", len(unlisted))
+	}
 	if len(gaps) > 0 {
 		return fmt.Errorf("%d coverage gap(s): every word and grammar point must be exercised by its chapter's comprehension passages", len(gaps))
 	}
@@ -429,6 +441,9 @@ func exerciseTexts(e store.ExerciseItem) []string {
 				out = append(out, spoken)
 			}
 		}
+	}
+	if e.Kind == seed.KindSentence {
+		return append(out, e.Answer...)
 	}
 	if e.Kind != seed.KindFillBlank {
 		return out

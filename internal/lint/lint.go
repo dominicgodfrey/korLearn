@@ -82,6 +82,15 @@ func Run(lessons []seed.Lesson) []Finding {
 				continue
 			}
 			check(fmt.Sprintf("exercises[%d].prompt", i), e.Prompt)
+			if e.Kind == seed.KindSentence {
+				// The first answer is the one shown and built. The others are what
+				// a learner who knows more may write, and need not be taught.
+				check(fmt.Sprintf("exercises[%d].answer[0]", i), e.Answer[0])
+				for j, d := range e.Decoys() {
+					check(fmt.Sprintf("exercises[%d].payload.decoys[%d]", i, j), d)
+				}
+				continue
+			}
 			for j, a := range e.Answer {
 				check(fmt.Sprintf("exercises[%d].answer[%d]", i, j), a)
 			}
