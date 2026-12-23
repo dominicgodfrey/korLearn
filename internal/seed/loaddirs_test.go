@@ -67,3 +67,16 @@ func TestParseMatchingAndBOM(t *testing.T) {
 		}
 	}
 }
+
+// A second lesson pasted below the first must not vanish without a word.
+func TestDecodeStrictRefusesWhatFollowsTheObject(t *testing.T) {
+	var v map[string]int
+	if err := DecodeStrict([]byte("\ufeff{\"a\":1}\n\n"), &v); err != nil || v["a"] != 1 {
+		t.Errorf("a clean file: %v, %v", v, err)
+	}
+	for _, tail := range []string{`{"a":2}`, "}}", "x"} {
+		if err := DecodeStrict([]byte(`{"a":1}`+"\n"+tail), &v); err == nil {
+			t.Errorf("%q after the object was accepted", tail)
+		}
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -181,9 +182,7 @@ func BookTitle(book string) string {
 // insert duplicate rows that never match a user's typed answer.
 func Parse(name string, data []byte) (Lesson, error) {
 	var l Lesson
-	dec := json.NewDecoder(strings.NewReader(string(norm.NFC.Bytes(TrimBOM(data)))))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&l); err != nil {
+	if err := DecodeStrict(data, &l); err != nil {
 		return Lesson{}, fmt.Errorf("%s: %w", name, err)
 	}
 	l.Book = BookTitle(l.Book)
@@ -191,6 +190,21 @@ func Parse(name string, data []byte) (Lesson, error) {
 		return Lesson{}, fmt.Errorf("%s: %w", name, err)
 	}
 	return l, nil
+}
+
+// DecodeStrict reads the one JSON object in a content file. A misspelled field
+// is an error, and so is anything after the object: a second lesson pasted below
+// the first would otherwise be ignored without a word.
+func DecodeStrict(data []byte, v any) error {
+	dec := json.NewDecoder(strings.NewReader(string(norm.NFC.Bytes(TrimBOM(data)))))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return errors.New("there is something after the closing brace; a file holds one JSON object")
+	}
+	return nil
 }
 
 // validate reports every problem in a lesson at once. Hand-authoring is a

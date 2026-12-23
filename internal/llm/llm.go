@@ -20,6 +20,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -106,17 +107,19 @@ type Request struct {
 const maxRepairs = 2
 
 // Settled reports whether an answer is wrong without asking the model: it holds
-// no Hangul where the question wants Korean. A question asked in English ("How
-// is 합니다 said, and why?") may be answered in English, so there only an answer
-// that says nothing is.
+// no Hangul where the model answer is Korean. Where that explains something in
+// English ("How is 합니다 said, and why?") so may the learner, and only an answer
+// that says nothing is settled. The question doesn't tell them apart: "Which
+// word means 'milk'?" is asked in English and wants 우유.
 func Settled(req Request) bool {
-	if strings.ContainsFunc(req.Question, isLatin) {
+	if english.MatchString(req.Reference) {
 		return !strings.ContainsFunc(req.Answer, unicode.IsLetter)
 	}
 	return len(lexicon.Tokens(req.Answer)) == 0
 }
 
-func isLatin(r rune) bool { return unicode.Is(unicode.Latin, r) }
+// english matches a word of English, not the single letters that name a sound.
+var english = regexp.MustCompile(`[A-Za-z]{2}`)
 
 // Grade returns the rubric for one answer.
 func (c *Client) Grade(ctx context.Context, req Request) (Rubric, error) {
@@ -155,6 +158,12 @@ func (c *Client) Grade(ctx context.Context, req Request) (Rubric, error) {
 		if err == nil {
 			rubric = demoteOnPolarityFlip(req.Answer, rubric)
 			rubric = demoteOnDroppedClaim(req, rubric)
+			// Without comprehension the prompt allows only a 0. The model does
+			// not always follow through, and the card must not say both
+			// "Correct" and "Doesn't answer the question".
+			if !rubric.Comprehension {
+				rubric.Score = 0
+			}
 			return rubric, nil
 		}
 		lastErr = err
@@ -297,18 +306,18 @@ func hasAny(text string, markers []string) bool {
 	return false
 }
 
-// demoteOnDroppedClaim scores an answer 0 when the correction had to delete one
-// of the words the learner asserted.
+// demoteOnDroppedClaim scores an answer 0 when the correction replaced one of the
+// words the learner asserted.
 //
 // The observation this rests on is that the model's analysis is reliable while
 // its scoring is not: on the golden set it reads 일본 where the passage says
 // 중국, writes a correction saying 중국, and then scores the answer 2. If
-// putting the sentence right meant taking a taught content word out of it, the
+// putting the sentence right meant swapping a taught content word for another, the
 // answer claimed something it should not have, whatever number came back.
 //
-// Deletions only. A correction that ADDS words is usually just filling out a
-// terse answer into a full sentence, which is not a mistake — treating that as
-// evidence would fail every correct short answer in the app.
+// Both halves are needed. A correction that only ADDS words is usually filling
+// out a terse answer, and one that only DROPS them has shortened a true one.
+// Neither is a mistake, and failing a correct answer is the worse error.
 func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 	if r.Score < 2 {
 		return r
@@ -332,7 +341,7 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 			dropped = append(dropped, word)
 		}
 	}
-	if len(dropped) == 0 {
+	if len(dropped) == 0 || !addsWord(asserted, withoutDenials(r.Corrected)) {
 		return r
 	}
 
@@ -343,12 +352,29 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 	return r
 }
 
+// addsWord reports whether corrected says something asserted does not: a word
+// whose first two syllables, enough to tell stems apart whatever ending follows,
+// are nowhere in it. Yes and no are demoteOnPolarityFlip's business.
+func addsWord(asserted, corrected string) bool {
+	said := strings.Join(strings.Fields(asserted), "")
+	for _, tok := range lexicon.Tokens(corrected) {
+		r := []rune(tok)
+		if len(r) < 2 || slices.Contains(no, tok) {
+			continue
+		}
+		if !strings.Contains(said, string(r[:2])) {
+			return true
+		}
+	}
+	return false
+}
+
 // denial matches a clause's 아니다: 아니에요, 아닙니다, 아니고, and not the 아니요
 // or 아뇨 that opens an answer.
 var denial = regexp.MustCompile(`아니(?:[^요오\s,]|$)|아닙|아녜|아닌`)
 
 // sentenceEnd also ends one after its 아니에요, for an answer with no full stops.
-var sentenceEnd = regexp.MustCompile(`[.!?。！？]+|(아니에요|아니예요|아닙니다|아녜요|아니고)`)
+var sentenceEnd = regexp.MustCompile(`[.!?。！？]+|(아니에요|아니예요|아닙니다|아녜요|아니고|아니라)`)
 
 // withoutDenials drops the sentences that say what something is not. "일본
 // 사람이 아니에요" does not claim 일본, and a correction may leave it out.

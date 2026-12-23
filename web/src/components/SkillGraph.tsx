@@ -237,7 +237,8 @@ export function SkillGraph({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onSelect(s.id);
+                    // A held key would open and close it over and over.
+                    if (!e.repeat) onSelect(s.id);
                   }
                 }}
                 tabIndex={0}

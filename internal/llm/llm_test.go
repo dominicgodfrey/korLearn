@@ -341,6 +341,10 @@ func TestShortenedCorrectionsAreNotWrongAnswers(t *testing.T) {
 		{chinese, "아니요 중국 사람이 아니에요 일본 사람이에요", "아니요, 중국 사람이에요.", 0},
 		{chinese, "메이씨는일본사람이에요.", "메이 씨는 중국 사람이에요.", 0},
 		{kevin, "중국 학생이에요.", "케빈이에요.", 0},
+		{chinese, "중국 사람이 아니라 일본 사람이에요.", "중국 사람이에요.", 0},
+		// Everything in it is true; the correction is only shorter.
+		{"아니요, 학생이 아니에요. 영어 선생님이에요.", "아니요, 미국 사람이에요. 영어 선생님이에요.", "아니요, 영어 선생님이에요.", 3},
+		{"네, 4학년이에요.", "네, 지민 씨는 4학년 학생이에요.", "네, 4학년이에요.", 3},
 	} {
 		got := demoteOnDroppedClaim(Request{Reference: c.reference, Answer: c.answer, ContentWords: words},
 			Rubric{Score: 3, Comprehension: true, Corrected: c.corrected})
@@ -350,20 +354,35 @@ func TestShortenedCorrectionsAreNotWrongAnswers(t *testing.T) {
 	}
 }
 
-// Only a question asked in Korean settles an answer with no Hangul as wrong.
+// Only a Korean model answer settles an answer with no Hangul as wrong.
 func TestSettled(t *testing.T) {
 	for _, c := range []struct {
-		question, answer string
-		want             bool
+		reference, answer string
+		want              bool
 	}{
-		{"이름이 뭐예요?", "Kevin", true},
-		{"1과는 뭐예요?", "", true},
-		{"이름이 뭐예요?", "케빈이에요.", false},
-		{"How is 합니다 said, and why?", "hamnida: the b becomes m before n", false},
-		{"How is 합니다 said, and why?", " ?! ", true},
+		{"케빈이에요.", "Kevin", true},
+		{"우유", "milk", true},
+		{"우유", "uyu", true},
+		{"숲 (p), 낮 (t)", "p, t", true},
+		{"우유", "", true},
+		{"케빈이에요.", "케빈이에요.", false},
+		{"[함니다]: final ㅂ before ㄴ becomes ㅁ.", "hamnida: the b becomes m before n", false},
+		{"[함니다]: final ㅂ before ㄴ becomes ㅁ.", " ?! ", true},
 	} {
-		if got := Settled(Request{Question: c.question, Answer: c.answer}); got != c.want {
-			t.Errorf("Settled(%q, %q) = %v", c.question, c.answer, got)
+		if got := Settled(Request{Reference: c.reference, Answer: c.answer}); got != c.want {
+			t.Errorf("Settled(%q, %q) = %v", c.reference, c.answer, got)
 		}
+	}
+}
+
+// An answer to some other question is a 0, whatever number came with it.
+func TestNoComprehensionIsZero(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		json.NewEncoder(w).Encode(map[string]string{"response": strings.Replace(goodReply, "true", "false", 1)})
+	}))
+	defer srv.Close()
+	r, err := New(srv.URL, "m").Grade(context.Background(), Request{Question: "누구예요?", Reference: "저는 학생이에요.", Answer: "몰라요."})
+	if err != nil || r.Score != 0 {
+		t.Errorf("scored %d, %v", r.Score, err)
 	}
 }

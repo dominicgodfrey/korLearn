@@ -15,15 +15,12 @@
 package skills
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
 	"slices"
 	"strings"
-
-	"golang.org/x/text/unicode/norm"
 
 	"github.com/dominicgodfrey/korLearn/internal/seed"
 )
@@ -81,9 +78,7 @@ type Skill struct {
 // Parse reads one skill map. name is used only in error messages.
 func Parse(name string, data []byte) (File, error) {
 	var f File
-	dec := json.NewDecoder(strings.NewReader(string(norm.NFC.Bytes(seed.TrimBOM(data)))))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&f); err != nil {
+	if err := seed.DecodeStrict(data, &f); err != nil {
 		return File{}, fmt.Errorf("%s: %w", name, err)
 	}
 	if f.SchemaVersion != SchemaVersion {

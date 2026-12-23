@@ -8,6 +8,7 @@ import { LessonSkills } from "../components/LessonSkills";
 import { MODULE_ROUTES, useSpeech } from "../components/Module";
 import { DocTitle, ErrorBox, isChapterId, Loading, Mixed, NotFound, Page } from "../components/Page";
 import { MODULES, type ModuleSpec } from "../modules";
+import { isSecondClick } from "../step";
 
 export function ChapterPage() {
   const { id } = useParams();
@@ -258,7 +259,12 @@ function ModuleTile({
   return (
     <li>
       {playable ? (
-        <Link to={`/chapters/${chapter.id}/${route}`} className={shell}>
+        <Link
+          // A tile can land under the pointer that double-clicked the way here.
+          onClick={(e) => isSecondClick(e) && e.preventDefault()}
+          to={`/chapters/${chapter.id}/${route}`}
+          className={shell}
+        >
           {body}
         </Link>
       ) : (

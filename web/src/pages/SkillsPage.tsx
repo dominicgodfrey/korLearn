@@ -125,7 +125,8 @@ export function SkillsPage() {
   const returnFocus = useRef<string | null>(null);
   useEffect(() => {
     const id = returnFocus.current;
-    if (id === null) return;
+    // Still open: the address changes a moment after the click does.
+    if (id === null || id === selected) return;
     returnFocus.current = null;
     const box = graphBox.current;
     const node =
@@ -347,7 +348,7 @@ function StartHere({
                   // Not said while something it builds on is up for checking.
                   <>
                     Weak on its own.
-                    {!top.some((o) => o.kind === "probe" && o.explains.includes(f.skill.skill)) &&
+                    {!findings.some((o) => o.kind === "probe" && o.explains.includes(f.skill.skill)) &&
                       " What it builds on looks fine, so practice it directly."}
                   </>
                 )}
