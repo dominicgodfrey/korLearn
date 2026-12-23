@@ -44,7 +44,7 @@ export function PromptExtras({
   if (!payload?.speak && !wantsFigure) return null;
   const figure = chapter.data?.figures.find((f) => f.id === payload?.figure);
   return (
-    <div className="mb-4 mt-4 w-full space-y-4">
+    <div className="mt-4 w-full space-y-4 sm:mt-2">
       {payload?.speak && <Listen text={payload.speak} onSound={onSound} />}
       {chapter.isLoading && <Loading what="figure" />}
       {figure && <Figure figure={figure} compact />}
