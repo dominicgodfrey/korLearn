@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bytes"
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -182,5 +184,142 @@ func TestStaticServesAnOlderBuild(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("status %d, want the page itself", resp.StatusCode)
+	}
+}
+
+// zipDir is a build whose files are long enough to be worth compressing.
+func zipDir(t *testing.T) (dir, script string) {
+	t.Helper()
+	dir = buildDir(t)
+	script = strings.Repeat("console.log('안녕하세요');\n", 200)
+	for name, body := range map[string]string{"app-big.js": script, "clip.png": script} {
+		if err := os.WriteFile(filepath.Join(dir, "assets", name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir, script
+}
+
+// ask sends the headers as given. Setting Accept-Encoding by hand also keeps the
+// client from unpacking the answer behind our backs.
+func ask(t *testing.T, srv *httptest.Server, method, path string, headers ...string) (*http.Response, []byte) {
+	t.Helper()
+	req, err := http.NewRequest(method, srv.URL+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Accept-Encoding", "identity")
+	for i := 0; i < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp, body
+}
+
+func unzip(t *testing.T, data []byte) string {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(plain)
+}
+
+func TestStaticIsCompressedForThoseWhoTakeIt(t *testing.T) {
+	dir, script := zipDir(t)
+	srv := staticServer(t, dir)
+	const path = "/assets/app-big.js"
+
+	resp, body := ask(t, srv, "GET", path, "Accept-Encoding", "gzip, deflate, br, zstd")
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Encoding") != "gzip" {
+		t.Fatalf("status %d, Content-Encoding %q", resp.StatusCode, resp.Header.Get("Content-Encoding"))
+	}
+	if unzip(t, body) != script {
+		t.Error("the compressed file is not the file")
+	}
+	if len(body)*4 > len(script) {
+		t.Errorf("%d bytes of %d is hardly compressed", len(body), len(script))
+	}
+	if resp.ContentLength != int64(len(body)) {
+		t.Errorf("Content-Length %d, body %d", resp.ContentLength, len(body))
+	}
+	for name, want := range map[string]string{
+		"Vary":          "Accept-Encoding",
+		"Content-Type":  "text/javascript; charset=utf-8",
+		"Cache-Control": "public, max-age=31536000, immutable",
+	} {
+		if got := resp.Header.Get(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+
+	// Asked again with the name it was given, there is nothing to send.
+	etag := resp.Header.Get("ETag")
+	if resp, body := ask(t, srv, "GET", path, "Accept-Encoding", "gzip", "If-None-Match", etag); resp.StatusCode != http.StatusNotModified || len(body) != 0 {
+		t.Errorf("unchanged: status %d with %d bytes", resp.StatusCode, len(body))
+	}
+	if resp, body := ask(t, srv, "HEAD", path, "Accept-Encoding", "gzip"); resp.StatusCode != http.StatusOK || len(body) != 0 || resp.Header.Get("Content-Encoding") != "gzip" {
+		t.Errorf("HEAD: status %d with %d bytes", resp.StatusCode, len(body))
+	}
+}
+
+func TestStaticIsPlainOtherwise(t *testing.T) {
+	dir, script := zipDir(t)
+	srv := staticServer(t, dir)
+	const path = "/assets/app-big.js"
+
+	for _, accept := range []string{"identity", "br", "gzip;q=0", "gzip; q=0.0, br", ""} {
+		resp, body := ask(t, srv, "GET", path, "Accept-Encoding", accept)
+		if resp.Header.Get("Content-Encoding") != "" || string(body) != script {
+			t.Errorf("Accept-Encoding %q was sent gzip", accept)
+		}
+		// Said here too, or a cache would hand the plain file to everyone.
+		if resp.Header.Get("Vary") != "Accept-Encoding" {
+			t.Errorf("Accept-Encoding %q: Vary = %q", accept, resp.Header.Get("Vary"))
+		}
+	}
+	// A picture is compressed as it is.
+	if resp, _ := ask(t, srv, "GET", "/assets/clip.png", "Accept-Encoding", "gzip"); resp.Header.Get("Content-Encoding") != "" || resp.Header.Get("Vary") != "" {
+		t.Error("a picture was compressed")
+	}
+	// Parts are parts of the file itself, even with the name of the compressed
+	// one, which is then not the same and gets all of it.
+	resp, body := ask(t, srv, "GET", path, "Accept-Encoding", "gzip", "Range", "bytes=0-6")
+	if resp.StatusCode != http.StatusPartialContent || string(body) != "console" || resp.Header.Get("Content-Encoding") != "" {
+		t.Errorf("a part: status %d, %q", resp.StatusCode, body)
+	}
+	zipped, _ := ask(t, srv, "GET", path, "Accept-Encoding", "gzip")
+	resp, body = ask(t, srv, "GET", path, "Accept-Encoding", "gzip", "Range", "bytes=0-6", "If-Range", zipped.Header.Get("ETag"))
+	if resp.StatusCode != http.StatusOK || string(body) != script {
+		t.Errorf("a part of the compressed file: status %d, %d bytes", resp.StatusCode, len(body))
+	}
+}
+
+// A build copied over a running server is what is served from then on.
+func TestStaticCompressesAFileAgainWhenItChanges(t *testing.T) {
+	dir, _ := zipDir(t)
+	srv := staticServer(t, dir)
+	before, _ := ask(t, srv, "GET", "/assets/app-big.js", "Accept-Encoding", "gzip")
+	if err := os.WriteFile(filepath.Join(dir, "assets", "app-big.js"), []byte("console.log('new')"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	after, body := ask(t, srv, "GET", "/assets/app-big.js", "Accept-Encoding", "gzip")
+	if got := unzip(t, body); got != "console.log('new')" {
+		t.Errorf("still serving the old file: %.30q", got)
+	}
+	if before.Header.Get("ETag") == after.Header.Get("ETag") {
+		t.Error("two files go by one ETag")
 	}
 }

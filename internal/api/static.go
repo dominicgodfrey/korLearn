@@ -33,6 +33,7 @@ func StaticHandler(dir string) http.Handler {
 	}
 
 	files := http.FileServer(http.Dir(dir))
+	zip := &gzipped{files: map[string]zippedFile{}}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := path.Clean(r.URL.Path)
 		if name != "/" {
@@ -45,7 +46,9 @@ func StaticHandler(dir string) http.Handler {
 				if strings.HasPrefix(name, "/assets/") {
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 				}
-				files.ServeHTTP(w, r)
+				if !zip.serve(w, r, filepath.Join(dir, filepath.FromSlash(name)), info) {
+					files.ServeHTTP(w, r)
+				}
 				return
 
 			case name == "/assets" || strings.HasPrefix(name, "/assets/"):
