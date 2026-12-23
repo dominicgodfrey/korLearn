@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Chapter, StudyMode } from "./api.ts";
-import { introParts, stepLeft, stepPath, stepsOf, titleParts, upNext } from "./lesson.ts";
+import { furthest, introParts, stepLeft, stepPath, stepsOf, titleParts, upNext } from "./lesson.ts";
 import { extrasFor, MODULES } from "./modules.ts";
 
 const modes = MODULES.map((m) => m.mode);
@@ -116,6 +116,14 @@ test("the step just finished counts before the server has said so", () => {
   assert.deepEqual(next([lesson(1)], { lessonId: 1, mode: learn }), [1, grammar]);
   // Done again, with nothing left in the lesson.
   assert.deepEqual(next([lesson(1, modes), lesson(2)], { lessonId: 1, mode: learn }), [2, learn]);
+});
+
+test("the furthest lesson reached is never behind one already done", () => {
+  const lessons = [lesson(1, [learn]), lesson(2, [grammar]), lesson(3)];
+  assert.equal(furthest(lessons, 1)?.id, 2, "going back to the first");
+  assert.equal(furthest(lessons, 3)?.id, 3, "begun, with nothing finished yet");
+  assert.equal(furthest([lesson(1), lesson(2)], null)?.id, 1);
+  assert.equal(furthest([], null), undefined);
 });
 
 test("a step's address", () => {

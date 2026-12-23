@@ -29,7 +29,7 @@ func fixture(t *testing.T) *store.DB {
 			Position:      pos,
 			Title:         "Fixture",
 			Intro:         "Fixture intro.",
-			Vocab:         []seed.Vocab{{Korean: w, English: []string{w}, POS: "noun"}},
+			Vocab:         []seed.Vocab{{Korean: w, English: []string{w}, Accept: []string{w + "요"}, POS: "noun"}},
 			GrammarPoints: []seed.GrammarPoint{{
 				ID: "fx" + w, Title: "Point " + w,
 				Example: seed.Example{Korean: w, English: "e"},
@@ -62,6 +62,9 @@ func TestLoadExcludesLaterChapters(t *testing.T) {
 	}
 	if len(got) != 2 || got[0] != "하나" || got[1] != "둘" {
 		t.Errorf("words = %v, want [하나 둘] in position order", got)
+	}
+	if a := set.Words[0].Accept; len(a) != 1 || a[0] != "하나요" {
+		t.Errorf("accept = %v, want what the lesson also takes", a)
 	}
 	if len(set.Grammar) != 2 {
 		t.Errorf("grammar = %+v, want 2 points", set.Grammar)

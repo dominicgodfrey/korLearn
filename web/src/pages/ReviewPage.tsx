@@ -8,6 +8,7 @@ import { ErrorBox, Loading, Page, secondaryButton, Sitting } from "../components
 import { TypeWord } from "../components/TypeWord";
 import { reviewCards, reviewKey, reviewWords, type ReviewCard, type ReviewPlace } from "../place";
 import { findRun, shuffle, useLine, useStopwatch, type Pickup } from "../study";
+import { TaughtUpTo } from "../taught";
 import { SHORT_REVIEW } from "../today";
 
 /** A review to run, and the saved place it goes on from, if any. */
@@ -34,9 +35,9 @@ async function planReview(short: boolean): Promise<Plan> {
 
 /**
  * The words due back, typed from their English. A word missed is asked once
- * more at the end, unless it was only a slip. Asking again changes neither the
- * score nor when the word is next due: both go by the first try, and by that a
- * slip is a miss too.
+ * more at the end, and so is one put right after a slip: it has not been typed
+ * right by itself yet. Asking again changes neither the score nor when the word
+ * is next due, since both go by the first try.
  */
 export function ReviewPage() {
   const [params] = useSearchParams();
@@ -71,14 +72,16 @@ export function ReviewPage() {
     );
   }
   return (
-    <Sitting>
-      <Run
-        key={round}
-        cards={round === 0 ? data.cards : data.cards.filter((c) => !c.again)}
-        short={data.short}
-        pickup={{ saved: round === 0 ? data.saved : null, restart: () => setRound(round + 1) }}
-      />
-    </Sitting>
+    <TaughtUpTo>
+      <Sitting>
+        <Run
+          key={round}
+          cards={round === 0 ? data.cards : data.cards.filter((c) => !c.again)}
+          short={data.short}
+          pickup={{ saved: round === 0 ? data.saved : null, restart: () => setRound(round + 1) }}
+        />
+      </Sitting>
+    </TaughtUpTo>
   );
 }
 
@@ -129,7 +132,7 @@ function Run({
       <TypeWord
         key={index}
         word={word}
-        onDone={(correct, typed, graderSaid, fixed) => {
+        onDone={(correct, typed, graderSaid) => {
           run.answer(
             {
               itemType: "vocab",
@@ -140,7 +143,7 @@ function Run({
               userAnswer: typed,
               elapsedMs: watch.elapsed(),
             },
-            { again: correct || fixed || again ? undefined : { word, again: true } },
+            { again: correct || again ? undefined : { word, again: true } },
           );
           watch.reset();
         }}

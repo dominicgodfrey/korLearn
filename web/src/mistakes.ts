@@ -3,8 +3,9 @@
  * letter, so a near miss can be shown as the near miss it is.
  */
 
-import { isCorrect, normalize } from "./answers.ts";
-import { keysOf, lettersOf, type Letters } from "./hangul.ts";
+import { acceptedForms, bareGloss, isCorrect, normalize } from "./answers.ts";
+import { keysOf, lettersOf, strokes, type Letters } from "./hangul.ts";
+import { pronounce } from "./sounds.ts";
 
 /** A piece of an answer, and whether the other one has it too. */
 export interface Piece {
@@ -13,10 +14,18 @@ export interface Piece {
 }
 
 export interface Mistake {
-  typed: Piece[];
-  answer: Piece[];
+  /** The two side by side, or null when they are too far apart to line up. */
+  lined: { typed: Piece[]; answer: Piece[] } | null;
   /** Two or three words each: "ㅐ, not ㅔ". None when the marks say it better. */
   reasons: string[];
+}
+
+/** A word that has been taught, as far as it matters here. */
+export interface TaughtWord {
+  korean: string;
+  english: string[];
+  /** Other ways to write it that are just as right. */
+  accept?: string[];
 }
 
 /** One syllable of each, side by side. Empty where the other has one more. */
@@ -26,25 +35,85 @@ type Pair = [typed: string, answer: string];
 const MOST_REASONS = 2;
 
 /**
- * Lines `typed` up with the nearest accepted form. Null when nothing is near:
- * a different word has no letter to point at, and marking all of it says
- * nothing.
+ * Lines `typed` up with the nearest accepted form, and says what is off. Null
+ * when nothing is near: a different word has no letter to point at, and marking
+ * all of it says nothing. If it is a word that has been taught, though, what it
+ * means is the most useful thing to say, however near it is.
+ *
+ * `words` is what has been taught, and says that the answer is itself a word.
  */
-export function explainMistake(typed: string, accepted: string[]): Mistake | null {
+export function explainMistake(
+  typed: string,
+  accepted: string[],
+  words?: readonly TaughtWord[],
+): Mistake | null {
   const got = normalize(typed);
   const best = nearest(got, accepted);
   if (!best) return null;
+  const lined = ({ pairs }: { pairs: Pair[] }) => ({
+    typed: pairs.map(([t, a]) => ({ text: t, same: t === a })),
+    answer: pairs.map(([t, a]) => ({ text: a, same: t === a })),
+  });
 
   const spacingOnly = bare(got) === bare(best.answer);
   const size = [...bare(best.answer)].reduce((n, c) => n + weight(c), 0);
-  if (!spacingOnly && best.cost > Math.max(1, Math.floor(size / 3))) return null;
+  const near = spacingOnly || best.cost <= Math.max(1, Math.floor(size / 3));
+
+  const meaning = words && !spacingOnly ? meaningOf(got, accepted, words) : null;
+  if (meaning) {
+    return { lined: near ? lined(best) : null, reasons: [`${got} means ${sentence(meaning)}`] };
+  }
+  const heard = writtenForms(accepted).find((a) => soundsAs(got, a, words !== undefined));
+  if (heard) {
+    return {
+      lined: lined(align(got, heard)),
+      reasons: [`That\u2019s how it sounds. It\u2019s spelled ${sentence(heard)}`],
+    };
+  }
+  if (!near) return null;
 
   const reasons = reasonsFor(best.pairs);
-  return {
-    typed: best.pairs.map(([t, a]) => ({ text: t, same: t === a })),
-    answer: best.pairs.map(([t, a]) => ({ text: a, same: t === a })),
-    reasons: reasons.length > MOST_REASONS ? [] : reasons,
-  };
+  return { lined: lined(best), reasons: reasons.length > MOST_REASONS ? [] : reasons.map(alone) };
+
+  /** A pair nobody can tell apart by ear, which is worth saying when it is all there is to say. */
+  function alone(reason: string): string {
+    const same = reasons.length === 1 && ALIKE.some((v) => v.test(reason));
+    return same ? `${reason}. They sound the same.` : reason;
+  }
+}
+
+const sentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`);
+
+/** Vowels written apart that today's Seoul speech does not keep apart. */
+const ALIKE = ["ㅐㅔ", "ㅒㅖ", "ㅙㅚㅞ"].map((v) => new RegExp(`^[${v}], not [${v}]$`));
+
+/** The words a text writes, in any of the forms their entries stand for. */
+const written = (text: string, words: readonly TaughtWord[]) =>
+  words.filter((w) => isCorrect(text, [...acceptedForms(w.korean), ...(w.accept ?? [])]));
+
+/**
+ * What another taught word means, if that is what was typed. Of two spelled the
+ * same it is the one taught last. A particle has a use rather than a meaning,
+ * and a word that means what was asked for would only confuse.
+ */
+function meaningOf(got: string, accepted: string[], words: readonly TaughtWord[]): string | null {
+  const asked = new Set(
+    accepted.flatMap((a) => written(a, words)).flatMap((w) => w.english.map(bareGloss)),
+  );
+  const others = written(got, words).filter(
+    ({ english }) => !english.some((g) => /particle/.test(g) || asked.has(bareGloss(g))),
+  );
+  return others.at(-1)?.english[0]?.replace(/\s*\([^()]*\)/g, "").trim() || null;
+}
+
+/**
+ * Whether `got` is `answer` as it is heard: 학쌩, or 일음 for 이름. An answer
+ * that is written just as it is said may be the sound that was asked for, as in
+ * "한국어 is said [한구거]", unless it is known to be a word.
+ */
+function soundsAs(got: string, answer: string, isWord: boolean): boolean {
+  const sound = pronounce(answer);
+  return sound !== null && (isWord || sound !== answer) && pronounce(got) === sound;
 }
 
 /** The accepted form closest to a wrong answer, lined up with it. */
@@ -70,22 +139,22 @@ export type Slip = "missing" | "extra" | "moved" | "spacing";
  * two keys are neighbors. A final ㅎ left out is one of those too, since it is
  * not heard, and so is half of a double final such as ㄺ.
  *
- * `words` is what has been taught, and says that the answer is itself a word.
- * Without it a letter too few or too many is not called a slip: in a grammar
- * question the ㄴ of 예쁜 is the answer. With it, 이 for 일 is still not one,
- * being another word.
+ * Without `words` (see explainMistake) a letter too few or too many is not called
+ * a slip: in a grammar question the ㄴ of 예쁜 is the answer. With it, 이 for 일
+ * is still not one, being another word.
  */
 export function slipOf(
   typed: string,
   accepted: string[],
-  words?: readonly string[],
+  words?: readonly TaughtWord[],
 ): Slip | null {
   const got = normalize(typed);
   const best = nearest(got, accepted);
   if (!best) return null;
   if (bare(got) === bare(best.answer)) return "spacing";
+  if (words && written(got, words).length > 0) return null;
   // 학새ㅇ is every letter of 학생, in order, with one left outside.
-  if (strokes(got) === strokes(best.answer)) return "moved";
+  if (strokes(got).join("") === strokes(best.answer).join("")) return "moved";
 
   const at = best.pairs.findIndex(([t, a]) => t !== a);
   const off = best.pairs.filter(([t, a]) => t !== a);
@@ -96,21 +165,13 @@ export function slipOf(
   const [lt, la] = [lettersOf(t), lettersOf(a)];
   // A letter that never joined a syllable is a stray key whatever was asked.
   if (lt && a === "" && weight(t) === 1) return "extra";
-  if (!lt || !la || !words || isCorrect(got, [...words])) return null;
+  if (!lt || !la || !words) return null;
   const [part, ...more] = differing(lt, la);
   if (!part || more.length > 0) return null;
   const [was, is] = [lt[part], la[part]];
   if ((was !== "" && is !== "") || was + is === "ㅎ" || keysOf(was + is).length > 1) return null;
   return was === "" ? "missing" : "extra";
 }
-
-const strokes = (text: string) =>
-  [...bare(text)]
-    .flatMap((c) => {
-      const l = lettersOf(c);
-      return l ? [l.onset, l.vowel, l.final].flatMap(keysOf) : [c];
-    })
-    .join("");
 
 const bare = (text: string) => text.replace(/\s/g, "");
 
@@ -217,6 +278,8 @@ function swapReason(t: string, a: string, length: number): string {
 function movedFinal([t1, a1]: Pair, next: Pair | undefined): string | null {
   if (!next) return null;
   const [t2, a2] = next;
+  // Both have to differ: 여어 for 영어 leaves an ㅇ out, and moves nothing.
+  if (t1 === a1 || t2 === a2) return null;
   const [lt1, la1, lt2, la2] = [lettersOf(t1), lettersOf(a1), lettersOf(t2), lettersOf(a2)];
   if (!lt1 || !la1 || !lt2 || !la2) return null;
   if (lt1.onset !== la1.onset || lt1.vowel !== la1.vowel) return null;

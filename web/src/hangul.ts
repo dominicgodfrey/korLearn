@@ -25,6 +25,14 @@ export function keysOf(jamo: string): string[] {
   return SPLIT.get(jamo) ?? (jamo ? [jamo] : []);
 }
 
+/** The keys that type a text, in order. What is not Hangul is passed over. */
+export function strokes(text: string): string[] {
+  return [...text].flatMap((c) => {
+    const l = lettersOf(c);
+    return l ? [l.onset, l.vowel, l.final].flatMap(keysOf) : [];
+  });
+}
+
 export interface Letters {
   onset: string;
   vowel: string;
@@ -51,7 +59,7 @@ export function lettersOf(char: string): Letters | null {
   return null;
 }
 
-function syllable({ onset, vowel, final }: Letters): string {
+export function syllable({ onset, vowel, final }: Letters): string {
   return String.fromCharCode(
     FIRST + (ONSETS.indexOf(onset) * 21 + VOWELS.indexOf(vowel)) * 28 + FINALS.indexOf(final),
   );
@@ -70,6 +78,14 @@ export function typeJamo(text: string, start: number, end: number, jamo: string)
   return joined === null
     ? { start, end, insert: jamo }
     : { start: start - 1, end, insert: joined };
+}
+
+/** What keys typed one after another make: ㅇ, ㅗ, ㅐ is 왜. */
+export function compose(jamo: readonly string[]): string {
+  return jamo.reduce((text, j) => {
+    const { start, insert } = typeJamo(text, text.length, text.length, j);
+    return text.slice(0, start) + insert;
+  }, "");
 }
 
 /** What `char` becomes when `jamo` is typed after it; null if they stay apart. */
@@ -145,6 +161,11 @@ export interface Key {
   plain: string;
   shifted: string;
 }
+
+/** Every letter that has a key, those with Shift too. */
+export const allKeys: readonly string[] = [
+  ...new Set(KEY_ROWS.flat().flatMap((k) => [k.plain, k.shifted])),
+];
 
 const KEYS = new Map(KEY_ROWS.flat().map((k) => [k.code, k]));
 

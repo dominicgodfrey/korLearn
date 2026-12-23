@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { KEY_ROWS } from "../hangul";
+import { useTaught } from "../taught";
 import { Icon } from "./Icon";
 
 /**
@@ -20,6 +21,9 @@ const NAMES: Record<string, string> = {
  * the key being pressed, so typing teaches it. On a phone it is what is typed
  * on: tall keys, since ten across make them narrow, and the space and marks a
  * computer has keys for.
+ *
+ * Letters no lesson has taught yet are still there to press, but only the ones
+ * that have look like keys: a first lesson has a handful to find its way in.
  *
  * On a phone it is one stop to Tab, with the arrow keys moving between its
  * keys. On a computer Tab passes it by, on its way from the field to Check.
@@ -46,6 +50,7 @@ export function KoreanKeyboard({
   onErase: (pointer: boolean) => void;
   onShift: () => void;
 }) {
+  const { letters } = useTaught();
   const [stop, setStop] = useState("KeyQ");
   const shared = (code: string) => ({
     code,
@@ -87,6 +92,7 @@ export function KoreanKeyboard({
                 {...shared(k.code)}
                 name={NAMES[jamo] ?? jamo}
                 corner={k.letter}
+                faint={letters !== null && !letters.has(jamo)}
                 onPress={(p) => onJamo(jamo, p)}
               >
                 {jamo}
@@ -122,6 +128,7 @@ function KeyButton({
   code,
   name,
   corner,
+  faint,
   touch,
   lit,
   pressed,
@@ -137,6 +144,8 @@ function KeyButton({
   name: string;
   /** The Latin letter printed on the same key, to find it by. */
   corner?: string;
+  /** Not taught yet. */
+  faint?: boolean;
   touch: boolean;
   lit: boolean;
   /** For Shift, which stays down. */
@@ -200,7 +209,7 @@ function KeyButton({
         "relative flex min-w-0 basis-0 items-center justify-center rounded-md",
         touch ? "h-[clamp(2.75rem,6dvh,3.25rem)] text-xl" : "h-[2.625rem] text-lg hover:bg-bar",
         widest ? "grow-[5]" : wide ? "grow-[1.5]" : "grow",
-        lit || pressed || down ? "bg-ink text-on-ink" : "bg-soft text-ink",
+        lit || pressed || down ? "bg-ink text-on-ink" : faint ? "text-edge" : "bg-soft text-ink",
       ].join(" ")}
     >
       <span lang="ko">{children}</span>

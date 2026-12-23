@@ -2,33 +2,82 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { acceptedForms } from "./answers.ts";
-import { explainMistake, slipOf, type Piece } from "./mistakes.ts";
+import { explainMistake, slipOf, type Mistake, type Piece } from "./mistakes.ts";
 
 /** Marks what differs with brackets: 학[셍]. A gap is an empty pair. */
 const show = (pieces: Piece[]) => pieces.map((p) => (p.same ? p.text : `[${p.text}]`)).join("");
 
+const lined = (m: Mistake | null) =>
+  m && [...(m.lined ? [show(m.lined.typed), show(m.lined.answer)] : []), ...m.reasons];
+
 function explained(typed: string, ...accepted: string[]) {
-  const m = explainMistake(typed, accepted);
-  return m && [show(m.typed), show(m.answer), ...m.reasons];
+  return lined(explainMistake(typed, accepted));
 }
 
 test("one letter", () => {
-  assert.deepEqual(explained("학셍", "학생"), ["학[셍]", "학[생]", "ㅐ, not ㅔ"]);
+  assert.deepEqual(explained("학셍", "학생"), ["학[셍]", "학[생]", "ㅐ, not ㅔ. They sound the same."]);
   assert.deepEqual(explained("하생", "학생"), ["[하]생", "[학]생", "missing ㄱ"]);
   assert.deepEqual(explained("이릉", "이름"), ["이[릉]", "이[름]", "ㅁ, not ㅇ"]);
   assert.deepEqual(explained("업서요", "없어요")?.[0], "[업][서]요");
   assert.deepEqual(explained("미궁", "미국"), ["미[궁]", "미[국]", "ㄱ, not ㅇ"]);
   assert.deepEqual(explained("이", "일"), ["[이]", "[일]", "missing ㄹ"]);
   assert.deepEqual(explained("일", "이"), ["[일]", "[이]", "extra ㄹ"]);
-  assert.deepEqual(explained("닥", "닭"), ["[닥]", "[닭]", "ㄺ, not ㄱ"]);
+  assert.deepEqual(explained("달", "닭"), ["[달]", "[닭]", "ㄺ, not ㄹ"]);
   assert.deepEqual(explained("까만", "가만"), ["[까]만", "[가]만", "ㄱ, not ㄲ"]);
 });
 
 test("a consonant in the wrong syllable", () => {
-  assert.deepEqual(explained("머거요", "먹어요"), ["[머][거]요", "[먹][어]요", "ㄱ goes in 먹"]);
-  assert.deepEqual(explained("일거요", "읽어요")?.slice(2), ["ㄱ goes in 읽"]);
   assert.deepEqual(explained("한국어", "한구거"), ["한[국][어]", "한[구][거]", "ㄱ goes in 거"]);
-  assert.deepEqual(explained("이써요", "있어요")?.slice(2), ["ㅆ goes in 있"]);
+  assert.deepEqual(explained("먹어요", "머거요")?.slice(2), ["ㄱ goes in 거"]);
+});
+
+test("nothing is said to have moved when a letter is only missing or extra", () => {
+  assert.deepEqual(explained("여어", "영어"), ["[여]어", "[영]어", "missing ㅇ"]);
+  assert.deepEqual(explained("앙이", "아이"), ["[앙]이", "[아]이", "extra ㅇ"]);
+  assert.equal(slipOf("여어", ["영어"], TAUGHT), "missing");
+  assert.equal(slipOf("앙이", ["아이"], TAUGHT), "extra");
+});
+
+test("spelled the way it is said", () => {
+  const heard: [typed: string, answer: string][] = [
+    ["한구거", "한국어"], ["학쌩", "학생"], ["반갑따", "반갑다"], ["일항년", "일학년"],
+    ["머거요", "먹어요"], ["이써요", "있어요"], ["일거요", "읽어요"], ["닥", "닭"], ["부억", "부엌"],
+    ["조아요", "좋아요"], ["감사함니다", "감사합니다"], ["추카", "축하"],
+  ];
+  for (const [typed, answer] of heard) {
+    assert.deepEqual(explained(typed, answer)?.slice(2), [`That\u2019s how it sounds. It\u2019s spelled ${answer}.`], typed);
+  }
+  assert.deepEqual(explained("일항년", "1학년", "일학년")?.[1], "일[학]년", "the form it sounds like");
+});
+
+test("a letter moved the other way sounds right too, once it is known to be a word", () => {
+  for (const [typed, answer] of [["살암", "사람"], ["일음", "이름"]] as const) {
+    const said = explainMistake(typed, [answer], TAUGHT);
+    assert.deepEqual(said?.reasons, [`That\u2019s how it sounds. It\u2019s spelled ${answer}.`]);
+    assert.notEqual(said.lined, null);
+    // "X is said [___]": the sound may be the answer, and what was typed its spelling.
+    assert.ok(!explainMistake(typed, [answer])?.reasons.some((r) => r.includes("sounds")), typed);
+  }
+});
+
+test("what cannot be told apart by ear says so", () => {
+  const same = "They sound the same.";
+  assert.deepEqual(explained("네", "내"), ["[네]", "[내]", `ㅐ, not ㅔ. ${same}`]);
+  assert.deepEqual(explained("애", "얘")?.slice(2), ["ㅒ, not ㅐ"]);
+  assert.deepEqual(explained("웨", "왜")?.slice(2), [`ㅙ, not ㅞ. ${same}`]);
+  assert.deepEqual(explained("선셍님이에오", "선생님이에요")?.slice(2), ["ㅐ, not ㅔ", "ㅛ, not ㅗ"]);
+});
+
+test("another word that has been taught is named for what it means", () => {
+  const meant = (typed: string, ...accepted: string[]) => explainMistake(typed, accepted, TAUGHT)?.reasons;
+  assert.deepEqual(meant("사", "삼"), ["사 means four."]);
+  assert.deepEqual(meant("이", "일"), ["이 means two."], "of two spelled the same, the later");
+  assert.deepEqual(meant("이학년", "1학년", "일학년"), ["이학년 means sophomore."]);
+  assert.deepEqual(meant("씨", "이"), ["씨 means Mr."]);
+  assert.deepEqual(lined(explainMistake("학생", ["사"], TAUGHT)), ["학생 means student."], "however far off");
+  assert.equal(explainMistake("은", ["일"], TAUGHT), null, "a particle has no meaning to give");
+  assert.equal(explainMistake("네", ["예"], TAUGHT), null, "nor one that means the same");
+  assert.equal(explainMistake("사", ["삼"])?.reasons.join(), "missing ㅁ", "not where the answer is no word");
 });
 
 test("a syllable too many or too few", () => {
@@ -52,8 +101,8 @@ test("particles are named whole", () => {
 test("the nearest accepted form is the one compared", () => {
   assert.deepEqual(explained("아니오", "네", "아니요", "아뇨"), ["아니[오]", "아니[요]", "ㅛ, not ㅗ"]);
   const forms = acceptedForms("안녕히 가세요/안녕히 계세요");
-  assert.equal(show(explainMistake("안녕히 계새요", forms)!.answer), "안녕히 계[세]요");
-  assert.equal(show(explainMistake("은", ["은/는", "는"])!.answer), "[는]", "never the shorthand");
+  assert.equal(show(explainMistake("안녕히 계새요", forms)!.lined!.answer), "안녕히 계[세]요");
+  assert.equal(show(explainMistake("은", ["은/는", "는"])!.lined!.answer), "[는]", "never the shorthand");
 });
 
 test("another word is not a near miss", () => {
@@ -78,7 +127,24 @@ test("composed or not, it is the same text", () => {
   assert.deepEqual(explained("학셍".normalize("NFD"), "학생"), explained("학셍", "학생"));
 });
 
-const TAUGHT = ["학생", "이", "일", "안녕하세요", "까만"];
+const word = (korean: string, english: string, ...accept: string[]) => ({ korean, english: [english], accept });
+const TAUGHT = [
+  word("이", "tooth"),
+  word("학생", "student"),
+  word("이", "two (Sino-Korean)"),
+  word("일", "one (Sino-Korean)"),
+  word("삼", "three (Sino-Korean)"),
+  word("사", "four (Sino-Korean)"),
+  word("안녕하세요", "hello"),
+  word("까만", "black"),
+  word("1학년", "freshman", "일학년", "일 학년"),
+  word("2학년", "sophomore", "이학년", "이 학년"),
+  word("은/는", "topic particle ('as for')"),
+  word("이/가", "subject particle"),
+  word("네", "yes"),
+  word("예", "yes (formal)"),
+  word("씨", "Mr."),
+];
 
 test("a slip is one thing out of place", () => {
   const slips: [typed: string, answer: string, slip: string][] = [

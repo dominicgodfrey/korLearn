@@ -8,6 +8,7 @@ import { stepPath, titleParts, type Here } from "../lesson";
 import { useSpeech } from "../speech";
 import { isSecondClick, useStep } from "../step";
 import { refreshProgress, useUpNext, type PickedUp } from "../study";
+import { TaughtUpTo } from "../taught";
 import {
   Dock,
   DocTitle,
@@ -283,7 +284,11 @@ export function ModuleFrame({
       </Page>
     );
   }
-  return <Sitting wide={wide}>{children}</Sitting>;
+  return (
+    <TaughtUpTo lesson={chapterId}>
+      <Sitting wide={wide}>{children}</Sitting>
+    </TaughtUpTo>
+  );
 }
 
 /**

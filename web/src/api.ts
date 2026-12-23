@@ -77,6 +77,8 @@ export interface LexiconWord {
   id: number;
   korean: string;
   english: string[];
+  /** Other typed answers that are just as right. */
+  accept: string[];
   pos: string;
   chapterPosition: number;
 }

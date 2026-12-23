@@ -1,4 +1,6 @@
-import { useKoreanVoice } from "./audio";
+import { useEffect } from "react";
+
+import { mayAutoplay, speak, stopAudio, useKoreanVoice } from "./audio";
 import { useHealth } from "./health";
 
 /**
@@ -14,4 +16,17 @@ export function useSpeech() {
     sidecar: health.tts,
     available: health.tts || voice === "yes",
   };
+}
+
+/**
+ * Plays a text by itself, once, as what it belongs to opens, and stops when
+ * that is left. Where the browser does not allow it, the play button is there.
+ */
+export function useSaysItself(text: string) {
+  const { available, sidecar } = useSpeech();
+  useEffect(() => {
+    if (text && available && mayAutoplay()) void speak(text, { sidecar });
+    return stopAudio;
+    // Once, as it opens: a voice that turns up later must not speak up unasked.
+  }, []);
 }

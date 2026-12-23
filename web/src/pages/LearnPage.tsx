@@ -1,34 +1,45 @@
 import { useQueries } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 
-import { acceptedForms, wrongOptions } from "../answers";
+import { wrongOptions } from "../answers";
 import { api, type LexiconWord, type VocabItem } from "../api";
 import { Choices } from "../components/Choices";
+import { Meet } from "../components/Meet";
 import { ModuleDone, ModuleFrame, ModuleHeader } from "../components/Module";
-import { Dock, isChapterId, Stage, StepButton } from "../components/Page";
+import { Dock, isChapterId, quietButton, Stage, StepButton } from "../components/Page";
 import { Tiles } from "../components/Tiles";
 import { TypeWord } from "../components/TypeWord";
+import { allKeys } from "../hangul";
+import { teachesLetters } from "../modules";
 import {
   climb,
-  dismissCheckpoint,
   ladderFraction,
   ladderProgress,
+  met,
+  nextSet,
   restoreLadder,
   startLadder,
   type Answer,
   type Ladder as Place,
 } from "../place";
+import { isSecondClick } from "../step";
 import { shuffle, usePickup, useRun, useStopwatch, type Pickup } from "../study";
-import { buildForm, tilesFor } from "../tiles";
+import { useTaught } from "../taught";
+import { buildForm, cutOf, tilesFor } from "../tiles";
 
 /** An answer with its word, as a checkpoint shows it. */
 type Result = Omit<Answer, "word"> & { word: VocabItem };
 
 export function LearnPage() {
   const chapterId = Number(useParams().id);
-  const [vocab, lexicon] = useQueries({
+  const [chapter, vocab, lexicon] = useQueries({
     queries: [
+      {
+        queryKey: ["chapter", chapterId],
+        queryFn: () => api.chapter(chapterId),
+        enabled: isChapterId(chapterId),
+      },
       {
         queryKey: ["vocab", chapterId],
         queryFn: () => api.vocab(chapterId),
@@ -44,9 +55,9 @@ export function LearnPage() {
 
   const pickup = usePickup<Place>({ mode: "vocab_learn", chapterId }, isChapterId(chapterId));
 
-  const loading = vocab.isPending || lexicon.isPending || pickup.isPending;
+  const loading = [chapter, vocab, lexicon, pickup].some((q) => q.isPending);
   const error =
-    (!vocab.data && vocab.error) || (!lexicon.data && lexicon.error) || pickup.error || null;
+    [chapter, vocab, lexicon].map((q) => !q.data && q.error).find(Boolean) || pickup.error || null;
 
   return (
     <ModuleFrame
@@ -55,12 +66,13 @@ export function LearnPage() {
       error={error}
       empty={vocab.data && vocab.data.length === 0 ? "This lesson has no vocabulary yet." : undefined}
     >
-      {vocab.data && lexicon.data && (
+      {chapter.data && vocab.data && lexicon.data && (
         <Ladder
           key={pickup.round}
           chapterId={chapterId}
           words={vocab.data}
           lexicon={lexicon.data.words}
+          letters={teachesLetters(chapter.data.counts)}
           pickup={pickup}
         />
       )}
@@ -72,41 +84,55 @@ function Ladder({
   chapterId,
   words: taught,
   lexicon,
+  letters,
   pickup,
 }: {
   chapterId: number;
   words: VocabItem[];
   /** Everything taught up to this chapter, which is where wrong options come from. */
   lexicon: LexiconWord[];
+  /** Whether this lesson teaches the letters themselves. */
+  letters: boolean;
   pickup: Pickup<Place>;
 }) {
   // The words as they stood when the run opened, which is what its place is
   // about: a lesson reloaded mid-run must not take a word off the ladder.
   const [words] = useState(taught);
   const byId = useMemo(() => new Map(words.map((w) => [w.id, w])), [words]);
-  const taughtForms = useMemo(() => lexicon.flatMap((w) => acceptedForms(w.korean)), [lexicon]);
-  const buildable = (id: number) => buildForm(byId.get(id)?.korean ?? "") !== null;
+  const { ready } = useTaught();
+  const navigate = useNavigate();
+  const stepsOf = (id: number) => {
+    const word = byId.get(id);
+    return {
+      buildable: buildForm(word?.korean ?? "") !== null,
+      typedBefore: word?.typedBefore ?? false,
+    };
+  };
 
   const run = useRun<Place>(
     { mode: "vocab_learn", chapterId },
     () => {
       const ids = words.map((w) => w.id);
       const { saved } = pickup;
-      const kept = saved && restoreLadder(saved.state, ids, buildable);
+      const kept = saved && restoreLadder(saved.state, ids, stepsOf, shuffle);
       return kept
         ? { place: kept, sessionId: saved.sessionId }
-        : { place: startLadder(shuffle(ids)), sessionId: null };
+        : { place: startLadder(ids, stepsOf, shuffle), sessionId: null };
     },
     ladderProgress,
     pickup.restart,
   );
-  const { queue, answered, recent, checkpoint } = run.place;
-  const { done: mastered, total } = ladderProgress(run.place);
-  const { error } = run;
+  const { place, error } = run;
+  const { queue, meet, answered, checkpoint } = place;
+  const { done: mastered, total } = ladderProgress(place);
   const watch = useStopwatch();
 
+  // The new words of this set, which are all still to be picked when it opens.
+  const fresh = queue.filter((c) => c.stage === "mc" && !stepsOf(c.word).typedBefore).length;
+  const meeting = byId.get(meet[0] ?? 0);
   const stage = queue[0]?.stage;
-  const word = queue[0] && byId.get(queue[0].word);
+  const word = byId.get(queue[0]?.word ?? 0);
+  const missed = missedIn(place.recent).map((r) => ({ ...r, word: byId.get(r.word)! }));
 
   function next(correct: boolean, given: string, graderSaid = correct, fixed = false) {
     if (!word || !stage) return;
@@ -120,16 +146,12 @@ function Ladder({
         userAnswer: given,
         elapsedMs: watch.elapsed(),
       },
-      climb(
-        run.place,
-        { correct, given, fixed },
-        { buildable: buildable(word.id), typedBefore: word.typedBefore },
-      ),
+      climb(place, { correct, given, fixed }, stepsOf(word.id)),
     );
     watch.reset();
   }
 
-  if (!word) {
+  if (!word && !checkpoint) {
     return (
       <>
         <ModuleHeader chapterId={chapterId} title="Learn vocabulary" done={total} total={total} />
@@ -138,11 +160,21 @@ function Ladder({
           mode="vocab_learn"
           finish={run.finish}
           error={error}
-          summary={`All ${total} words typed correctly, over ${answered} answers.`}
+          summary={
+            <>
+              All {total} words typed correctly, over {answered} answers.
+              <Missed results={missed} />
+            </>
+          }
         />
       </>
     );
   }
+
+  const goOn = () => {
+    run.move(nextSet(place, stepsOf, shuffle));
+    watch.reset();
+  };
 
   return (
     <>
@@ -153,43 +185,74 @@ function Ladder({
         pickedUp={run.pickedUp}
         done={mastered}
         total={total}
-        fraction={ladderFraction(run.place)}
+        fraction={ladderFraction(place)}
       />
 
       {checkpoint ? (
         <Checkpoint
           mastered={mastered}
           total={total}
-          results={recent.map((r) => ({ ...r, word: byId.get(r.word)! }))}
-          onContinue={() => run.move(dismissCheckpoint(run.place))}
+          missed={missed}
+          onContinue={goOn}
+          // Coming back opens on the next words, not on this again.
+          onStop={() => {
+            goOn();
+            void navigate(`/chapters/${chapterId}`);
+          }}
+        />
+      ) : meeting ? (
+        <Meet
+          key={meeting.id}
+          word={meeting}
+          number={fresh - meet.length + 1}
+          of={fresh}
+          onNext={() => {
+            run.move(met(place));
+            watch.reset();
+          }}
         />
       ) : stage === "mc" ? (
-        <Picked key={answered} word={word} lexicon={lexicon} onAnswer={next} />
+        <Picked key={answered} word={word!} known={knownBy(place, words)} lexicon={lexicon} onAnswer={next} />
       ) : stage === "tiles" ? (
-        <Built key={answered} word={word} lexicon={lexicon} onAnswer={next} />
+        // Which letters may be offered has to be known first.
+        ready && <Built key={answered} word={word!} lexicon={lexicon} letters={letters} onAnswer={next} />
       ) : (
-        <TypeWord key={answered} word={word} words={taughtForms} onDone={next} />
+        <TypeWord key={answered} word={word!} onDone={next} />
       )}
     </>
   );
 }
 
+/** The words of this lesson that have been on screen by now. */
+function knownBy({ later }: Place, words: VocabItem[]): VocabItem[] {
+  const unseen = new Set(later);
+  return words.filter((w) => !unseen.has(w.id));
+}
+
+/** What was missed, each word once, as it went the first time. */
+function missedIn(recent: Answer[]): Answer[] {
+  const first = new Map<number, Answer>();
+  for (const r of recent) if (!r.correct && !first.has(r.word)) first.set(r.word, r);
+  return [...first.values()];
+}
+
 /**
- * Every few answers, what was missed. What went right has nothing more to say,
- * so it is only counted.
+ * The end of a set: what was missed in it, and a good place to stop. What went
+ * right has nothing more to say.
  */
 function Checkpoint({
   mastered,
   total,
-  results,
+  missed,
   onContinue,
+  onStop,
 }: {
   mastered: number;
   total: number;
-  results: Result[];
+  missed: Result[];
   onContinue: () => void;
+  onStop: () => void;
 }) {
-  const missed = results.filter((r) => !r.correct);
   const summary = useId();
 
   return (
@@ -197,35 +260,43 @@ function Checkpoint({
       <Stage high={missed.length > 0}>
         <h2 className="text-3xl font-semibold tracking-tight">Checkpoint</h2>
         <p id={summary} className="mt-3 text-quiet">
-          {results.length - missed.length} of {results.length} right just now.
+          {mastered} of {total} words done.
           <br />
-          {mastered} of {total} words typed correctly so far.
+          {missed.length === 0 ? "Nothing missed in these." : "These gave you some trouble."}
         </p>
-        {missed.length > 0 && (
-          <ul aria-label="Missed just now" className="mt-6 w-full border-t border-line text-left">
-            {missed.map((r, i) => (
-              <li
-                key={`${r.word.id}-${i}`}
-                className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 border-b border-line py-3"
-              >
-                <span lang="ko" className="text-xl font-medium">
-                  {r.word.korean}
-                </span>
-                <span className="text-right">{r.word.english.join(", ")}</span>
-                <span className="col-span-2 text-sm text-quiet">
-                  <Given result={r} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Missed results={missed} />
       </Stage>
       <Dock>
         <StepButton top onStep={onContinue} describedBy={summary}>
           Keep going
         </StepButton>
+        <button type="button" onClick={(e) => !isSecondClick(e) && onStop()} className={quietButton}>
+          Stop here for now
+        </button>
       </Dock>
     </>
+  );
+}
+
+function Missed({ results }: { results: Result[] }) {
+  if (results.length === 0) return null;
+  return (
+    <ul aria-label="Missed just now" className="mt-6 w-full border-t border-line text-left text-ink">
+      {results.map((r) => (
+        <li
+          key={r.word.id}
+          className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 border-b border-line py-3"
+        >
+          <span lang="ko" className="text-xl font-medium">
+            {r.word.korean}
+          </span>
+          <span className="text-right">{r.word.english.join(", ")}</span>
+          <span className="col-span-2 text-sm text-quiet">
+            <Given result={r} />
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -247,25 +318,34 @@ interface AskProps {
 }
 
 /** Recognition: the Korean word, four English meanings. */
-function Picked({ word, lexicon, onAnswer }: AskProps) {
+function Picked({ word, known, lexicon, onAnswer }: AskProps & { known: VocabItem[] }) {
   const answer = word.english[0] ?? "";
   // Picked once per question, so a re-render never reshuffles what is on screen.
-  const [options] = useState(() =>
-    shuffle([answer, ...shuffle(wrongOptions(word, lexicon)).slice(0, 3)]),
-  );
+  // Meanings from this lesson come first, and none that has not been shown yet
+  // while there are others: a meaning never seen gives itself away as wrong.
+  const [options] = useState(() => {
+    const seen = shuffle(wrongOptions(word, known));
+    const rest = shuffle(wrongOptions(word, [...known, ...lexicon])).filter((o) => !seen.includes(o));
+    return shuffle([answer, ...[...seen, ...rest].slice(0, 3)]);
+  });
   return <Choices korean={word.korean} answer={answer} options={options} onDone={onAnswer} />;
 }
 
-/** In between: the meaning, and the word's syllables to put in order. */
-function Built({ word, lexicon, onAnswer }: AskProps) {
+/** In between: the meaning, and the word's tiles to put in order. */
+function Built({ word, lexicon, letters, onAnswer }: AskProps & { letters: boolean }) {
   // Only words that can be built are on this rung; see restoreLadder.
   const form = buildForm(word.korean) ?? word.korean;
-  const [tiles] = useState(() => tilesFor(word, form, lexicon, shuffle));
+  const cut = cutOf(form, letters);
+  const taught = useTaught();
+  const [tiles] = useState(() =>
+    tilesFor(word, form, { cut, lexicon, letters: taught.letters ?? allKeys, shuffle }),
+  );
   return (
     <Tiles
       prompt={word.english.join(", ")}
       korean={word.korean}
       form={form}
+      cut={cut}
       tiles={tiles}
       onDone={onAnswer}
     />

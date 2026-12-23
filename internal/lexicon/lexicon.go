@@ -20,7 +20,9 @@ type Word struct {
 	ID      int64    `json:"id"`
 	Korean  string   `json:"korean"`
 	English []string `json:"english"`
-	POS     string   `json:"pos"`
+	// Accept is what else may be written for it, as 네 for 예.
+	Accept []string `json:"accept"`
+	POS    string   `json:"pos"`
 	// ChapterPosition is where it was taught, so a caller can tell "this
 	// chapter's words" from "words carried forward" without a second query.
 	ChapterPosition int `json:"chapterPosition"`
@@ -50,7 +52,7 @@ func Load(ctx context.Context, q Querier, position int) (*Set, error) {
 	set := &Set{Position: position, Words: []Word{}, Grammar: []Point{}}
 
 	rows, err := q.QueryContext(ctx, `
-		SELECT v.id, v.korean, v.english_json, v.pos, c.position
+		SELECT v.id, v.korean, v.english_json, v.accept_json, v.pos, c.position
 		FROM vocab v
 		JOIN chapters c ON c.id = v.chapter_id
 		WHERE c.position <= ? AND c.retired_at IS NULL AND v.retired_at IS NULL
@@ -61,14 +63,17 @@ func Load(ctx context.Context, q Querier, position int) (*Set, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			w       Word
-			english string
+			w               Word
+			english, accept string
 		)
-		if err := rows.Scan(&w.ID, &w.Korean, &english, &w.POS, &w.ChapterPosition); err != nil {
+		if err := rows.Scan(&w.ID, &w.Korean, &english, &accept, &w.POS, &w.ChapterPosition); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(english), &w.English); err != nil {
 			return nil, fmt.Errorf("vocab %d: bad english_json: %w", w.ID, err)
+		}
+		if err := json.Unmarshal([]byte(accept), &w.Accept); err != nil {
+			return nil, fmt.Errorf("vocab %d: bad accept_json: %w", w.ID, err)
 		}
 		set.Words = append(set.Words, w)
 	}

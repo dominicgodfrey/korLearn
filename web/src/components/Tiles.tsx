@@ -3,23 +3,30 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { acceptedForms, spokenText } from "../answers";
 import { DONT_KNOW } from "../api";
 import { speak } from "../audio";
+import { compose } from "../hangul";
 import { isTouchFirst } from "../koreanKeys";
 import { isSecondClick } from "../step";
-import { unspaced } from "../tiles";
+import { blocksOf, unspaced, type Cut } from "../tiles";
 import { DontKnowButton } from "./KoreanField";
 import { useSpeech } from "../speech";
 import { Dock, mainButton, Stage, StepButton } from "./Page";
 import { fit, Verdict, VerdictWords, type Outcome } from "./Verdict";
 
+/** The last place with a tile in it, or -1. */
+const lastOf = (places: (number | null)[]) =>
+  places.reduce<number>((last, t, i) => (t === null ? last : i), -1);
+
 /**
- * A word to build by tapping its syllables in order: more than picking it out,
- * and less than typing it. There is a place for every syllable, a tapped tile
- * goes in the first one free, and tapping it there takes it back.
+ * A word to build by tapping its tiles in order: more than picking it out, and
+ * less than typing it. A tapped tile goes in the first place free, and tapping
+ * it there takes it back. Cut into letters, a block is put together as they come
+ * in, the way typing does it, and tapping it takes its last one back.
  */
 export function Tiles({
   prompt,
   korean,
   form,
+  cut,
   tiles,
   onDone,
 }: {
@@ -27,6 +34,7 @@ export function Tiles({
   /** The entry, and the one form of it that the places are for. */
   korean: string;
   form: string;
+  cut: Cut;
   tiles: string[];
   onDone: (correct: boolean, built: string) => void;
 }) {
@@ -34,8 +42,9 @@ export function Tiles({
   // At the thumbs on a phone. Anywhere wider the Dock follows the question, and
   // tiles in it would leave the button to jump when they go.
   const [inDock] = useState(() => touch && !window.matchMedia("(min-width: 40rem)").matches);
-  // For each place, which tile is in it.
-  const [placed, setPlaced] = useState<(number | null)[]>(() => [...unspaced(form)].map(() => null));
+  const [blocks] = useState(() => blocksOf(form, cut));
+  // For each place, which tile is in it. A block has as many as it has tiles.
+  const [placed, setPlaced] = useState<(number | null)[]>(() => blocks.flat().map(() => null));
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const pool = useRef<HTMLDivElement>(null);
   const check = useRef<HTMLButtonElement>(null);
@@ -44,10 +53,21 @@ export function Tiles({
   const labelId = useId();
   const accepted = acceptedForms(korean);
 
+  const starts = blocks.map((_, i) => blocks.slice(0, i).flat().length);
+  /** What is in a block so far, and the last place filled in it. */
+  const inBlock = (b: number) => {
+    const from = starts[b]!;
+    const filled = placed.slice(from, from + blocks[b]!.length);
+    const last = lastOf(filled);
+    return {
+      text: compose(filled.map((t) => (t === null ? "" : tiles[t]!))),
+      last: last < 0 ? null : from + last,
+    };
+  };
   // The spaces of the form are given, so they are put back for what is shown.
   let at = 0;
   const cells = [...form].map((c) => (c === " " ? null : at++));
-  const built = cells.map((i) => (i === null ? " " : (tiles[placed[i] ?? -1] ?? ""))).join("");
+  const built = cells.map((b) => (b === null ? " " : inBlock(b).text)).join("");
   const full = !placed.includes(null);
 
   const tileButton = (i: number) => pool.current?.querySelectorAll("button")[i];
@@ -73,7 +93,7 @@ export function Tiles({
   function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
     if (outcome) return;
     if ((e.key === "Enter" || e.key === " ") && e.repeat) e.preventDefault();
-    else if (e.key === "Backspace") takeBack(placed.reduce<number>((last, t, i) => (t === null ? last : i), -1));
+    else if (e.key === "Backspace") takeBack(lastOf(placed));
     else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       const buttons = [...(pool.current?.querySelectorAll<HTMLElement>("button") ?? [])];
       const from = buttons.indexOf(e.target as HTMLElement);
@@ -102,7 +122,7 @@ export function Tiles({
       aria-labelledby={`${promptId} ${labelId}`}
       className={`flex flex-wrap justify-center gap-2 ${inDock ? "pb-2" : "pt-3"}`}
     >
-      {tiles.map((syllable, i) => {
+      {tiles.map((tile, i) => {
         const used = placed.includes(i);
         return (
           <button
@@ -117,7 +137,7 @@ export function Tiles({
               used ? "cursor-default! border-line text-transparent" : "border-edge hover:border-ink active:bg-soft"
             }`}
           >
-            {syllable}
+            {tile}
           </button>
         );
       })}
@@ -143,27 +163,27 @@ export function Tiles({
           ) : (
             <div style={fit(form)}>
               <div className="written-row flex items-stretch justify-center gap-1.5">
-                {cells.map((i, c) => {
-                  if (i === null) return <span key={c} className="w-3" />;
-                  const tile = placed[i];
+                {cells.map((b, c) => {
+                  if (b === null) return <span key={c} className="w-3" />;
+                  const { text, last } = inBlock(b);
                   const look = "written-text flex min-w-11 max-w-24 basis-[1.1em] items-center justify-center border-b";
-                  return tile == null ? (
+                  return last === null ? (
                     <span key={c} className={`${look} border-edge`} />
                   ) : (
                     <button
                       key={c}
                       type="button"
-                      aria-label={`Take back ${tiles[tile]}`}
-                      onClick={() => takeBack(i)}
+                      aria-label={`Take back ${tiles[placed[last]!]}`}
+                      onClick={() => takeBack(last)}
                       className={`${look} border-ink hover:bg-soft`}
                     >
-                      <span lang="ko">{tiles[tile]}</span>
+                      <span lang="ko">{text}</span>
                     </button>
                   );
                 })}
               </div>
               <p id={labelId} className="min-h-9 pt-2 text-sm text-quiet">
-                Tap the syllables in order
+                {cut === "letter" ? "Tap the letters in order" : "Tap the syllables in order"}
               </p>
               {!inDock && choices}
             </div>

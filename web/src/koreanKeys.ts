@@ -55,6 +55,26 @@ function store(on: boolean) {
   }
 }
 
+const TYPED = "korlearn.typedKorean";
+
+/** Whether an answer in Korean was ever typed right in this browser. */
+export function hasTypedKorean(): boolean {
+  try {
+    return localStorage.getItem(TYPED) !== null;
+  } catch {
+    // Better never to say how than to say it every time.
+    return true;
+  }
+}
+
+export function typedKorean() {
+  try {
+    localStorage.setItem(TYPED, "yes");
+  } catch {
+    // See above.
+  }
+}
+
 /** Whether this is held in the hands, where a keyboard belongs at the bottom. */
 export function isTouchFirst(): boolean {
   return window.matchMedia("(pointer: coarse)").matches;

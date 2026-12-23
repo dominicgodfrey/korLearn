@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { acceptedForms, normalize, spokenAnswer, spokenText, wantsHangul } from "../answers";
-import { explainMistake, type Mistake, type Piece } from "../mistakes";
+import { explainMistake, type Piece, type TaughtWord } from "../mistakes";
 import { langOf } from "../study";
 import { Icon } from "./Icon";
 import { SpeakButton } from "./Module";
@@ -45,13 +45,15 @@ interface Shown {
   outcome: Outcome;
   typed: string;
   accepted: string[];
+  /** What has been taught, when the answer is itself a word. See explainMistake. */
+  words?: readonly TaughtWord[];
 }
 
-function read({ outcome, typed, accepted }: Shown) {
+function read({ outcome, typed, accepted, words }: Shown) {
   const answer = shownAnswer(accepted);
   // Letter by letter is for spelling Korean, not for how an English gloss is put.
   const mistake =
-    outcome === "wrong" && wantsHangul(accepted) ? explainMistake(typed, accepted) : null;
+    outcome === "wrong" && wantsHangul(accepted) ? explainMistake(typed, accepted, words) : null;
   const passed = outcome === "right" || outcome === "fixed";
   return { answer, mistake, passed, alsoShown: !passed || normalize(typed) !== normalize(answer) };
 }
@@ -67,22 +69,23 @@ function read({ outcome, typed, accepted }: Shown) {
 export function Verdict(shown: Shown) {
   const { outcome, typed, accepted } = shown;
   const { answer, mistake, passed, alsoShown } = read(shown);
+  const lined = mistake?.lined;
   const long = isLong(typed, answer);
   const Row = long ? LongRow : ShortRow;
-  const sound = mistake ? spokenText(mistake.answer.map((p) => p.text).join("")) : spokenAnswer(accepted);
+  const sound = lined ? spokenText(lined.answer.map((p) => p.text).join("")) : spokenAnswer(accepted);
   const play = sound ? <SpeakButton text={sound} label="Play the answer" /> : null;
   const reason = mistake?.reasons.join("; ") || "Not quite";
 
   return (
-    <div style={fit(typed, answer, ...(mistake ? [mistake.typed.map((p) => p.text || "가").join("")] : []))}>
+    <div style={fit(typed, answer, ...(lined ? [lined.typed.map((p) => p.text || "가").join("")] : []))}>
       {outcome !== "unknown" && (
         <Row name={outcome === "wrong" ? "You wrote" : ""} lang={langOf(typed)} play={alsoShown ? null : play}>
-          {mistake ? <Marked pieces={mistake.typed} beside={mistake.answer} mark={WRONG} /> : typed}
+          {lined ? <Marked pieces={lined.typed} beside={lined.answer} mark={WRONG} /> : typed}
         </Row>
       )}
       {alsoShown && (
         <Row name="Answer" lang={langOf(answer)} play={play}>
-          {mistake ? <Marked pieces={mistake.answer} beside={mistake.typed} mark={RIGHT} /> : answer}
+          {lined ? <Marked pieces={lined.answer} beside={lined.typed} mark={RIGHT} /> : answer}
         </Row>
       )}
       <p aria-hidden="true" className="flex min-h-8 items-center justify-center gap-1.5 text-lg sm:min-h-12">
@@ -93,7 +96,7 @@ export function Verdict(shown: Shown) {
           </span>
         ) : (
           outcome === "wrong" && (
-            <span className="first-letter:uppercase">
+            <span className="text-balance leading-snug first-letter:uppercase">
               <Mixed>{reason}</Mixed>
             </span>
           )
@@ -182,7 +185,7 @@ interface Mark {
 const WRONG: Mark = { text: "text-bad decoration-dashed", line: "border-bad border-dashed" };
 const RIGHT: Mark = { text: "text-good", line: "border-good" };
 
-function Marked({ pieces, beside, mark }: { pieces: Piece[]; beside: Mistake["typed"]; mark: Mark }) {
+function Marked({ pieces, beside, mark }: { pieces: Piece[]; beside: Piece[]; mark: Mark }) {
   return pieces.map(({ text, same }, i) => {
     if (same) return <span key={i}>{text}</span>;
     if (text === " ") {

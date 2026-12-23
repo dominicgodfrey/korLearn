@@ -3,7 +3,9 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { isBlank, isCorrect, normalize, spokenAnswer, wantsHangul } from "../answers";
 import { DONT_KNOW } from "../api";
 import { speak } from "../audio";
-import { slipOf, type Slip } from "../mistakes";
+import { strokes } from "../hangul";
+import { hasTypedKorean, typedKorean } from "../koreanKeys";
+import { slipOf, type Slip, type TaughtWord } from "../mistakes";
 import { isSecondClick } from "../step";
 import { DontKnowButton, useKoreanField, type Field } from "./KoreanField";
 import { useSpeech } from "../speech";
@@ -39,14 +41,16 @@ export function TypedAnswer({
   extras?: ReactNode;
   /** Something worth knowing about the answer, shown once it is checked. */
   note?: string;
-  /** What has been taught, when the answer is itself a word. See slipOf. */
-  words?: readonly string[];
+  /** What has been taught, when the answer is itself a word. See explainMistake. */
+  words?: readonly TaughtWord[];
   onDone: (correct: boolean, typed: string, graderSaid: boolean, fixed: boolean) => void;
 }) {
   const [typed, setTyped] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // The first go, once it turned out to be a slip.
   const [first, setFirst] = useState<{ typed: string; slip: Slip } | null>(null);
+  // Until one is typed right, how a block is typed is said under every field.
+  const [learning] = useState(() => wantsHangul(accepted) && !hasTypedKorean());
   // Check was pressed with nothing to check.
   const [nudged, setNudged] = useState(false);
   const input = useRef<Field>(null);
@@ -109,6 +113,7 @@ export function TypedAnswer({
       // gives up. Say which button that is and leave the question open.
       setNudged(true);
     } else if (isCorrect(value, accepted)) {
+      if (learning) typedKorean();
       setOutcome(first ? "fixed" : "right");
       return;
     } else if (slip) {
@@ -132,7 +137,7 @@ export function TypedAnswer({
   ) : (
     first && SLIPS[first.slip]
   );
-  const shown = outcome && { outcome, typed, accepted };
+  const shown = outcome && { outcome, typed, accepted, words };
   // Under the button there is always room on a computer, and on a phone where
   // the keys were. Without them it would push the button up.
   const noteBelow = !touch || Boolean(keys);
@@ -177,6 +182,11 @@ export function TypedAnswer({
               <p aria-hidden="true" className={`min-h-9 pt-2 ${help ? "font-medium" : "text-sm text-quiet"}`}>
                 {help || <Mixed>{label}</Mixed>}
               </p>
+              {learning && keys && (
+                <p className="-mt-2 pb-2 text-sm">
+                  <Mixed>{howToType(accepted)}</Mixed>
+                </p>
+              )}
               {!touch && keys}
             </div>
           )}
@@ -263,6 +273,13 @@ const SLIPS: Record<Slip, string> = {
   moved: "Nearly. One letter is in the wrong syllable.",
   spacing: "Nearly. Check the spacing.",
 };
+
+/** How a block is typed, by one that is not the answer. */
+function howToType(accepted: string[]): string {
+  const block = ["이", "우", "어"].find((b) => !accepted.some((a) => a.includes(b))) ?? "으";
+  const [first, second] = strokes(block);
+  return `Type ${first}, then ${second}, to make ${block}.`;
+}
 
 /** A prompt is anything from one word to an instruction. */
 function promptSize(prompt: string): string {

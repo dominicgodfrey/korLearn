@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { eraseJamo, jamoAt, KEY_ROWS, keysOf, lettersOf, typeJamo, type Edit } from "./hangul.ts";
+import { allKeys, compose, eraseJamo, jamoAt, KEY_ROWS, keysOf, lettersOf, strokes, type Edit, typeJamo } from "./hangul.ts";
 
 interface Field {
   text: string;
@@ -162,4 +162,11 @@ test("the keyboard has every key once, and no key but its own", () => {
   for (const code of ["Digit1", "Space", "Enter", "Comma", "", "Backspace"]) {
     assert.equal(jamoAt(code, false), undefined);
   }
+});
+
+test("a text as the keys that type it, and back", () => {
+  assert.deepEqual(strokes("왜 닭?"), [..."ㅇㅗㅐㄷㅏㄹㄱ"]);
+  for (const word of ["이", "왜", "예", "닭", "값", "꼬", "의", "있"]) assert.equal(compose(strokes(word)), word);
+  assert.equal(compose(["ㅣ", "ㅇ"]), "ㅣㅇ", "letters that do not go together stay apart");
+  assert.equal(allKeys.length, 33);
 });

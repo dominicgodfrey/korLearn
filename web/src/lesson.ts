@@ -71,6 +71,15 @@ export function upNext(lessons: Chapter[], here: Here | null, voice = true): Ste
   return null;
 }
 
+/**
+ * The furthest lesson reached: the last one with a step finished, or the one
+ * studied last when that is further on. The first, for someone who has not begun.
+ */
+export function furthest(lessons: Chapter[], last: number | null): Chapter | undefined {
+  const reached = lessons.filter((l) => l.id === last || l.progress.some((p) => p.sessions > 0));
+  return reached.at(-1) ?? lessons[0];
+}
+
 /** The lesson with a step counted as finished now, before the server says so. */
 function finish(lesson: Chapter, mode: StudyMode | undefined): Chapter {
   return {

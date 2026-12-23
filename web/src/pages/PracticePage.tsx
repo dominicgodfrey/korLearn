@@ -40,6 +40,7 @@ import {
 } from "../place";
 import { whyThis } from "../practiceWords";
 import { findRun, refreshProgress, useLine, useStopwatch, type Pickup } from "../study";
+import { TaughtUpTo, useTaught } from "../taught";
 import { Matching } from "./GrammarPage";
 
 /** Where leaving goes: a session is of no one lesson. */
@@ -131,15 +132,17 @@ export function PracticePage() {
   }
   if (started) {
     return (
-      <Sitting>
-        <Run
-          key={planKey}
-          steps={run.steps}
-          saved={run.saved}
-          skill={skill}
-          onAgain={() => setAgain((n) => n + 1)}
-        />
-      </Sitting>
+      <TaughtUpTo>
+        <Sitting>
+          <Run
+            key={planKey}
+            steps={run.steps}
+            saved={run.saved}
+            skill={skill}
+            onAgain={() => setAgain((n) => n + 1)}
+          />
+        </Sitting>
+      </TaughtUpTo>
     );
   }
   if (plan.data && plan.data.steps.length > 0) {
@@ -321,6 +324,7 @@ function Typed({
   onDone: (correct: boolean, typed: string, graderSaid: boolean) => void;
 }) {
   const recall = item.kind === "recall";
+  const taught = useTaught();
   return (
     <TypedAnswer
       label={
@@ -330,6 +334,7 @@ function Typed({
       // A word is answered as Learn accepts it, in any form its entry stands for.
       accepted={recall ? [...item.answer.flatMap(acceptedForms), ...item.accept] : item.answer}
       extras={<PromptExtras payload={item.payload} chapterId={item.chapterId} />}
+      words={recall ? taught.words : undefined}
       onDone={onDone}
     />
   );

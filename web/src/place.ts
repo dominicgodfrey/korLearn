@@ -114,11 +114,14 @@ export function restoreLine<T>(
 /** Which rung of the ladder a word is on: picked, built from tiles, or typed. */
 export type Rung = "mc" | "tiles" | "typed";
 
-/** What decides the rungs of one word. */
+/** What decides the way up for one word. */
 export interface Steps {
-  /** Whether it can be built from tiles at all: one syllable can't. */
+  /** Whether it can be built from tiles at all. */
   buildable: boolean;
-  /** Typed right in an earlier run, so it goes up without the tiles. */
+  /**
+   * Typed right in an earlier run, so it is not introduced again and goes up
+   * without the tiles.
+   */
   typedBefore: boolean;
 }
 
@@ -133,51 +136,93 @@ export interface Answer {
   fixed?: boolean;
 }
 
+/** A word waiting to be asked. */
+export interface Card {
+  word: number;
+  stage: Rung;
+  /** Missed the last time it was asked here, so another miss goes a rung down. */
+  missed?: true;
+}
+
 /**
- * The place in Learn vocabulary, where a word comes back until it is typed
- * right. Every word is either in the queue or mastered, so together they are
- * the whole run.
+ * The place in Learn vocabulary. The words are learned in small sets: a set is
+ * met, then asked until each of its words is typed right, and only then does
+ * the next one begin. Every word is in the queue, still to come, or mastered,
+ * so together they are the whole run.
  */
 export interface Ladder {
-  queue: { word: number; stage: Rung }[];
+  /** Words of this set not yet introduced, the one on screen first. They are in the queue too. */
+  meet: number[];
+  queue: Card[];
+  /** Words of the sets after this one, in order. */
+  later: number[];
   mastered: number[];
   answered: number;
-  /**
-   * The answers since the last checkpoint. Cleared when one is dismissed, so a
-   * checkpoint always shows the run you just did rather than the whole session:
-   * ten rows you can actually read.
-   */
+  /** The answers in this set, for the checkpoint at the end of it. */
   recent: Answer[];
+  /** A set is done and another is waiting. */
   checkpoint: boolean;
 }
 
-const CHECKPOINT_EVERY = 10;
+/** As many new words as can be kept in mind at once. Sets are evened out under this. */
+const MOST_IN_A_SET = 8;
+/** How many other questions come before a word that was missed is asked again. */
+const AGAIN_AFTER = 3;
 
-export function startLadder(words: number[]): Ladder {
+type Shuffle = <T>(items: readonly T[]) => T[];
+
+const setSize = (words: number) => Math.ceil(words / Math.ceil(words / MOST_IN_A_SET));
+
+/**
+ * Words come in the lesson's order, which puts 학년 before 1학년. They are asked
+ * in another, or each would give away the next.
+ */
+export function startLadder(
+  words: readonly number[],
+  stepsOf: (word: number) => Steps,
+  shuffle: Shuffle,
+): Ladder {
+  const empty = { meet: [], queue: [], mastered: [], answered: 0, recent: [], checkpoint: false };
+  return nextSet({ ...empty, later: [...words] }, stepsOf, shuffle);
+}
+
+/** Past the checkpoint, or into the first set. */
+export function nextSet(ladder: Ladder, stepsOf: (word: number) => Steps, shuffle: Shuffle): Ladder {
+  const { later } = ladder;
+  const set = later.slice(0, later.length && setSize(later.length));
   return {
-    queue: words.map((word) => ({ word, stage: "mc" })),
-    mastered: [],
-    answered: 0,
+    ...ladder,
+    meet: set.filter((w) => !stepsOf(w).typedBefore),
+    queue: shuffle(set).map((word) => ({ word, stage: "mc" })),
+    later: later.slice(set.length),
     recent: [],
     checkpoint: false,
   };
 }
 
-/**
- * One rung up when it went right, null off the top, and one rung down when it
- * did not: asking again for what was just out of reach only makes a second
- * miss. Tiles are left out going up for a word typed before, which keeps a
- * second run of a lesson short, but not coming down, since then it needs them.
- */
-function rungAfter(stage: Rung, passed: boolean, { buildable, typedBefore }: Steps): Rung | null {
-  if (passed) {
-    if (stage === "typed") return null;
-    return stage === "mc" && buildable && !typedBefore ? "tiles" : "typed";
-  }
+/** The word on screen has been introduced. Nothing was asked, so nothing is counted. */
+export function met(ladder: Ladder): Ladder {
+  return { ...ladder, meet: ladder.meet.slice(1) };
+}
+
+/** The next rung up, or null off the top. A word typed before goes up without the tiles. */
+function rungAbove(stage: Rung, { buildable, typedBefore }: Steps): Rung | null {
+  if (stage === "typed") return null;
+  return stage === "mc" && buildable && !typedBefore ? "tiles" : "typed";
+}
+
+function rungBelow(stage: Rung, { buildable }: Steps): Rung {
   return stage === "typed" && buildable ? "tiles" : "mc";
 }
 
-/** The ladder after the word at the head of the queue is answered. */
+/**
+ * The ladder after the word at the head of the queue is answered.
+ *
+ * Right, it goes to the end for the next rung up. Missed, it comes back a few
+ * questions later on the same rung, now that the answer has been seen, and only
+ * a second miss in a row takes it a rung down. A slip put right comes back the
+ * same way, but is no miss of that kind: it has to be typed right by itself.
+ */
 export function climb(
   ladder: Ladder,
   { correct, given, fixed }: Pick<Answer, "correct" | "given" | "fixed">,
@@ -185,59 +230,81 @@ export function climb(
 ): Ladder {
   const [card, ...rest] = ladder.queue;
   if (!card) return ladder;
-  const { word, stage } = card;
-  const answered = ladder.answered + 1;
-  const next = rungAfter(stage, correct || fixed === true, steps);
+  const { word, stage, missed } = card;
+  const up = correct ? rungAbove(stage, steps) : null;
+  const back: Card = fixed
+    ? { word, stage }
+    : missed
+      ? { word, stage: rungBelow(stage, steps) }
+      : { word, stage, missed: true };
+  const queue = !correct
+    ? [...rest.slice(0, AGAIN_AFTER), back, ...rest.slice(AGAIN_AFTER)]
+    : up
+      ? [...rest, { word, stage: up }]
+      : rest;
   return {
-    queue: next ? [...rest, { word, stage: next }] : rest,
-    mastered: next ? ladder.mastered : [...ladder.mastered, word],
-    answered,
+    ...ladder,
+    queue,
+    mastered: correct && !up ? [...ladder.mastered, word] : ladder.mastered,
+    answered: ladder.answered + 1,
     recent: [...ladder.recent, { word, stage, correct, given, ...(fixed && { fixed }) }],
-    checkpoint: ladder.checkpoint || answered % CHECKPOINT_EVERY === 0,
+    checkpoint: queue.length === 0 && ladder.later.length > 0,
   };
 }
 
-export function dismissCheckpoint(ladder: Ladder): Ladder {
-  return { ...ladder, checkpoint: false, recent: [] };
+export function ladderProgress({ mastered, queue, later }: Ladder): Progress {
+  return { done: mastered.length, total: mastered.length + queue.length + later.length };
 }
 
-export function ladderProgress(ladder: Ladder): Progress {
-  return { done: ladder.mastered.length, total: ladder.mastered.length + ladder.queue.length };
+/** What the bar draws: a word part way up counts for what is behind it, having been met too. */
+export function ladderFraction({ meet, queue, later, mastered }: Ladder): number {
+  const part = { mc: 1 / 4, tiles: 2 / 4, typed: 3 / 4 };
+  const climbed = queue.reduce(
+    (sum, c) => sum + (meet.includes(c.word) ? 0 : part[c.stage]),
+    mastered.length,
+  );
+  return climbed / (mastered.length + queue.length + later.length || 1);
 }
 
-/** What the bar draws: a word part way up counts for the rungs behind it. */
-export function ladderFraction({ queue, mastered }: Ladder): number {
-  const part = { mc: 0, tiles: 1 / 3, typed: 2 / 3 };
-  const climbed = queue.reduce((sum, c) => sum + part[c.stage], mastered.length);
-  return climbed / (queue.length + mastered.length || 1);
-}
+/** A place, or one saved before the words came in sets: every word in one queue. */
+type SavedLadder = Omit<Ladder, "meet" | "later"> & Partial<Pick<Ladder, "meet" | "later">>;
 
 /**
  * As restoreLine: words that are gone leave, words that are new join the end.
- * A word waiting to be built that was since shortened to one syllable is typed.
+ * A word waiting to be built that no longer can be is typed.
  */
 export function restoreLadder(
-  saved: Ladder,
-  live: number[],
-  buildable: (word: number) => boolean,
+  saved: SavedLadder,
+  live: readonly number[],
+  stepsOf: (word: number) => Steps,
+  shuffle: Shuffle,
 ): Ladder | null {
   if (![saved.queue, saved.mastered, saved.recent].every(Array.isArray)) return null;
   const has = new Set(live);
-  const queue = saved.queue
-    .filter((c) => has.has(c.word))
-    .map((c) => (c.stage === "tiles" && !buildable(c.word) ? { ...c, stage: "typed" as const } : c));
   const mastered = saved.mastered.filter((w) => has.has(w));
-  const recent = saved.recent.filter((r) => has.has(r.word));
-  const known = new Set([...mastered, ...queue.map((c) => c.word)]);
-  for (const word of live) if (!known.has(word)) queue.push({ word, stage: "mc" });
-  if (queue.length + mastered.length === 0) return null;
-  return {
-    queue,
-    mastered,
-    recent,
-    answered: saved.answered,
-    checkpoint: saved.checkpoint && recent.length > 0,
-  };
+  let queue = saved.queue
+    .filter((c) => has.has(c.word))
+    .map((c) => (c.stage === "tiles" && !stepsOf(c.word).buildable ? { ...c, stage: "typed" as const } : c));
+  let meet = saved.meet?.filter((w) => has.has(w)) ?? [];
+  let later = saved.later?.filter((w) => has.has(w)) ?? [];
+  if (!saved.later) {
+    // The words already under way are the set to go on with, as many as one
+    // holds. The rest begin again, being met first.
+    const begun = [...queue].sort((a, b) => Number(a.stage === "mc") - Number(b.stage === "mc"));
+    queue = begun.slice(0, begun.length && setSize(begun.length));
+    later = live.filter((w) => begun.some((c) => c.word === w) && !queue.some((c) => c.word === w));
+    meet = queue.filter((c) => c.stage === "mc" && !stepsOf(c.word).typedBefore).map((c) => c.word);
+  }
+  const known = new Set([...mastered, ...later, ...queue.map((c) => c.word)]);
+  later.push(...live.filter((w) => !known.has(w)));
+  if (queue.length + later.length + mastered.length === 0) return null;
+
+  const recent = saved.later ? saved.recent.filter((r) => has.has(r.word)) : [];
+  const place = { meet, queue, later, mastered, recent, answered: saved.answered, checkpoint: false };
+  if (queue.length > 0 || later.length === 0) return place;
+  return saved.checkpoint && recent.length > 0
+    ? { ...place, checkpoint: true }
+    : nextSet(place, stepsOf, shuffle);
 }
 
 /** One question of a practice session, and the step it belongs to. */
