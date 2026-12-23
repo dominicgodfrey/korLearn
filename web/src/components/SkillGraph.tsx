@@ -6,7 +6,7 @@ import { isSecondClick } from "../step";
 import { langOf } from "../study";
 
 const NODE_W = 188;
-const NODE_W_MIN = 150;
+const NODE_W_MIN = 160;
 const COL_GAP_MIN = 28;
 const NODE_H = 44;
 const COL_GAP = 76;

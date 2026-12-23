@@ -382,3 +382,52 @@ func TestDiagnosisOnlyNamesWhatCanBePractised(t *testing.T) {
 		t.Errorf("findings with nothing to drill for base = %v, want top", got)
 	}
 }
+
+// A database last used before there were skills: its answers count too, also
+// those to questions that have been reworded since.
+func TestAnswersFromBeforeSkillsCount(t *testing.T) {
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	lesson := func(v string) seed.Lesson {
+		return seed.Lesson{
+			SchemaVersion: seed.SchemaVersion, Book: "B", LessonNo: 1, Position: 1, Title: "T", Intro: "I",
+			Vocab:         []seed.Vocab{{Korean: "가다", English: []string{"go"}, POS: "verb"}},
+			GrammarPoints: []seed.GrammarPoint{{ID: "gp", Title: "GP"}},
+			Exercises:     []seed.Exercise{{Kind: seed.KindFillBlank, GrammarPoint: "gp", Prompt: "___" + v, Answer: []string{"가요"}}},
+			Passages: []seed.Passage{{Korean: "지문" + v, Questions: []seed.PassageQuestion{
+				{Q: "뭐예요?", Reference: "네.", GrammarPoints: []string{"gp"}},
+			}}},
+		}
+	}
+	if err := db.LoadLessons(ctx, []seed.Lesson{lesson("")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO sessions (chapter_id, mode) SELECT id, 'grammar' FROM chapters;
+		INSERT INTO attempts (session_id, item_type, item_id, stage, correct, original_correct, user_answer, elapsed_ms)
+		SELECT s.id, 'exercise', e.id, 'typed', 0, 0, 'x', 1 FROM sessions s, exercises e;
+		INSERT INTO attempts (session_id, item_type, item_id, stage, correct, original_correct, user_answer, elapsed_ms)
+		SELECT s.id, 'passage_question', q.id, 'typed', 1, 1, 'x', 1 FROM sessions s, passage_questions q`); err != nil {
+		t.Fatal(err)
+	}
+	now := lesson(" (new)")
+	g, err := skills.Resolve([]seed.Lesson{now}, []skills.Skill{{ID: "gp", Kind: skills.KindGrammar, Title: "GP", Book: "B", Lesson: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := db.LoadLessons(ctx, []seed.Lesson{now}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.LoadSkills(ctx, g); err != nil {
+			t.Fatal(err)
+		}
+		if first, err := db.FirstAttempts(ctx); err != nil || len(first) != 2 {
+			t.Errorf("%d answers count toward the skill (%v), want 2", len(first), err)
+		}
+	}
+}

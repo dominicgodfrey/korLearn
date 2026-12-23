@@ -326,7 +326,7 @@ func TestShortenedCorrectionsAreNotWrongAnswers(t *testing.T) {
 	words := []string{"일본", "중국", "사람", "이름", "학생"}
 	const chinese = "아니요, 일본 사람이 아니에요. 중국 사람이에요."
 	const kevin = "케빈이에요. 미국 학생 이름은 케빈이에요."
-	words = append(words, "미국")
+	words = append(words, "미국", "2학년", "3학년", "4학년")
 	for _, c := range []struct {
 		reference, answer, corrected string
 		want                         int
@@ -348,6 +348,11 @@ func TestShortenedCorrectionsAreNotWrongAnswers(t *testing.T) {
 		// Right, in other words than the model answer's.
 		{"네, 메이 씨도 1학년이에요.", "네, 1학년 학생이에요.", "네, 메이 씨도 1학년이에요.", 3},
 		{"아니요, 중국 사람이 아니에요. 미국 사람이에요.", "아니요, 케빈 씨는 미국 학생이에요.", "아니요, 중국 사람이 아니에요. 미국 사람이에요.", 3},
+		// A year is the same word however its number is written.
+		{"아니요, 1학년이 아니에요. 2학년이에요.", "아니요, 삼학년이에요.", "아니요, 2학년이에요.", 0},
+		{"아니요, 1학년이 아니에요. 2학년이에요.", "아니요, 3 학년이에요.", "아니요, 2학년이에요.", 0},
+		{"아니요, 1학년이 아니에요. 2학년이에요.", "아니요, 이학년 학생이에요.", "아니요, 2학년이에요.", 3},
+		{"네, 4학년이에요.", "네, 지민 씨는 사 학년이에요.", "네, 4학년이에요.", 3},
 		// Everything in it is true; the correction is only shorter.
 		{"아니요, 학생이 아니에요. 영어 선생님이에요.", "아니요, 미국 사람이에요. 영어 선생님이에요.", "아니요, 영어 선생님이에요.", 3},
 		{"네, 4학년이에요.", "네, 지민 씨는 4학년 학생이에요.", "네, 4학년이에요.", 3},

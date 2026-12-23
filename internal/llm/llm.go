@@ -298,7 +298,8 @@ func hasAny(text string, markers []string) bool {
 			// Only when it stands alone as the opening word, so 네가 or
 			// 예의 are not read as an answer of "yes".
 			rest := strings.TrimPrefix(trimmed, m)
-			if rest == "" || strings.ContainsAny(rest[:1], " ,.!?、，。") {
+			next, _ := utf8.DecodeRuneInString(rest)
+			if rest == "" || unicode.IsSpace(next) || unicode.IsPunct(next) {
 				return true
 			}
 		}
@@ -323,12 +324,12 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 		return r
 	}
 
-	asserted := withoutDenials(req.Answer)
+	asserted := withoutDenials(digits(req.Answer))
 	// Said by the model answer too, so it cannot be what was wrong: the
 	// correction was only shorter.
-	expected := withoutDenials(req.Reference)
+	expected := withoutDenials(digits(req.Reference))
 	// "일본 사람이 아니에요" in the correction does not keep the claim either.
-	corrected := withoutDenials(r.Corrected)
+	corrected := withoutDenials(digits(r.Corrected))
 	var dropped []string
 	for _, word := range req.ContentWords {
 		// One-syllable entries are skipped: they turn up inside unrelated
@@ -353,6 +354,20 @@ func demoteOnDroppedClaim(req Request, r Rubric) Rubric {
 		// The word may well be in the passage, said of someone else.
 		"Not what the passage says: "+strings.Join(dropped, ", ")+".")
 	return r
+}
+
+// spelled matches a year or a lesson whose number is written in Hangul or set
+// apart: 이학년, 이 학년, 2 학년.
+var spelled = regexp.MustCompile(`(^|[^가-힣\d])([일이삼사]|\d+)\s*(학년|과)`)
+
+// digits writes those the one way the word list does, 2학년, since to the model
+// and the learner they are the same word.
+func digits(text string) string {
+	return spelled.ReplaceAllStringFunc(text, func(m string) string {
+		m = strings.NewReplacer("일", "1", "이", "2", "삼", "3", "사", "4").Replace(m)
+		at := strings.IndexAny(m, "0123456789")
+		return m[:at] + strings.Join(strings.Fields(m[at:]), "")
+	})
 }
 
 // addsWord reports whether corrected says something asserted does not: a word

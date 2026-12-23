@@ -90,7 +90,39 @@ func (db *DB) LoadSkills(ctx context.Context, g *skills.Graph) error {
 			}
 		}
 	}
+	if err := tagRetired(ctx, tx); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// tagRetired tags retired items that never had a tag, by the grammar points they
+// were stored with. A database last used before there were skills holds answers
+// to questions that have been reworded since, and without this they would count
+// on Progress and be missing from Skills.
+func tagRetired(ctx context.Context, tx *sql.Tx) error {
+	for _, q := range []string{`
+		INSERT INTO item_skills (item_type, item_id, skill_id, rank)
+		SELECT 'exercise', e.id, s.id, 0
+		FROM exercises e
+		JOIN grammar_points g ON g.id = e.grammar_point_id
+		JOIN skills s ON s.slug = g.slug AND s.chapter_id = g.chapter_id AND s.retired_at IS NULL
+		WHERE e.retired_at IS NOT NULL
+			AND NOT EXISTS (SELECT 1 FROM item_skills i WHERE i.item_type = 'exercise' AND i.item_id = e.id)`, `
+		INSERT OR IGNORE INTO item_skills (item_type, item_id, skill_id, rank)
+		SELECT 'passage_question', q.id, s.id, j.key
+		FROM passage_questions q
+		JOIN passages p ON p.id = q.passage_id
+		JOIN json_each(q.grammar_points_json) j
+		JOIN skills s ON s.slug = j.value AND s.chapter_id = p.chapter_id AND s.retired_at IS NULL
+		WHERE (q.retired_at IS NOT NULL OR p.retired_at IS NOT NULL)
+			AND NOT EXISTS (SELECT 1 FROM item_skills i WHERE i.item_type = 'passage_question' AND i.item_id = q.id)`,
+	} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return fmt.Errorf("tag retired items: %w", err)
+		}
+	}
+	return nil
 }
 
 func tagItemID(ctx context.Context, tx *sql.Tx, t skills.Tag) (int64, error) {
