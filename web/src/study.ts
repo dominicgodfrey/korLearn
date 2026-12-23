@@ -7,6 +7,7 @@ import {
   pack,
   lineProgress,
   pickRun,
+  practiceCards,
   progressByMode,
   restoreLine,
   type Key,
@@ -91,6 +92,25 @@ export async function findRun<S>(scope: RunScope): Promise<Saved<S> | null> {
     if (!isEnded(e) && !isNotFound(e)) throw e;
   });
   return null;
+}
+
+/**
+ * How many questions a practice session would ask: for one skill, or by itself.
+ * It is read off the plan rather than promised. Undefined until it is known, and
+ * null where there is no number to give: one left part way is a different length
+ * by now.
+ */
+export function usePracticeSize(skill: string | undefined, enabled: boolean) {
+  const speech = useSpeech();
+  const { data, isError } = useQuery({
+    queryKey: ["practiceCount", skill ?? "", speech.available],
+    queryFn: async () => {
+      if (await findRun({ mode: "skill_practice", skill })) return null;
+      return practiceCards((await api.practice(skill, speech.available)).steps).length;
+    },
+    enabled: enabled && speech.known,
+  });
+  return isError ? null : data;
 }
 
 /** How far each module of a lesson was left, for those that can be continued. */
@@ -313,7 +333,6 @@ export function useLine<T, X extends object>(
     progress: lineProgress(place),
     marks: place.marks,
     right: place.marks.filter((m) => m === true).length,
-    asked: place.marks.filter((m) => m !== null).length,
     /**
      * Records an answer and moves on. `mark` is for when what is recorded is not
      * only about this step; `again` joins the end, to be asked later.

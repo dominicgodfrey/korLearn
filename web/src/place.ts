@@ -6,7 +6,7 @@
  * the lesson as it is now. That keeps it to a few kilobytes, and means a typo
  * fixed since is fixed in the question you come back to.
  */
-import type { OpenRun, PracticeItem, PracticeStep, SessionMode, VocabItem } from "./api";
+import type { OpenRun, PracticeItem, PracticeStep, ReviewIds, ReviewItem, SessionMode } from "./api";
 
 /**
  * Raise this when the shape of any state below changes. A place saved by
@@ -341,18 +341,25 @@ export interface PracticePlace extends Line {
 export function restorePractice(
   saved: PracticePlace,
   live: PracticeItem[][],
-): { steps: PracticeStep[]; marks: Mark[] } | null {
+): { steps: PracticeStep[]; turns: Turn<PracticeCard>[]; marks: Mark[] } | null {
   if (!Array.isArray(saved.steps) || !Array.isArray(saved.items)) return null;
   const planned = new Set(saved.items);
   const cards = live
     .flatMap((items, step) => items.map((item) => ({ step, item })))
     .filter((card) => planned.has(practiceKey(card)));
-  const line = restoreLine(saved, cards, practiceKey);
+  const line = restoreLine(saved, turnsOf(saved, cards, practiceKey), (t) => turnKey(practiceKey(t.item), t.again));
   if (!line) return null;
-  const steps = saved.steps
-    .map((s, step) => ({ ...s, items: line.items.filter((c) => c.step === step).map((c) => c.item) }))
-    .filter((s) => s.items.length > 0);
-  return { steps, marks: line.marks };
+  const first = line.items.filter((t) => t.again === 0).map((t) => t.item);
+  const kept = saved.steps.map((_, step) => step).filter((step) => first.some((c) => c.step === step));
+  return {
+    steps: kept.map((step) => ({
+      ...saved.steps[step]!,
+      items: first.filter((c) => c.step === step).map((c) => c.item),
+    })),
+    // A step is known by its place among them, which one dropped has moved.
+    turns: line.items.map((t) => ({ ...t, item: { ...t.item, step: kept.indexOf(t.item.step) } })),
+    marks: line.marks,
+  };
 }
 
 /**
@@ -364,6 +371,26 @@ export interface Turn<T> {
   again: number;
 }
 
+/** How many times a missed question comes back at the end of its run. */
+export const MOST_AGAIN = 2;
+
+/**
+ * The turn a question gets once it has been answered: none when it was right, or
+ * has come back `most` times already. The first try is what is scored, and the
+ * rest is for learning it.
+ */
+export function turnAfter<T>({ item, again }: Turn<T>, correct: boolean, most = MOST_AGAIN): Turn<T> | undefined {
+  return correct || again >= most ? undefined : { item, again: again + 1 };
+}
+
+/** How each thing went the first time it was asked, less those that ask nothing. */
+export function firstTries<T>(turns: readonly Turn<T>[], marks: readonly Mark[]): { item: T; right: boolean }[] {
+  return turns.flatMap(({ item, again }, i) => {
+    const mark = marks[i];
+    return again > 0 || mark == null ? [] : [{ item, right: mark }];
+  });
+}
+
 const AGAIN = ":again";
 
 /** 6 the first time, then "6:again" and "6:again2". */
@@ -373,8 +400,8 @@ export const turnKey = (key: Key, again: number): Key =>
 const itemOf = (key: Key): string => String(key).split(AGAIN)[0]!;
 
 /** What a saved run of turns can ask, from what the lesson has now, for restoreLine. */
-export function turnsOf<T>(saved: Line, live: readonly T[], keyOf: (item: T) => Key): Turn<T>[] {
-  const keys = new Set(saved.items);
+export function turnsOf<T>(saved: Line | undefined, live: readonly T[], keyOf: (item: T) => Key): Turn<T>[] {
+  const keys = new Set(saved?.items);
   const back = (again: number): Turn<T>[] => {
     const turns = live.filter((item) => keys.has(turnKey(keyOf(item), again)));
     return turns.length > 0 ? [...turns.map((item) => ({ item, again })), ...back(again + 1)] : [];
@@ -392,22 +419,24 @@ export function lineProgress({ items, marks }: Line): Progress {
   return { done: total - left, total };
 }
 
-/** One question of a review. */
-export type ReviewCard = Turn<VocabItem>;
+/** A word goes by its id alone, as it did when a review was only of words. */
+export const reviewKey = ({ word, exercise }: ReviewItem): Key =>
+  word ? word.id : `${EXERCISE}${exercise.itemId}`;
 
-export const reviewKey = ({ item, again }: ReviewCard): Key => turnKey(item.id, again);
+const EXERCISE = "exercise:";
 
 /**
- * The place in a review. A word missed the first time is asked once more and no further, however that
- * goes, since tomorrow is when it is tested again.
+ * The place in a review. What is missed the first time is asked once more and no
+ * further, however that goes, since tomorrow is when it is tested again.
  */
 export interface ReviewPlace extends Line {
   /** Begun as "Just 5 minutes", so finishing it is the end of the sitting. */
   short: boolean;
 }
 
-/** The words a saved review asks about. */
-export function reviewWords(saved: ReviewPlace): number[] {
-  if (!Array.isArray(saved.items)) return [];
-  return saved.items.filter((key): key is number => typeof key === "number");
+/** What a saved review asks about. */
+export function reviewIds(saved: ReviewPlace): ReviewIds {
+  const keys = Array.isArray(saved.items) ? [...new Set(saved.items.map(itemOf))] : [];
+  const [exercises, words] = [true, false].map((of) => keys.filter((k) => k.startsWith(EXERCISE) === of));
+  return { words: words!.map(Number), exercises: exercises!.map((k) => Number(k.slice(EXERCISE.length))) };
 }

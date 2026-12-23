@@ -66,6 +66,8 @@ export interface ExercisePayload {
   speak?: string;
   /** What a pick offers, in the order it is shown. */
   choices?: string[];
+  /** Word tiles that do not belong in a sentence. */
+  decoys?: string[];
 }
 
 export interface ChapterDetail extends Chapter {
@@ -123,7 +125,8 @@ export interface GrammarPoint {
   exampleEnglish: string;
 }
 
-export type ExerciseKind = "fill_blank" | "matching" | "pick";
+/** "sentence" is a whole one to put into Korean: the prompt is its English. */
+export type ExerciseKind = "fill_blank" | "matching" | "pick" | "sentence";
 
 export interface Exercise {
   id: number;
@@ -246,6 +249,8 @@ export interface SkillMastery {
   misses: number;
   status: SkillStatus;
   lastAt: string | null;
+  /** Something was missed the last time it came up, not so long ago. */
+  unmended: boolean;
 }
 
 export interface Skill {
@@ -263,8 +268,12 @@ export interface Skill {
   mastery: SkillMastery;
 }
 
+/**
+ * One thing to work on: a skill in trouble, one with a miss not yet put right, or
+ * an untried one that might be under the trouble.
+ */
 export interface Finding {
-  kind: "root" | "probe";
+  kind: "root" | "missed" | "probe";
   skill: SkillMastery;
   explains: string[];
   score: number;
@@ -305,12 +314,11 @@ export interface PracticeItem {
   /** As on an exercise. */
   english: string;
   primary: boolean;
-  record: ItemRecord;
 }
 
 export interface PracticeStep {
   skill: string;
-  reason: "foundation" | "target" | "weak spot" | "check" | "follow-up";
+  reason: "foundation" | "target" | "weak spot" | "missed" | "check" | "follow-up";
   title: string;
   mastery: SkillMastery;
   items: PracticeItem[];
@@ -322,15 +330,28 @@ export interface Practice {
 
 /** What is due today. What comes next in the lesson is worked out in lesson.ts. */
 export interface Today {
-  /** Words due, and how many of them the next review asks. */
+  /** Words and patterns due, and how many of them the next review asks. */
   due: number;
   review: number;
-  /** The first day after today with words due, YYYY-MM-DD. */
+  /** How many of those due are patterns. */
+  duePatterns: number;
+  /** The first day after today with anything due, YYYY-MM-DD. */
   nextDue: string | null;
   /** The lesson most recently studied. */
   lessonId: number | null;
   /** When a review was last finished. */
   reviewedAt: string | null;
+}
+
+/** What a review asks about one thing: a word to type, or an exercise of a pattern. */
+export type ReviewItem =
+  | { word: VocabItem; exercise?: undefined }
+  | { word?: undefined; exercise: PracticeItem & { kind: ExerciseKind } };
+
+/** The questions of a review, by id. */
+export interface ReviewIds {
+  words: number[];
+  exercises: number[];
 }
 
 /**
@@ -416,9 +437,9 @@ export const api = {
     get<PracticeItem[]>(`/api/skills/${encodeURIComponent(slug)}/practice`),
   skillItems: (slug: string) => get<SkillItem[]>(`/api/skills/${encodeURIComponent(slug)}/items`),
   today: () => get<Today>("/api/today"),
-  /** The words due for review, or the ones named, due or not. */
-  review: (words?: number[]) =>
-    get<VocabItem[]>(`/api/review${words ? `?words=${words.join(",")}` : ""}`),
+  /** What is due for review, or the questions named, due or not. */
+  review: (ids?: ReviewIds) =>
+    get<ReviewItem[]>(`/api/review${ids ? `?words=${ids.words.join(",")}&exercises=${ids.exercises.join(",")}` : ""}`),
   can: () => get<Can>("/api/stats/can"),
   calendar: (from: string) => get<CalendarDay[]>(`/api/stats/calendar?from=${from}`),
 

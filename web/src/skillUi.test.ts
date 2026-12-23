@@ -7,7 +7,7 @@ import { chainOf, factText, gaps, rowText, statusText, triesText } from "./skill
 const skill = (id: string, requires: string[] = [], over: Partial<Skill["mastery"]> = {}): Skill => ({
   id, requires, kind: "grammar", title: id, summary: "", source: "", chapterId: 1, position: 1,
   book: "Integrated Korean Beginning 1", lessonNo: 1, items: 1,
-  mastery: { skill: id, mastery: 0.5, evidence: 0, attempts: 0, misses: 0, status: "untested", lastAt: null, ...over },
+  mastery: { skill: id, mastery: 0.5, evidence: 0, attempts: 0, misses: 0, status: "untested", lastAt: null, unmended: false, ...over },
 });
 const weak = { status: "weak" as SkillStatus, attempts: 6, misses: 4 };
 const root = (s: Skill, explains: string[] = []): Finding => ({ kind: "root", skill: s.mastery, explains, score: 1 });
@@ -57,6 +57,16 @@ test("gaps are the root causes, in the diagnosis's order, without the guesses", 
   const b = skill("b", [], weak);
   const probe: Finding = { ...root(skill("c")), kind: "probe" };
   assert.deepEqual(ids(gaps({ skills: [a, b, skill("c")], diagnosis: [root(b), probe, root(a), root(skill("gone"))] })), ["b", "a"]);
+});
+
+test("a miss not yet put right is a gap too, in its place, and where to start on itself", () => {
+  const bad = skill("bad", [], weak);
+  const slip = skill("slip", [], { status: "solid", attempts: 9, misses: 1, unmended: true });
+  const missed: Finding = { ...root(slip), kind: "missed" };
+  const map = { skills: [slip, bad], diagnosis: [root(bad), missed] };
+  assert.deepEqual(ids(gaps(map)), ["bad", "slip"]);
+  assert.equal(chainOf(slip, map).start, "slip");
+  assert.equal(factText(slip, map), "Missed 1 of 9.");
 });
 
 test("a gap's chain starts at the gap, with what is in trouble first", () => {

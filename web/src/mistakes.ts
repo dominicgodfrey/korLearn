@@ -5,7 +5,14 @@
 
 import { acceptedForms, bareGloss, isCorrect, normalize } from "./answers.ts";
 import { keysOf, lettersOf, strokes, type Letters } from "./hangul.ts";
+import { twinReason, wordsOf } from "./sentence.ts";
 import { pronounce } from "./sounds.ts";
+
+/**
+ * What came of an answer. "unknown" is a miss nobody guessed at, "fixed" a slip
+ * put right at the second go, and "spaced" a sentence right but for its spaces.
+ */
+export type Outcome = "right" | "spaced" | "fixed" | "wrong" | "unknown";
 
 /** A piece of an answer, and whether the other one has it too. */
 export interface Piece {
@@ -63,6 +70,8 @@ export function explainMistake(
   if (meaning) {
     return { lined: near ? lined(best) : null, reasons: [`${got} means ${sentence(meaning)}`] };
   }
+  const twin = twinReason(got, best.answer);
+  if (twin) return { lined: lined(best), reasons: [twin] };
   const heard = writtenForms(accepted).find((a) => soundsAs(got, a, words !== undefined));
   if (heard) {
     return {
@@ -125,6 +134,44 @@ function nearest(got: string, accepted: string[]) {
     if (!best || cost < best.cost) best = { pairs, cost, answer };
   }
   return best && best.cost > 0 ? best : null;
+}
+
+/**
+ * A whole sentence as it is compared: its words, however it is punctuated. 학년
+ * may stand apart from its number or not, and either is right.
+ */
+export const plainSentence = (text: string) =>
+  wordsOf(text).join(" ").replace(/(?<![^ ])([\d일이삼사]) (?=학년)/g, "$1");
+
+/**
+ * Whether a sentence is one of those accepted. A slip in the spacing is no miss: it
+ * is worth a word, and not worth calling a sentence wrong over.
+ */
+export function matchSentence(typed: string, accepted: string[]): "right" | "spaced" | null {
+  const got = plainSentence(typed);
+  const forms = accepted.map(plainSentence);
+  if (got === "") return null;
+  return forms.includes(got) ? "right" : forms.some((f) => bare(f) === bare(got)) ? "spaced" : null;
+}
+
+/**
+ * What was written and the one accepted sentence it is held against, for a verdict.
+ * A miss is set beside the nearest, by its words alone: a comma left out would be
+ * marked as a mistake otherwise. "I don't know" gets the one the lesson teaches.
+ */
+export function heldAgainst(outcome: Outcome, typed: string, accepted: string[]): { typed: string; accepted: string[] } {
+  const answer = outcome === "unknown" ? (accepted[0] ?? "") : closest(typed, accepted);
+  if (outcome === "wrong" || outcome === "spaced") {
+    return { typed: plainSentence(typed), accepted: [plainSentence(answer)] };
+  }
+  return { typed: answer, accepted: [answer] };
+}
+
+/** The accepted sentence that is nearest to what was written. */
+function closest(typed: string, accepted: string[]): string {
+  const got = plainSentence(typed);
+  const costs = accepted.map((a) => align(got, plainSentence(a)).cost);
+  return (got === "" ? accepted[0] : accepted[costs.indexOf(Math.min(...costs))]) ?? "";
 }
 
 export type Slip = "missing" | "extra" | "moved" | "spacing";

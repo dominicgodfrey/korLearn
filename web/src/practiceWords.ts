@@ -29,6 +29,22 @@ export function howItWent(rows: readonly Row[]): string {
   return `You missed ${misses}. Go again while it is fresh.`;
 }
 
+/** Why a session opens on its first step: when it is all there is, and when more follows. */
+const WHY: Partial<Record<PracticeStep["reason"], [alone: string, start: string]>> = {
+  "weak spot": [
+    "You keep missing this one, so every question is about it.",
+    "This comes first, because you keep missing it",
+  ],
+  missed: [
+    "You missed something here last time, so every question is about it.",
+    "This comes first, because you missed something here last time",
+  ],
+  check: [
+    "You have not tried this yet, and later patterns use it.",
+    "This comes first, because later patterns use it and you have not tried it yet",
+  ],
+};
+
 /**
  * What a practice session is for, in a sentence or two under the title of the
  * skill it is about: the one asked for when `focused`, else the first.
@@ -45,14 +61,8 @@ export function whyThis(steps: Pick<PracticeStep, "title" | "reason">[], focused
   }
   const [first, ...rest] = steps;
   if (!first) return "";
-  const untried = first.reason === "check";
-  if (rest.length === 0) {
-    return untried
-      ? "You have not tried this yet, and later patterns use it."
-      : "You keep missing this one, so every question is about it.";
-  }
-  const start = untried
-    ? "This comes first, because later patterns use it and you have not tried it yet."
-    : "This comes first, because you keep missing it and later patterns use it.";
-  return `${start} Then ${rest.length > 3 ? `${rest.length} others` : list(rest)}.`;
+  const [alone, start] = WHY[first.reason] ?? WHY["weak spot"]!;
+  if (rest.length === 0) return alone;
+  const used = first.reason === "weak spot" && rest.some((s) => s.reason === "follow-up");
+  return `${start}${used ? " and later patterns use it" : ""}. Then ${rest.length > 3 ? `${rest.length} others` : list(rest)}.`;
 }

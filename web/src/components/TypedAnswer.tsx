@@ -5,14 +5,14 @@ import { DONT_KNOW } from "../api";
 import { speak } from "../audio";
 import { strokes } from "../hangul";
 import { hasTypedKorean, typedKorean } from "../koreanKeys";
-import { slipOf, type Slip, type TaughtWord } from "../mistakes";
+import { heldAgainst, matchSentence, plainSentence, slipOf, type Outcome, type Slip, type TaughtWord } from "../mistakes";
 import { fillIn } from "../sentence";
 import { isSecondClick } from "../step";
 import { DontKnowButton, useKoreanField, type Field } from "./KoreanField";
 import { useSpeech } from "../speech";
 import { Dock, mainButton, Mixed, quietButton, Stage, StepButton } from "./Page";
 import { PromptExtras, type Extras } from "./PromptExtras";
-import { fit, FilledIn, isLong, Verdict, VerdictWords, type Outcome, type Shown } from "./Verdict";
+import { fit, FilledIn, isLong, isPass, Verdict, VerdictWords, type Shown } from "./Verdict";
 
 /**
  * One typed question: what is asked, a line to write on, Check, and what
@@ -30,11 +30,16 @@ import { fit, FilledIn, isLong, Verdict, VerdictWords, type Outcome, type Shown 
  * Once it is answered a blank fills in where it stands, and if that makes a
  * Korean sentence, the whole of it is what is said and translated. After any
  * miss the answer is played without being asked for.
+ *
+ * A whole sentence is judged by its words. How it is punctuated is not looked at,
+ * a slip in its spacing is right with a word about it, and of all that is accepted
+ * only the one nearest to what was written is shown. It is played either way.
  */
 export function TypedAnswer({
   label,
   prompt,
   accepted,
+  sentence = false,
   english,
   extras,
   note,
@@ -46,6 +51,8 @@ export function TypedAnswer({
   label: string;
   prompt: string;
   accepted: string[];
+  /** The answer is a whole sentence, written from its English. */
+  sentence?: boolean;
   /** What the prompt means once its blank is filled. */
   english?: string;
   /** A sound or a figure the question is answered from. */
@@ -111,36 +118,44 @@ export function TypedAnswer({
     if (e.repeat || blankField) e.preventDefault();
   }
 
-  function close(outcome: Outcome) {
+  function close(outcome: Outcome, value = typed) {
     setOutcome(outcome);
-    if (outcome === "right" || outcome === "fixed" || !speech.available) return;
-    const sound = fillIn(prompt, accepted[0] ?? "")?.korean || spokenAnswer(accepted);
+    if (!speech.available || (!sentence && (outcome === "right" || outcome === "fixed"))) return;
+    const sound = sentence
+      ? heldAgainst(outcome, value, accepted).accepted[0]
+      : fillIn(prompt, accepted[0] ?? "")?.korean || spokenAnswer(accepted);
     if (sound) void speak(sound, { sidecar: speech.sidecar });
   }
 
   function submit() {
     if (outcome) {
       const given = first?.typed ?? (outcome === "unknown" ? DONT_KNOW : typed);
-      onDone(outcome === "right", given, outcome === "right", outcome === "fixed");
+      onDone(isPass(outcome), given, isPass(outcome), outcome === "fixed");
       return;
     }
     // Read the field itself: with a Korean IME the last syllable may still
     // be composing when Enter lands, and state can be one keystroke behind.
     const value = input.current?.value ?? typed;
     setTyped(value);
-    const slip = first ? null : slipOf(value, accepted, words);
+    const match = sentence ? matchSentence(value, accepted) : isCorrect(value, accepted) ? "right" : null;
+    const slip =
+      first || match
+        ? null
+        : sentence
+          ? slipOf(plainSentence(value), accepted.map(plainSentence))
+          : slipOf(value, accepted, words);
     if (isBlank(value)) {
       // Not a wrong answer: pressed too soon, or meant for the button that
       // gives up. Say which button that is and leave the question open.
       setNudged(true);
-    } else if (isCorrect(value, accepted)) {
+    } else if (match) {
       if (learning) typedKorean();
-      close(first ? "fixed" : "right");
+      close(first ? "fixed" : match, value);
       return;
     } else if (slip) {
       setFirst({ typed: value, slip });
     } else if (!first || normalize(value) !== normalize(first.typed)) {
-      close("wrong");
+      close("wrong", value);
       return;
     }
     // Still open, and so is a second go that has changed nothing yet.
@@ -152,7 +167,13 @@ export function TypedAnswer({
   ) : (
     first && SLIPS[first.slip]
   );
-  const shown: Shown | null = outcome && { outcome, typed, accepted, words, prompt, english };
+  const shown: Shown | null = outcome && {
+    outcome,
+    ...(sentence ? heldAgainst(outcome, typed, accepted) : { typed, accepted }),
+    words,
+    prompt,
+    english,
+  };
   // Under the button there is always room on a computer, and on a phone where
   // the keys were. Without them it would push the button up.
   const noteBelow = !touch || Boolean(keys);

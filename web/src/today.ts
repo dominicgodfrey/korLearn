@@ -6,7 +6,7 @@ import type { Chapter, Today } from "./api";
 import { canRun, isDone, lessonName, stepLeft, stepPath, stepsOf, type Step } from "./lesson.ts";
 import type { Progress } from "./place";
 
-/** The most words in "Just 5 minutes". */
+/** The most questions in "Just 5 minutes". Two of them at most are sentences; see Mix in internal/review. */
 export const SHORT_REVIEW = 8;
 
 export interface Sitting {
@@ -15,14 +15,14 @@ export interface Sitting {
   resumes: boolean;
   /** One plain sentence or two. */
   holds: string;
-  /** Whether it starts with the words due. */
+  /** Whether it starts with what is due for review. */
   review: boolean;
   /** Whether a short review can be offered instead. */
   short: boolean;
 }
 
 /**
- * Review comes first when words are due, then the next step of the lesson. A
+ * Review comes first when anything is due, then the next step of the lesson. A
  * review left part way is due, whatever the count says. Null when there is
  * neither: done for today.
  *
@@ -30,7 +30,7 @@ export interface Sitting {
  * have to come back, and there is nothing yet to base a guess on.
  */
 export function plan(
-  today: Pick<Today, "due" | "review">,
+  today: Pick<Today, "due" | "review" | "duePatterns">,
   /** How far a review was left. */
   reviewed: Progress | undefined,
   next: Step | null,
@@ -38,16 +38,14 @@ export function plan(
   begun: Progress | undefined,
 ): Sitting | null {
   const name = next?.spec.name;
-  const words = reviewed
-    ? `${count(reviewed.total - reviewed.done)} left to review`
+  const back = reviewed
+    ? `${reviewed.total - reviewed.done} left to review`
     : today.review > 0
-      ? today.review < today.due
-        ? `${today.review} of the ${today.due} words back for review`
-        : `${count(today.review)} back for review`
+      ? `${whatIsDue(today)} back for review`
       : null;
-  if (words) {
+  if (back) {
     const then = next ? `, then ${begun ? "the rest of " : ""}${name}` : "";
-    return { to: "/review", resumes: !!reviewed, holds: `${words}${then}.`, review: true, short: !reviewed };
+    return { to: "/review", resumes: !!reviewed, holds: `${back}${then}.`, review: true, short: !reviewed };
   }
   if (!next) return null;
   const to = stepPath(next);
@@ -78,7 +76,7 @@ export function enoughToday(
   );
   if (whole) return `You finished ${lessonName(whole)} today.`;
   const step = lessons.some((l) => l.progress.some((p) => today(p.lastEndedAt)));
-  return step && today(reviewedAt) ? "You reviewed your words and finished a step today." : null;
+  return step && today(reviewedAt) ? "You did your review and finished a step today." : null;
 }
 
 /** What comes after a good place to stop: the step, and its lesson if that is another. */
@@ -100,11 +98,18 @@ export function whyNothingNext(lessons: Chapter[], sound: string[]): string {
     : "You are at the end of the last lesson.";
 }
 
-function count(words: number): string {
-  return `${words} ${words === 1 ? "word" : "words"}`;
+/** "5 words", "8 words and 2 patterns", or "20 of the 43 words and patterns" when it is too many for one review. */
+function whatIsDue({ due, review, duePatterns }: Pick<Today, "due" | "review" | "duePatterns">): string {
+  const kinds = [
+    { n: due - duePatterns, name: "word" },
+    { n: duePatterns, name: "pattern" },
+  ].filter(({ n }) => n > 0);
+  return review < due
+    ? `${review} of the ${due} ${kinds.map(({ name }) => `${name}s`).join(" and ")}`
+    : kinds.map(({ n, name }) => `${n} ${name}${n === 1 ? "" : "s"}`).join(" and ");
 }
 
-/** When words are next due, said as people say it: "tomorrow", "on Friday". */
+/** When something is next due, said as people say it: "tomorrow", "on Friday". */
 export function whenDue(day: string, now: Date): string {
   const [y, m, d] = day.split("-").map(Number);
   const due = new Date(y!, m! - 1, d!);

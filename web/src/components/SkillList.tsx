@@ -3,11 +3,9 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { api, type Skill, type SkillMap } from "../api";
-import { practiceCards } from "../place";
 import { chainOf, factText, rowText, triesText } from "../skillUi";
-import { findRun } from "../study";
+import { usePracticeSize } from "../study";
 import { Icon } from "./Icon";
-import { useSpeech } from "../speech";
 import { mainButton, Mixed } from "./Page";
 
 /** The lists show this many skills that use one, and say how many more there are. */
@@ -194,28 +192,16 @@ function MissedWords({ skill }: { skill: Skill }) {
   );
 }
 
-/**
- * Into practice for one skill. The count is of the session it would start, so
- * it is asked for rather than promised; one left part way is a different
- * length by now, and gets no number.
- */
+/** Into practice for one skill, saying how much of it there is. */
 function PracticeLink({ skill, gap }: { skill: Skill; gap: boolean }) {
-  const speech = useSpeech();
-  const count = useQuery({
-    queryKey: ["practiceCount", skill.id, speech.available],
-    queryFn: async () => {
-      if (await findRun({ mode: "skill_practice", skill: skill.id })) return null;
-      return practiceCards((await api.practice(skill.id, speech.available)).steps).length;
-    },
-    enabled: speech.known && skill.items > 0,
-  });
-  if (skill.items === 0 || count.data === 0) {
+  const size = usePracticeSize(skill.id, skill.items > 0);
+  if (skill.items === 0 || size === 0) {
     return <p className="mt-4 text-quiet">There&rsquo;s nothing to practice for this yet.</p>;
   }
   return (
     <Link to={`/practice?skill=${encodeURIComponent(skill.id)}`} className={`${mainButton} mt-4`}>
       {gap ? "Fix this" : "Practice this"}
-      {count.data ? `, ${count.data} ${count.data === 1 ? "question" : "questions"}` : ""}
+      {size ? `, ${size} ${size === 1 ? "question" : "questions"}` : ""}
     </Link>
   );
 }

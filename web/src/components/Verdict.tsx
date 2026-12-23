@@ -1,18 +1,12 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { acceptedForms, isCorrect, normalize, spokenAnswer, spokenText, wantsHangul } from "../answers";
-import { explainMistake, type Piece, type TaughtWord } from "../mistakes";
+import { explainMistake, type Outcome, type Piece, type TaughtWord } from "../mistakes";
 import { fillIn, particleReason, type Filled } from "../sentence";
 import { langOf } from "../study";
 import { Icon } from "./Icon";
 import { SpeakButton } from "./Module";
 import { Mixed } from "./Page";
-
-/**
- * What came of an answer. "unknown" is a miss nobody guessed at, and "fixed" a
- * slip put right at the second go.
- */
-export type Outcome = "right" | "fixed" | "wrong" | "unknown";
 
 /** How a missed answer is introduced: only a guess can be "not quite". */
 export function missLead(outcome: Outcome): string {
@@ -54,11 +48,15 @@ export interface Shown {
   english?: string;
 }
 
-const isPass = (outcome: Outcome) => outcome === "right" || outcome === "fixed";
+/** Whether it counts as right. A slip put right was a miss first. */
+export const isPass = (outcome: Outcome) => outcome === "right" || outcome === "spaced";
+
+/** Whether it was right in the end, and is shown so. */
+const endedRight = (outcome: Outcome) => isPass(outcome) || outcome === "fixed";
 
 /** The prompt with its blank filled: with what was written, if that was right. */
 function filledIn({ outcome, typed, accepted, prompt }: Shown): Filled | null {
-  const written = isPass(outcome) && accepted.find((a) => isCorrect(typed, [a]));
+  const written = endedRight(outcome) && accepted.find((a) => isCorrect(typed, [a]));
   return fillIn(prompt ?? "", written || (accepted[0] ?? ""));
 }
 
@@ -66,8 +64,8 @@ function read({ outcome, typed, accepted, words }: Shown) {
   const answer = shownAnswer(accepted);
   // Letter by letter is for spelling Korean, not for how an English gloss is put.
   const mistake =
-    outcome === "wrong" && wantsHangul(accepted) ? explainMistake(typed, accepted, words) : null;
-  const passed = isPass(outcome);
+    (outcome === "wrong" || outcome === "spaced") && wantsHangul(accepted) ? explainMistake(typed, accepted, words) : null;
+  const passed = endedRight(outcome);
   return { answer, mistake, passed, alsoShown: !passed || normalize(typed) !== normalize(answer) };
 }
 
@@ -97,7 +95,7 @@ export function Verdict(shown: Shown) {
     <div style={fit(typed, answer, ...(lined ? [lined.typed.map((p) => p.text || "가").join("")] : []))}>
       {outcome !== "unknown" && (
         <Row name={outcome === "wrong" ? "You wrote" : ""} lang={langOf(typed)} play={alsoShown ? null : play}>
-          {lined ? <Marked pieces={lined.typed} beside={lined.answer} mark={WRONG} /> : typed}
+          {lined && !passed ? <Marked pieces={lined.typed} beside={lined.answer} mark={WRONG} /> : typed}
         </Row>
       )}
       {alsoShown && (
@@ -245,6 +243,7 @@ export function VerdictWords(shown: Shown) {
 
 const PASSED: Partial<Record<Outcome, string>> = {
   right: "Correct",
+  spaced: "Correct, but look at the spacing",
   fixed: "Right on the second try",
 };
 

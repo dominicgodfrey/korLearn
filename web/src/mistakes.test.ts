@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { acceptedForms } from "./answers.ts";
-import { explainMistake, slipOf, type Mistake, type Piece } from "./mistakes.ts";
+import { explainMistake, heldAgainst, matchSentence, slipOf, type Mistake, type Piece } from "./mistakes.ts";
 
 /** Marks what differs with brackets: 학[셍]. A gap is an empty pair. */
 const show = (pieces: Piece[]) => pieces.map((p) => (p.same ? p.text : `[${p.text}]`)).join("");
@@ -94,7 +94,8 @@ test("spacing", () => {
 });
 
 test("particles are named whole", () => {
-  assert.deepEqual(explained("저은 학생", "저는 학생")?.slice(2), ["는, not 은"]);
+  assert.deepEqual(explained("저은", "저는")?.slice(2), ["는, not 은"]);
+  assert.deepEqual(explained("저은 학생", "저는 학생")?.slice(2), ["저 ends in a vowel, so 는."]);
   assert.deepEqual(explained("는", "은"), ["[는]", "[은]"], "nothing to add to the marks");
 });
 
@@ -189,4 +190,26 @@ test("in a grammar question a letter too few may be the question", () => {
   assert.equal(slipOf("가어요", ["갔어요"]), null);
   assert.equal(slipOf("머거요", ["먹어요"]), "moved");
   assert.equal(slipOf("할수있어요", ["할 수 있어요"]), "spacing");
+});
+
+test("a whole sentence is judged by its words, and forgiven its spacing", () => {
+  const accepted = ["아니요, 저는 2학년이에요.", "아니요, 2학년이에요."];
+  for (const right of ["아니요, 저는 2학년이에요.", "아니요 저는 2학년이에요", " 아니요.  2학년이에요 ", "아니요, 2 학년이에요."]) {
+    assert.equal(matchSentence(right, accepted), "right", right);
+  }
+  assert.equal(matchSentence("아니요 저는2학년이에요", accepted), "spaced");
+  assert.equal(matchSentence("아니 요, 2학년이에요", accepted), "spaced");
+  for (const wrong of ["", " . ", "2학년이에요", "아니요, 2학년예요", "저는 아니요 2학년이에요"]) {
+    assert.equal(matchSentence(wrong, accepted), null, wrong);
+  }
+});
+
+test("a sentence missed is held against the nearest that is right", () => {
+  const accepted = ["저는 학생이 아니에요.", "저는 학생이 아녜요.", "학생이 아니에요.", "학생이 아녜요."];
+  assert.deepEqual(heldAgainst("wrong", "학생가 아녜요.", accepted), { typed: "학생가 아녜요", accepted: ["학생이 아녜요"] });
+  assert.deepEqual(heldAgainst("spaced", "학생이아니에요", accepted), { typed: "학생이아니에요", accepted: ["학생이 아니에요"] });
+  assert.deepEqual(heldAgainst("right", "학생이 아니에요", accepted), { typed: "학생이 아니에요.", accepted: ["학생이 아니에요."] });
+  // Giving up shows what the lesson teaches, whatever had been started on.
+  assert.deepEqual(heldAgainst("unknown", "학생", accepted).accepted, ["저는 학생이 아니에요."]);
+  assert.deepEqual(explainMistake("학생가 아녜요", ["학생이 아녜요"])?.reasons, ["학생 ends in a consonant (ㅇ), so 이."]);
 });

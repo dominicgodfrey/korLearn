@@ -6,10 +6,10 @@ import { MODULES } from "./modules.ts";
 import { afterwards, enoughToday, plan, whenDue, whyNothingNext } from "./today.ts";
 
 const next = { lesson: { id: 3 } as Chapter, spec: MODULES.find((m) => m.mode === "grammar")! };
-const none = { due: 0, review: 0 };
+const none = { due: 0, review: 0, duePatterns: 0 };
 
 test("words due come first, then the lesson", () => {
-  assert.deepEqual(plan({ due: 12, review: 12 }, undefined, next, undefined), {
+  assert.deepEqual(plan({ due: 12, review: 12, duePatterns: 0 }, undefined, next, undefined), {
     to: "/review",
     resumes: false,
     holds: "12 words back for review, then Patterns.",
@@ -17,24 +17,34 @@ test("words due come first, then the lesson", () => {
     short: true,
   });
   assert.equal(
-    plan({ due: 1, review: 1 }, undefined, next, { done: 1, total: 4 })?.holds,
+    plan({ due: 1, review: 1, duePatterns: 0 }, undefined, next, { done: 1, total: 4 })?.holds,
     "1 word back for review, then the rest of Patterns.",
   );
-  assert.equal(plan({ due: 2, review: 2 }, undefined, null, undefined)?.holds, "2 words back for review.");
+  assert.equal(plan({ due: 2, review: 2, duePatterns: 0 }, undefined, null, undefined)?.holds, "2 words back for review.");
 });
 
 test("a review that will not get through them all says so", () => {
   assert.equal(
-    plan({ due: 38, review: 20 }, undefined, null, undefined)?.holds,
+    plan({ due: 38, review: 20, duePatterns: 0 }, undefined, null, undefined)?.holds,
     "20 of the 38 words back for review.",
   );
+});
+
+test("what is due is called what it is", () => {
+  const holds = (due: number, review: number, duePatterns: number) =>
+    plan({ due, review, duePatterns }, undefined, null, undefined)?.holds;
+  assert.equal(holds(10, 10, 2), "8 words and 2 patterns back for review.");
+  assert.equal(holds(2, 2, 1), "1 word and 1 pattern back for review.");
+  assert.equal(holds(3, 3, 3), "3 patterns back for review.");
+  assert.equal(holds(43, 20, 5), "20 of the 43 words and patterns back for review.");
+  assert.equal(holds(24, 20, 24), "20 of the 24 patterns back for review.");
 });
 
 test("a review left part way goes on, whatever is due", () => {
   assert.deepEqual(plan(none, { done: 3, total: 12 }, next, undefined), {
     to: "/review",
     resumes: true,
-    holds: "9 words left to review, then Patterns.",
+    holds: "9 left to review, then Patterns.",
     review: true,
     short: false,
   });
@@ -94,7 +104,7 @@ test("a lesson finished today is enough, and so is a review with a step", () => 
   const some = [lesson(1, { vocab_flip: at(22, 0) })];
   assert.equal(enoughToday(some, null, true, now), null);
   assert.equal(enoughToday(some, at(21, 23), true, now), null);
-  assert.equal(enoughToday(some, at(22), true, now), "You reviewed your words and finished a step today.");
+  assert.equal(enoughToday(some, at(22), true, now), "You did your review and finished a step today.");
   assert.equal(enoughToday([lesson(1, { vocab_flip: at(21, 23) })], at(22), true, now), null);
 });
 
