@@ -55,21 +55,21 @@ function store(on: boolean) {
   }
 }
 
-const TYPED = "korlearn.typedKorean";
+const TYPED = { Korean: "korlearn.typedKorean", Shift: "korlearn.typedShift" };
 
-/** Whether an answer in Korean was ever typed right in this browser. */
-export function hasTypedKorean(): boolean {
+/** Whether an answer in Korean was ever typed right in this browser, or one with a letter that takes Shift. */
+export function hasTyped(what: keyof typeof TYPED): boolean {
   try {
-    return localStorage.getItem(TYPED) !== null;
+    return localStorage.getItem(TYPED[what]) !== null;
   } catch {
     // Better never to say how than to say it every time.
     return true;
   }
 }
 
-export function typedKorean() {
+export function haveTyped(what: keyof typeof TYPED) {
   try {
-    localStorage.setItem(TYPED, "yes");
+    localStorage.setItem(TYPED[what], "yes");
   } catch {
     // See above.
   }

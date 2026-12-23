@@ -4,7 +4,7 @@
  */
 
 import { acceptedForms, bareGloss, isCorrect, normalize } from "./answers.ts";
-import { keysOf, lettersOf, strokes, type Letters } from "./hangul.ts";
+import { keysOf, lettersOf, strokes, withoutShift, type Letters } from "./hangul.ts";
 import { pronounce } from "./sounds.ts";
 
 /** A piece of an answer, and whether the other one has it too. */
@@ -63,6 +63,8 @@ export function explainMistake(
   if (meaning) {
     return { lined: near ? lined(best) : null, reasons: [`${got} means ${sentence(meaning)}`] };
   }
+  const doubled = doubledIn(got, accepted);
+  if (doubled) return { lined: near ? lined(best) : null, reasons: [howToShift(doubled)] };
   const heard = writtenForms(accepted).find((a) => soundsAs(got, a, words !== undefined));
   if (heard) {
     return {
@@ -127,7 +129,27 @@ function nearest(got: string, accepted: string[]) {
   return best && best.cost > 0 ? best : null;
 }
 
-export type Slip = "missing" | "extra" | "moved" | "spacing";
+/** How a letter that takes Shift is typed. */
+export const howToShift = (jamo: string) => `Press Shift, then ${withoutShift(jamo)}, to make ${jamo}.`;
+
+/**
+ * A letter of the answer that was typed as its plain one twice, as in 압바 for
+ * 아빠: what was missing is the key for it.
+ */
+export function doubledIn(typed: string, accepted: string[]): string | null {
+  const got = strokes(typed).join("");
+  for (const answer of writtenForms(accepted)) {
+    const keys = strokes(answer);
+    const jamo = keys.find((k) => {
+      const plain = withoutShift(k)?.repeat(2);
+      return plain && got.includes(plain) && !keys.join("").includes(plain);
+    });
+    if (jamo) return jamo;
+  }
+  return null;
+}
+
+export type Slip = "missing" | "extra" | "moved" | "spacing" | "doubled";
 
 /**
  * What kind of slip a wrong answer is, if it is one: the finger's mistake
@@ -136,7 +158,8 @@ export type Slip = "missing" | "extra" | "moved" | "spacing";
  *
  * Exactly one thing may be off, and never one letter for another. ㅐ for ㅔ, ㄱ
  * for ㅋ or ㅂ for ㅍ under a syllable is what there is to learn, even where the
- * two keys are neighbors. A final ㅎ left out is one of those too, since it is
+ * two keys are neighbors. A plain letter typed twice is: ㄱㄱ for ㄲ says which
+ * letter was meant. A final ㅎ left out is one of those too, since it is
  * not heard, and so is half of a double final such as ㄺ.
  *
  * Without `words` (see explainMistake) a letter too few or too many is not called
@@ -155,6 +178,8 @@ export function slipOf(
   if (words && written(got, words).length > 0) return null;
   // 학새ㅇ is every letter of 학생, in order, with one left outside.
   if (strokes(got).join("") === strokes(best.answer).join("")) return "moved";
+  const inPairs = (text: string) => strokes(text).map((k) => withoutShift(k)?.repeat(2) ?? k).join("");
+  if (doubledIn(got, [best.answer]) && inPairs(got) === inPairs(best.answer)) return "doubled";
 
   const at = best.pairs.findIndex(([t, a]) => t !== a);
   const off = best.pairs.filter(([t, a]) => t !== a);

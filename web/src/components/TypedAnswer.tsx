@@ -2,10 +2,10 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 
 import { isBlank, isCorrect, normalize, spokenAnswer, wantsHangul } from "../answers";
 import { DONT_KNOW } from "../api";
-import { speak } from "../audio";
-import { strokes } from "../hangul";
-import { hasTypedKorean, typedKorean } from "../koreanKeys";
-import { slipOf, type Slip, type TaughtWord } from "../mistakes";
+import { speak, stopAudio } from "../audio";
+import { strokes, withoutShift } from "../hangul";
+import { hasTyped, haveTyped } from "../koreanKeys";
+import { doubledIn, howToShift, slipOf, type Slip, type TaughtWord } from "../mistakes";
 import { fillIn } from "../sentence";
 import { isSecondClick } from "../step";
 import { DontKnowButton, useKoreanField, type Field } from "./KoreanField";
@@ -62,8 +62,7 @@ export function TypedAnswer({
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // The first go, once it turned out to be a slip.
   const [first, setFirst] = useState<{ typed: string; slip: Slip } | null>(null);
-  // Until one is typed right, how a block is typed is said under every field.
-  const [learning] = useState(() => wantsHangul(accepted) && !hasTypedKorean());
+  const [hint] = useState(() => (wantsHangul(accepted) ? typingHint(accepted) : null));
   // Check was pressed with nothing to check.
   const [nudged, setNudged] = useState(false);
   const [silent, setSilent] = useState(false);
@@ -90,7 +89,11 @@ export function TypedAnswer({
       : "written-row written-text text-center",
   });
 
-  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    input.current?.focus();
+    // The answer, played after a miss, is not for the next question.
+    return stopAudio;
+  }, []);
 
   // On a small phone a long answer and its correction do not fit above the
   // Dock at once, and the correction is what to see.
@@ -134,7 +137,8 @@ export function TypedAnswer({
       // gives up. Say which button that is and leave the question open.
       setNudged(true);
     } else if (isCorrect(value, accepted)) {
-      if (learning) typedKorean();
+      if (hint) haveTyped("Korean");
+      if (needsShift(value)) haveTyped("Shift");
       close(first ? "fixed" : "right");
       return;
     } else if (slip) {
@@ -150,7 +154,11 @@ export function TypedAnswer({
   const help = nudged ? (
     <>Type an answer first, or choose &ldquo;I don&rsquo;t know&rdquo;.</>
   ) : (
-    first && SLIPS[first.slip]
+    first && (
+      <Mixed>
+        {`Nearly. ${first.slip === "doubled" ? howToShift(doubledIn(first.typed, accepted)!) : SLIPS[first.slip]}`}
+      </Mixed>
+    )
   );
   const shown: Shown | null = outcome && { outcome, typed, accepted, words, prompt, english };
   // Under the button there is always room on a computer, and on a phone where
@@ -201,9 +209,9 @@ export function TypedAnswer({
               <p aria-hidden="true" className={`min-h-9 pt-2 ${help ? "font-medium" : "text-sm text-quiet"}`}>
                 {help || <Mixed>{label}</Mixed>}
               </p>
-              {learning && keys && (
+              {hint && keys && (
                 <p className={`-mt-2 pb-2 text-sm ${help ? "invisible" : ""}`}>
-                  <Mixed>{howToType(accepted)}</Mixed>
+                  <Mixed>{hint}</Mixed>
                 </p>
               )}
               {!touch && keys}
@@ -292,15 +300,25 @@ function BelowTheButton({
 }
 
 /** What is off, never where: the second go is still theirs. */
-const SLIPS: Record<Slip, string> = {
-  missing: "Nearly. One letter is missing.",
-  extra: "Nearly. There is one letter too many.",
-  moved: "Nearly. One letter is in the wrong syllable.",
-  spacing: "Nearly. Check the spacing.",
+const SLIPS: Record<Exclude<Slip, "doubled">, string> = {
+  missing: "One letter is missing.",
+  extra: "There is one letter too many.",
+  moved: "One letter is in the wrong syllable.",
+  spacing: "Check the spacing.",
 };
 
-/** How a block is typed, by one that is not the answer. */
-function howToType(accepted: string[]): string {
+const needsShift = (text: string) => strokes(text).some(withoutShift);
+
+/**
+ * What there is to know about the keys and has not been done yet: a letter that
+ * takes Shift, where the answer has one, and before that how a block is typed.
+ * Said by an example that is not in the answer, until one is typed right.
+ */
+function typingHint(accepted: string[]): string | null {
+  if (needsShift(accepted[0] ?? "") && !hasTyped("Shift")) {
+    return howToShift(strokes(accepted.join("")).includes("ㄲ") ? "ㅆ" : "ㄲ");
+  }
+  if (hasTyped("Korean")) return null;
   const block = ["이", "우", "어"].find((b) => !accepted.some((a) => a.includes(b))) ?? "으";
   const [first, second] = strokes(block);
   return `Type ${first}, then ${second}, to make ${block}.`;

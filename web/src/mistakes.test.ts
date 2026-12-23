@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { acceptedForms } from "./answers.ts";
-import { explainMistake, slipOf, type Mistake, type Piece } from "./mistakes.ts";
+import { doubledIn, explainMistake, slipOf, type Mistake, type Piece } from "./mistakes.ts";
 
 /** Marks what differs with brackets: 학[셍]. A gap is an empty pair. */
 const show = (pieces: Piece[]) => pieces.map((p) => (p.same ? p.text : `[${p.text}]`)).join("");
@@ -189,4 +189,17 @@ test("in a grammar question a letter too few may be the question", () => {
   assert.equal(slipOf("가어요", ["갔어요"]), null);
   assert.equal(slipOf("머거요", ["먹어요"]), "moved");
   assert.equal(slipOf("할수있어요", ["할 수 있어요"]), "spacing");
+  assert.equal(slipOf("잇ㅅ어요", ["있어요"]), "doubled");
+});
+
+test("a doubled letter typed as two plain ones says which keys make it", () => {
+  assert.equal(slipOf("압바", ["아빠"], TAUGHT), "doubled");
+  assert.equal(slipOf("ㄱㄱ", ["ㄲ"]), "doubled");
+  assert.equal(slipOf("ㄷ덕복ㄱ이", ["떡볶이"], TAUGHT), "doubled");
+  assert.deepEqual(explainMistake("압비", ["아빠"], TAUGHT)?.reasons, ["Press Shift, then ㅂ, to make ㅃ."]);
+  assert.equal(slipOf("압비", ["아빠"], TAUGHT), null, "something else is off too");
+  // The same letters the other way round, and one that has both.
+  assert.equal(slipOf("하꾜", ["학교"], TAUGHT), null);
+  assert.equal(doubledIn("학교", ["학교"]), null);
+  assert.equal(doubledIn("학겨", ["학교"]), null);
 });

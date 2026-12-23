@@ -167,6 +167,13 @@ export const allKeys: readonly string[] = [
   ...new Set(KEY_ROWS.flat().flatMap((k) => [k.plain, k.shifted])),
 ];
 
+const SHIFTED = new Map(
+  KEY_ROWS.flat().flatMap((k): [string, string][] => (k.shifted === k.plain ? [] : [[k.shifted, k.plain]])),
+);
+
+/** The letter whose key makes this one with Shift: ㄱ for ㄲ, ㅔ for ㅖ. */
+export const withoutShift = (jamo: string): string | undefined => SHIFTED.get(jamo);
+
 const KEYS = new Map(KEY_ROWS.flat().map((k) => [k.code, k]));
 
 /** The Hangul letter at a place on the keyboard, if there is one. */
@@ -174,3 +181,18 @@ export function jamoAt(code: string, shift: boolean): string | undefined {
   const key = KEYS.get(code);
   return key && (shift ? key.shifted : key.plain);
 }
+
+/**
+ * What a screen reader calls a letter by itself: its usual name in Latin letters,
+ * since most voices skip a lone ㅂ in silence.
+ */
+const NAMES: Record<string, string> = {
+  ㄱ: "giyeok", ㄴ: "nieun", ㄷ: "digeut", ㄹ: "rieul", ㅁ: "mieum", ㅂ: "bieup", ㅅ: "siot",
+  ㅇ: "ieung", ㅈ: "jieut", ㅊ: "chieut", ㅋ: "kieuk", ㅌ: "tieut", ㅍ: "pieup", ㅎ: "hieut",
+  ㄲ: "ssang giyeok", ㄸ: "ssang digeut", ㅃ: "ssang bieup", ㅆ: "ssang siot", ㅉ: "ssang jieut",
+  ㅏ: "a", ㅑ: "ya", ㅓ: "eo", ㅕ: "yeo", ㅗ: "o", ㅛ: "yo", ㅜ: "u", ㅠ: "yu", ㅡ: "eu", ㅣ: "i",
+  ㅐ: "ae", ㅒ: "yae", ㅔ: "e", ㅖ: "ye",
+};
+
+/** The name of a letter. A whole syllable has a sound of its own and needs none. */
+export const letterName = (text: string): string => NAMES[text] ?? text;

@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { acceptedForms, spokenText } from "../answers";
 import { DONT_KNOW } from "../api";
-import { speak } from "../audio";
-import { compose } from "../hangul";
+import { speak, stopAudio } from "../audio";
+import { compose, letterName } from "../hangul";
 import { isTouchFirst } from "../koreanKeys";
 import { isSecondClick } from "../step";
 import { blocksOf, unspaced, type Cut } from "../tiles";
@@ -72,7 +72,11 @@ export function Tiles({
 
   const tileButton = (i: number) => pool.current?.querySelectorAll("button")[i];
 
-  useEffect(() => tileButton(0)?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    tileButton(0)?.focus({ preventScroll: true });
+    // The answer, played after giving up, is not for the next question.
+    return stopAudio;
+  }, []);
   useEffect(() => {
     if (full) check.current?.focus({ preventScroll: true });
   }, [full]);
@@ -128,7 +132,7 @@ export function Tiles({
           <button
             key={i}
             type="button"
-            lang="ko"
+            aria-label={cut === "letter" ? letterName(tile) : undefined}
             // Stays where it was, empty, so that no other tile moves and the
             // keyboard keeps its place.
             aria-disabled={used || undefined}
@@ -137,7 +141,7 @@ export function Tiles({
               used ? "cursor-default! border-line text-transparent" : "border-edge hover:border-ink active:bg-soft"
             }`}
           >
-            {tile}
+            <span lang="ko">{tile}</span>
           </button>
         );
       })}
@@ -173,7 +177,7 @@ export function Tiles({
                     <button
                       key={c}
                       type="button"
-                      aria-label={`Take back ${tiles[placed[last]!]}`}
+                      aria-label={`Take back ${letterName(tiles[placed[last]!]!)}`}
                       onClick={() => takeBack(last)}
                       className={`${look} border-ink hover:bg-soft`}
                     >
