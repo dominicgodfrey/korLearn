@@ -1,20 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { KEY_ROWS } from "../hangul";
+import { KEY_ROWS, letterName } from "../hangul";
 import { useTaught } from "../taught";
 import { Icon } from "./Icon";
-
-/**
- * What a screen reader calls each letter: its usual name in Latin letters,
- * since most voices skip a lone ㅂ in silence.
- */
-const NAMES: Record<string, string> = {
-  ㄱ: "giyeok", ㄴ: "nieun", ㄷ: "digeut", ㄹ: "rieul", ㅁ: "mieum", ㅂ: "bieup", ㅅ: "siot",
-  ㅇ: "ieung", ㅈ: "jieut", ㅊ: "chieut", ㅋ: "kieuk", ㅌ: "tieut", ㅍ: "pieup", ㅎ: "hieut",
-  ㄲ: "ssang giyeok", ㄸ: "ssang digeut", ㅃ: "ssang bieup", ㅆ: "ssang siot", ㅉ: "ssang jieut",
-  ㅏ: "a", ㅑ: "ya", ㅓ: "eo", ㅕ: "yeo", ㅗ: "o", ㅛ: "yo", ㅜ: "u", ㅠ: "yu", ㅡ: "eu", ㅣ: "i",
-  ㅐ: "ae", ㅒ: "yae", ㅔ: "e", ㅖ: "ye",
-};
 
 /**
  * The Korean keyboard on screen. On a computer it shows the layout and lights
@@ -81,7 +69,7 @@ export function KoreanKeyboard({
         <div key={i} data-keys className={`flex ${touch ? "gap-1" : "gap-[5px]"} ${i === 1 ? "px-[5%]" : ""}`}>
           {i === 2 && (
             <KeyButton {...shared("Shift")} name="Shift" pressed={shift} wide onPress={onShift}>
-              <Icon d="M12 4 4 12h4v7h8v-7h4z" />
+              <span className="font-sans text-sm">Shift</span>
             </KeyButton>
           )}
           {keys.map((k) => {
@@ -90,7 +78,7 @@ export function KoreanKeyboard({
               <KeyButton
                 key={k.code}
                 {...shared(k.code)}
-                name={NAMES[jamo] ?? jamo}
+                name={letterName(jamo)}
                 corner={k.letter}
                 faint={letters !== null && !letters.has(jamo)}
                 onPress={(p) => onJamo(jamo, p)}

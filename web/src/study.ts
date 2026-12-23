@@ -60,10 +60,10 @@ const isEnded = (e: unknown) => e instanceof ApiError && e.status === 409;
  */
 const unsaved = new Set<Writer>();
 window.addEventListener("pagehide", () => unsaved.forEach((w) => w.flush()));
-// What the server cannot take right now would be lost with the page, so the
+// What cannot be handed over right now would be lost with the page, so the
 // browser asks before closing it.
 window.addEventListener("beforeunload", (e) => {
-  if ([...unsaved].some((w) => w.stuck)) e.preventDefault();
+  if ([...unsaved].some((w) => w.atRisk)) e.preventDefault();
 });
 
 /** The longest a screen waits for answers on their way before it is shown. */
@@ -216,6 +216,9 @@ export function useRun<S>(
   // stopped or busy, is held and sent again until it goes through.
   const [lost, setLost] = useState<unknown>(null);
   const [waiting, setWaiting] = useState<unknown>(null);
+  // Which of the places from this screen each one is. See Snapshot.
+  const [by] = useState(() => Math.random().toString(36).slice(2));
+  const nth = useRef(0);
 
   const [writer] = useState(() => {
     const server: Server = {
@@ -238,7 +241,7 @@ export function useRun<S>(
   const go = (next: S, answer?: AnswerInput, keeps = false) => {
     setPlace(next);
     setMoved(true);
-    const snapshot = pack(next, progress(next));
+    const snapshot = { ...pack(next, progress(next)), by, n: ++nth.current };
     if (answer) writer.record(answer, snapshot);
     else writer.move(snapshot, keeps);
     track();

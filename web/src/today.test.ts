@@ -90,11 +90,11 @@ const silent = { vocab_flip: at(21), vocab_learn: at(21), grammar: at(21) };
 test("a lesson finished today is enough, and so is a review with a step", () => {
   const whole = lesson(1, { ...silent, speak: at(22), comprehension: at(22) });
   assert.equal(enoughToday([whole, lesson(2)], null, true, now), "You finished Beginning 1, Lesson\u00a01 today.");
-  const some = [lesson(1, { vocab_flip: at(22, 0) })];
+  const some = [lesson(1, { grammar: at(22, 0) })];
   assert.equal(enoughToday(some, null, true, now), null);
   assert.equal(enoughToday(some, at(21, 23), true, now), null);
   assert.equal(enoughToday(some, at(22), true, now), "You reviewed your words and finished a step today.");
-  assert.equal(enoughToday([lesson(1, { vocab_flip: at(21, 23) })], at(22), true, now), null);
+  assert.equal(enoughToday([lesson(1, { grammar: at(21, 23) })], at(22), true, now), null);
 });
 
 test("what cannot be run here keeps no lesson open, and an old lesson is not finished twice", () => {
@@ -103,6 +103,18 @@ test("what cannot be run here keeps no lesson open, and an old lesson is not fin
   assert.equal(enoughToday([read], null, false, now), "You finished Beginning 1, Lesson\u00a01 today.");
   const old = lesson(1, { ...silent, speak: at(21), comprehension: at(22) }, 2);
   assert.equal(enoughToday([old], null, true, now), null);
+});
+
+test("flashcards finish nothing, and of two lessons finished today it is the latest", () => {
+  const done = { vocab_learn: at(20), grammar: at(20), speak: at(20), comprehension: at(20) };
+  assert.equal(enoughToday([lesson(1, { ...done, vocab_flip: at(22) })], null, true, now), null);
+  assert.equal(enoughToday([lesson(1, { vocab_flip: at(22) })], at(22), true, now), null);
+  const two = [
+    lesson(1, { ...done, comprehension: at(22, 9) }),
+    lesson(2, { ...done, comprehension: at(22, 20) }),
+    lesson(3, { ...done, comprehension: at(22, 15) }),
+  ];
+  assert.equal(enoughToday(two, null, true, now), "You finished Beginning 1, Lesson\u00a02 today.");
 });
 
 test("what comes after a good place to stop", () => {

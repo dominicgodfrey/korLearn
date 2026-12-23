@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { isNotFound, type StudyMode } from "../api";
@@ -91,19 +91,45 @@ export function ModuleHeader({
 }
 
 /**
- * Under the top line, that a run was picked up part way, and the way back to
- * its beginning. It is said until the next step is taken; the button stays,
- * since wanting a fresh start is often noticed a question or two later.
+ * Under the top line, that a run was picked up part way, and the way back to its
+ * beginning. Both are there until the next step is taken. Starting over cannot be
+ * undone, so it is asked once more, in the same line.
  */
 function PickedUpNote({ run }: { run: PickedUp }) {
-  if (!run.resumed) return null;
+  const [asking, setAsking] = useState(false);
+  // Pressed from the keyboard, which needs to be put somewhere as the buttons change.
+  const byKey = useRef(false);
+  if (!run.resumed || run.moved) return null;
+  const ask = (next: boolean) => (e: MouseEvent) => {
+    if (isSecondClick(e)) return;
+    byKey.current = e.detail === 0;
+    setAsking(next);
+  };
+  const button = (name: string, onClick: (e: MouseEvent) => void, lands = false) => (
+    <button
+      key={name + asking}
+      ref={lands ? (el) => void (byKey.current && el?.focus()) : undefined}
+      type="button"
+      // A press leaves focus in the question, for whoever stays with it.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className={quietButton}
+    >
+      {name}
+    </button>
+  );
   return (
-    <p className="flex flex-wrap items-center justify-center gap-x-3 text-sm text-quiet">
-      {!run.moved && <span role="status">Picking up where you left off</span>}
-      <button type="button" onClick={run.startOver} className={quietButton}>
-        Start over
-      </button>
-    </p>
+    <div className="flex flex-wrap items-center justify-center gap-x-3 text-sm text-quiet">
+      <span role="status">{asking ? "Back to the start?" : "Picking up where you left off"}</span>
+      {asking ? (
+        <>
+          {button("Start over", (e) => !isSecondClick(e) && run.startOver())}
+          {button("Stay here", ask(false), true)}
+        </>
+      ) : (
+        button("Start over", ask(true), true)
+      )}
+    </div>
   );
 }
 
