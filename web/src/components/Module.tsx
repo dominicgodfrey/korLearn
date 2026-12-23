@@ -24,7 +24,7 @@ import {
   Sitting,
   Stage,
 } from "./Page";
-import { Icon, PLAY } from "./Icon";
+import { CROSS, Icon, PLAY } from "./Icon";
 
 /** The header every study module shares: where you are, and a way out. */
 export function ModuleHeader({
@@ -70,7 +70,7 @@ export function ModuleHeader({
           aria-label="Leave"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-soft"
         >
-          <Icon d="m6 6 12 12M18 6 6 18" />
+          <Icon d={CROSS} />
         </Link>
         {/* The count beside it says the same thing in words. */}
         <div aria-hidden="true" className="h-[3px] grow overflow-hidden rounded-full bg-line">
@@ -95,7 +95,7 @@ export function ModuleHeader({
  * its beginning. It is said until the next step is taken; the button stays,
  * since wanting a fresh start is often noticed a question or two later.
  */
-export function PickedUpNote({ run }: { run: PickedUp }) {
+function PickedUpNote({ run }: { run: PickedUp }) {
   if (!run.resumed) return null;
   return (
     <p className="flex flex-wrap items-center justify-center gap-x-3 text-sm text-quiet">

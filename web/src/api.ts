@@ -3,17 +3,14 @@
 // a build step to maintain for a handful of shapes.
 
 /** Every study module there can be. Their order in a lesson is in modules.ts. */
-export const STUDY_MODES = [
-  "listen",
-  "vocab_flip",
-  "vocab_learn",
-  "grammar",
-  "speak",
-  "comprehension",
-  "conversation",
-] as const;
-
-export type StudyMode = (typeof STUDY_MODES)[number];
+export type StudyMode =
+  | "listen"
+  | "vocab_flip"
+  | "vocab_learn"
+  | "grammar"
+  | "speak"
+  | "comprehension"
+  | "conversation";
 
 /** Every session mode: the chapter modules, plus practice and review, which span chapters. */
 export type SessionMode = StudyMode | "skill_practice" | "review";
@@ -25,7 +22,6 @@ export interface Chapter {
   position: number;
   title: string;
   deadlineAt: string | null;
-  vocabCount: number;
   counts: ChapterCounts;
   progress: ModuleProgress[];
 }

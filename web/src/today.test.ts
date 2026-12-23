@@ -73,7 +73,6 @@ function lesson(id: number, finished: Partial<Record<StudyMode, string>> = {}, s
     position: id,
     title: `Lesson ${id}`,
     deadlineAt: null,
-    vocabCount: 5,
     counts: { byEar: 0, vocab: 5, grammar: 2, exercises: 4, passages: 1 },
     progress: MODULES.map(({ mode }) => ({
       mode,

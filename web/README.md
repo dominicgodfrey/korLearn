@@ -148,7 +148,7 @@ typed right by itself, which is also what lets it into spaced review.
 typed is another word that has been taught ("사 means four."), that it is the word
 as it sounds ("It's spelled 학생."), and only then which letter is off. The second
 rests on `sounds.ts`, the pronunciation rules that always hold. Where a spelling
-does not say how it is read, as in 맛없다, it gives no answer and the letters are
+does not say how it is read, as in 맛없다, 서울역 or 담다, it gives no answer and the letters are
 compared instead. "한국어 is said [___]" asks for the sound itself, so without
 `words` an answer that is written as it sounds is never taken for a spelling.
 
@@ -172,6 +172,10 @@ played and translated, with what was written and one reason under it.
 `particleReason` in `sentence.ts` is the only place that explains a particle, and
 it would rather say nothing than guess. Any other answer is lined up letter by
 letter with what was written. After a miss the answer plays by itself.
+
+A miss on "단어 is said [___]" gets its rule from `soundReason`: `sounds.ts` says what
+changed on the way from the spelling to the sound, and only when that is one thing
+and the lesson's own answer agrees.
 
 The server's `-prewarm` fills blanks the same way, so `fillIn`, `spokenText` and
 `spokenReference` each have a twin in `cmd/korlearn/main.go` to keep in step.
@@ -235,8 +239,9 @@ one with its own shape, as Learn has.
   changed since, it drops what is gone and adds what is new at the end.
 - A review also keeps the words it has already asked, though they are no longer
   due, so it is picked up with `/api/review?words=`.
-- Change the shape of a place and raise `VERSION` in `place.ts`; runs saved
-  before then start fresh.
+- When the shape of a place changes, either its restore function still reads the
+  old one, as `restoreLadder` does, or `VERSION` in `place.ts` is raised and runs
+  saved before then start fresh.
 - Only the newest session of a module is offered, and only within two weeks of
   its last answer. "Start over" clears the place and leaves the session open:
   its answers count toward skills and weak spots, but part of a run gets no

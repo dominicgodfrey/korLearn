@@ -26,7 +26,7 @@ import { quietButton } from "./Page";
 export type Field = HTMLInputElement | HTMLTextAreaElement;
 
 /** The parts of a written answer, for the screen to set out. */
-export interface WrittenAnswer {
+interface WrittenAnswer {
   field: ReactNode;
   /** Our keyboard, or nothing while it is off or put away. */
   keys: ReactNode;

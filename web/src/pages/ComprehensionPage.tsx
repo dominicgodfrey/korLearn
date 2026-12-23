@@ -5,7 +5,7 @@ import { useParams } from "react-router";
 import { isBlank, isReference, listed, spokenPassage, spokenReference, wantsHangul } from "../answers";
 import { api, DONT_KNOW, type Passage, type PassageQuestion, type Rubric } from "../api";
 import { speak, stopAudio } from "../audio";
-import { Icon } from "../components/Icon";
+import { CHECK, CROSS, Icon } from "../components/Icon";
 import { DontKnowButton, useKoreanField, type Field } from "../components/KoreanField";
 import { ModuleDone, ModuleFrame, ModuleHeader, SpeakButton } from "../components/Module";
 import { useSpeech } from "../speech";
@@ -18,7 +18,6 @@ import {
   secondaryButtonTall,
   StepButton,
 } from "../components/Page";
-import { CROSS, TICK } from "../components/Verdict";
 import { useHealth } from "../health";
 import type { Line } from "../place";
 import { isSecondClick } from "../step";
@@ -445,7 +444,7 @@ function RubricNotes({ rubric }: { rubric: Rubric }) {
 function Headline({ passed, children }: { passed: boolean; children: string }) {
   return (
     <p className={`flex items-start gap-1.5 font-medium ${passed ? "text-good" : "text-warn"}`}>
-      <Icon d={passed ? TICK : CROSS} className="mt-0.5" />
+      <Icon d={passed ? CHECK : CROSS} className="mt-0.5" />
       {children}
     </p>
   );

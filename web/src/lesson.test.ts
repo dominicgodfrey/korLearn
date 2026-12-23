@@ -24,7 +24,6 @@ function lesson(id: number, finished: StudyMode[] = [], counts = {}): Chapter {
     position: id,
     title: `Lesson ${id}`,
     deadlineAt: null,
-    vocabCount: 5,
     counts: { byEar: 0, vocab: 5, grammar: 2, exercises: 4, passages: 1, ...counts },
     progress: modes.map((mode) => {
       const at = finished.indexOf(mode);

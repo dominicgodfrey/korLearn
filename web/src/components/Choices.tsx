@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { normalize, spokenText } from "../answers";
 import { isSecondClick } from "../step";
-import { Icon } from "./Icon";
+import { CHECK, CROSS, Icon } from "./Icon";
 import { SpeakButton } from "./Module";
 import { BigKorean, Dock, Stage, StepButton } from "./Page";
-import { CROSS, TICK } from "./Verdict";
 
 /** How long a right answer is seen before the next question. */
 const BEAT_MS = 450;
@@ -103,7 +102,7 @@ export function Choices({
                   {i + 1}
                 </span>
                 <span className="grow">{option}</span>
-                {marked && <Icon d={correct ? TICK : CROSS} />}
+                {marked && <Icon d={correct ? CHECK : CROSS} />}
               </button>
             );
           })}

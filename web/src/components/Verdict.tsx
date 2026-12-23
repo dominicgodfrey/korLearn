@@ -4,7 +4,7 @@ import { isCorrect, normalize, shownAnswer, spokenAnswer, spokenText, wantsHangu
 import { explainMistake, type Piece, type TaughtWord } from "../mistakes";
 import { fillIn, particleReason, soundReason, type Filled } from "../sentence";
 import { langOf } from "../study";
-import { Icon } from "./Icon";
+import { CHECK, Icon } from "./Icon";
 import { SpeakButton } from "./Module";
 import { Mixed } from "./Page";
 
@@ -15,7 +15,7 @@ import { Mixed } from "./Page";
 export type Outcome = "right" | "fixed" | "wrong" | "unknown";
 
 /** How a missed answer is introduced: only a guess can be "not quite". */
-export function missLead(outcome: Outcome): string {
+function missLead(outcome: Outcome): string {
   return outcome === "unknown" ? "The answer is " : "Not quite. The answer is ";
 }
 
@@ -113,7 +113,7 @@ export function Verdict(shown: Shown) {
 function Passed({ outcome }: { outcome: Outcome }) {
   return (
     <span className="flex items-center gap-1.5 text-good">
-      <Icon d={TICK} />
+      <Icon d={CHECK} />
       {PASSED[outcome]}
     </span>
   );
@@ -237,9 +237,6 @@ const PASSED: Partial<Record<Outcome, string>> = {
   right: "Correct",
   fixed: "Right on the second try",
 };
-
-export const TICK = "m5 12.5 4.5 4.5L19 7.5";
-export const CROSS = "m7 7 10 10M17 7 7 17";
 
 interface RowProps {
   name: string;

@@ -6,7 +6,7 @@ import { api, type Skill, type SkillMap } from "../api";
 import { practiceCards } from "../place";
 import { chainOf, factText, rowText, triesText } from "../skillUi";
 import { findRun } from "../study";
-import { Icon } from "./Icon";
+import { DOWN, Icon } from "./Icon";
 import { useSpeech } from "../speech";
 import { mainButton, Mixed } from "./Page";
 
@@ -76,7 +76,7 @@ export function SkillList({
                   </span>
                 )}
               </span>
-              <Icon d="M6 9l6 6 6-6" className={`text-quiet transition-transform ${isOpen ? "rotate-180" : ""}`} />
+              <Icon d={DOWN} className={`text-quiet transition-transform ${isOpen ? "rotate-180" : ""}`} />
             </button>
             <div id={`${id}-${s.id}`} hidden={!isOpen}>
               {isOpen && <Detail skill={s} map={map} gap={gaps} />}

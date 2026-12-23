@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { sentences, titleParts } from "./explain.ts";
+import { sentences, patternParts } from "./explain.ts";
 
 test("an explanation is split where its sentences end", () => {
   assert.deepEqual(
@@ -25,23 +25,23 @@ test("nothing is lost", () => {
 });
 
 test("the Korean of a title is told from the words around it", () => {
-  assert.deepEqual(titleParts("Y-vowels: ㅑ ㅕ ㅛ ㅠ"), {
+  assert.deepEqual(patternParts("Y-vowels: ㅑ ㅕ ㅛ ㅠ"), {
     name: "Y-vowels",
     korean: "ㅑ ㅕ ㅛ ㅠ",
     meaning: "",
   });
-  assert.deepEqual(titleParts("N1은/는 N2이에요/예요"), {
+  assert.deepEqual(patternParts("N1은/는 N2이에요/예요"), {
     name: "",
     korean: "N1은/는 N2이에요/예요",
     meaning: "",
   });
-  assert.deepEqual(titleParts("N도 'also'"), { name: "", korean: "N도", meaning: "'also'" });
+  assert.deepEqual(patternParts("N도 'also'"), { name: "", korean: "N도", meaning: "'also'" });
   for (const words of [
     "Reading Hangul aloud",
     "The silent ㅇ at the start of a syllable",
     "Sound changes: nasalization, ㅎ and tensing",
     "Final consonants: seven sounds",
   ]) {
-    assert.deepEqual(titleParts(words), { name: words, korean: "", meaning: "" });
+    assert.deepEqual(patternParts(words), { name: words, korean: "", meaning: "" });
   }
 });

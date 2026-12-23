@@ -9,8 +9,9 @@
 import type { OpenRun, PracticeItem, PracticeStep, SessionMode, VocabItem } from "./api";
 
 /**
- * Raise this when the shape of any state below changes. A place saved by
- * another version is not guessed at: the run starts fresh.
+ * Raise this when the shape of any state below changes and what restores it can
+ * no longer read the old one. A place saved by another version is not guessed
+ * at: the run starts fresh.
  */
 const VERSION = 1;
 

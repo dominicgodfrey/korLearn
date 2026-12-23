@@ -5,7 +5,7 @@ import type { Exercise } from "../api";
 import { mayAutoplay, speak, stopAudio } from "../audio";
 import { isSecondClick } from "../step";
 import { langOf } from "../study";
-import { Icon, PLAY } from "./Icon";
+import { CHECK, CROSS, Icon, PLAY } from "./Icon";
 import { useSpeech } from "../speech";
 import { Dock, Mixed, quietButton, Stage, StepButton } from "./Page";
 
@@ -164,8 +164,8 @@ export function Pick({
                       {i + 1}
                     </kbd>
                   )}
-                  {state === "right" && <Icon d="m5 12.5 4.5 4.5L19 7.5" className="text-good" />}
-                  {state === "wrong" && <Icon d="m6 6 12 12M18 6 6 18" className="text-bad" />}
+                  {state === "right" && <Icon d={CHECK} className="text-good" />}
+                  {state === "wrong" && <Icon d={CROSS} className="text-bad" />}
                   {playable && <Icon d={PLAY} size={16} className="text-ink" />}
                   <span className="sr-only">
                     {state === "right" ? "right answer" : state === "wrong" ? "your pick" : ""}

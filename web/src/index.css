@@ -19,7 +19,6 @@
   --bad: #a8322d;
   --bad-soft: #fcf1f0;
   --warn: #8a5a00;
-  --warn-soft: #fdf6e7;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -39,7 +38,6 @@
     --bad: #f0958f;
     --bad-soft: #251414;
     --warn: #e2b765;
-    --warn-soft: #221b0d;
   }
 }
 
@@ -67,7 +65,6 @@
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
   --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
 
   /* The Korean a screen is about. Sized to the narrower of the screen and the
      column, so four syllables fit a phone; longer text takes text-phrase. */

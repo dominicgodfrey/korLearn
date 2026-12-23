@@ -3,7 +3,7 @@ import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { isRouteErrorResponse, Link, useLocation, useRouteError } from "react-router";
 
 import { api } from "../api";
-import { titleParts } from "../explain";
+import { patternParts } from "../explain";
 import { isSecondClick, useStep } from "../step";
 
 /**
@@ -19,7 +19,7 @@ const secondaryLook = `${look} border border-edge hover:border-ink active:bg-sof
 
 /** The screen's next step, as wide as its column on a phone. */
 export const mainButton = `${primaryLook} min-h-14 w-full px-6 text-lg sm:w-80`;
-export const primaryButton = `${primaryLook} px-5`;
+const primaryButton = `${primaryLook} px-5`;
 export const secondaryButton = `${secondaryLook} px-5`;
 /** For the choice that is there but not suggested. Reads as a link. */
 export const quietButton =
@@ -108,7 +108,7 @@ export function BigKorean({ children, className = "" }: { children: string; clas
  * only in English is a heading.
  */
 export function PatternTitle({ title }: { title: string }) {
-  const { name, korean, meaning } = titleParts(title);
+  const { name, korean, meaning } = patternParts(title);
   if (!korean) {
     return (
       <span className="block text-phrase font-semibold leading-tight tracking-tight">

@@ -1,7 +1,7 @@
-import { titleParts } from "./explain.ts";
+import { patternParts } from "./explain.ts";
 import type { Finding, Skill, SkillMap, SkillMastery, SkillStatus } from "./api";
 
-export const STATUS_LABEL: Record<SkillStatus, string> = {
+const STATUS_LABEL: Record<SkillStatus, string> = {
   solid: "Going well",
   shaky: "Getting there",
   weak: "Needs work",
@@ -61,7 +61,7 @@ export function factText(s: Skill, map: SkillMap): string {
   const tries = triesText(s.mastery);
   const [first, ...others] = restingOn(s.id, map);
   if (first) {
-    const { name, korean } = titleParts(first.title);
+    const { name, korean } = patternParts(first.title);
     const more = others.length > 0 ? ` and ${others.length} more` : "";
     return `${tries[0]!.toUpperCase()}${tries.slice(1)}. It comes first because you need it for ${name || korean}${more}.`;
   }
