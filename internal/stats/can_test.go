@@ -187,12 +187,43 @@ func TestCanListsSolidPatterns(t *testing.T) {
 
 func TestCanSay(t *testing.T) {
 	f := canFixture(t)
+	f.try("vocab", "mc", 1, true, 5)
+	f.try("vocab", "mc", 2, true, 5)
+	f.try("exercise", "typed", 1, true, 5)
 	f.try("vocab", "spoken", 1, true, 0)
 	f.try("vocab", "spoken", 2, false, 0)
 	f.try("grammar_point", "spoken", 1, true, 1)
 	c := f.can()
 	wantList(t, "say", c.Say, "학생*", "N도 (point)")
-	wantList(t, "read", c.Read)
+}
+
+// Nobody else heard it, so saying it is well is not enough by itself: something
+// about the same word or pattern has to have been answered right too.
+func TestCanSayTakesMoreThanASelfMark(t *testing.T) {
+	f := canFixture(t)
+	f.try("vocab", "spoken", 1, true, 3)
+	f.try("grammar_point", "spoken", 1, true, 3)
+	f.try("vocab", "mc", 1, false, 2)
+	f.try("exercise", "typed", 1, false, 2)
+	wantList(t, "say on self-marks alone", f.can().Say)
+	f.try("exercise", "typed", 1, true, 0)
+	wantList(t, "say with an answer on the pattern", f.can().Say, "N도 (point)*")
+	f.try("vocab", "mc", 1, true, 1)
+	wantList(t, "say with one on the word", f.can().Say, "N도 (point)*", "학생")
+}
+
+// A solid pattern missed the last time is something to fix, so it is not listed
+// here until it is put right.
+func TestCanLeavesOutAPatternMissedLastTime(t *testing.T) {
+	f := canFixture(t)
+	for day := 12; day > 2; day-- {
+		f.try("exercise", "typed", 1, true, day)
+	}
+	wantList(t, "write", f.can().Write, "N도")
+	f.try("exercise", "typed", 1, false, 1)
+	wantList(t, "write after a miss", f.can().Write)
+	f.try("exercise", "typed", 1, true, 0)
+	wantList(t, "write once put right", f.can().Write, "N도*")
 }
 
 // Listed as what came out of your mouth, not as the entry it is filed under.

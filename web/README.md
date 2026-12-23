@@ -68,8 +68,8 @@ Today, the lessons, review, and every step listed in `modules.ts`. Conversation
 has no screen yet, so it is not listed.
 
 ```
-/                            Today: the words due, then the next step of the lesson
-/review                      those words, typed; ?short for at most eight
+/                            Today: what is due, then the next step of the lesson
+/review                      what is due, words and patterns; ?short for at most eight
 /lessons                     the lessons, by book, and how far each is done
 /progress                    what you can do now, what to fix next, days practiced
 /skills                      every pattern and word set by lesson, and why each stands where it does
@@ -189,6 +189,32 @@ In Reading, an answer that is the model answer is simply right (`isReference` in
 `answers.ts`; a list of words in any order). Everything else goes to the grader,
 or to the learner when there is none.
 
+## Exercises
+
+`Ask` puts every kind of exercise, for a lesson's patterns, practice and review
+alike, and says at which stage it was answered.
+
+What is missed in Patterns, in practice, in a review or in letters by ear joins
+the end of its run as the same item again (`Turn` and `turnAfter` in `place.ts`),
+twice at most, or once in a review. It is asked the same way, so it is a repeat of
+the same step and no score changes. `firstTries` is what the finish screen counts
+and lists.
+
+## Sentences
+
+A `sentence` is its English to be put into Korean. After a pattern's other
+exercises its sentences are put together from word tiles (`SentenceTiles`), and the
+last of them is kept for the end of the run, where it is written whole. In practice
+and review it always is.
+
+A sentence is compared by its words (`matchSentence` in `mistakes.ts`):
+punctuation is not looked at, and a slip in the spacing is right with a word about
+it. After a miss it is set beside the nearest of the accepted ones, and
+`twinReason` says why a word takes 이에요 and not 예요. It is played either way.
+
+`Tiles` and `SentenceTiles` are two lines over the same `TileForm`, which has the
+tiles, the keys, Check and the verdict.
+
 ## Learn
 
 The words come in the lesson's order, in even sets of at most eight. A set is
@@ -214,7 +240,7 @@ typed, "Hello." asks for 안녕하세요, built and then typed. The word is lear
 that. It is recorded as more tries at the same word, so it is practice on top and
 no part of the score.
 
-A tile is a syllable. In a lesson that teaches the letters, and for a word of one
+A tile is a syllable. (A sentence is built from whole words; see Sentences.) In a lesson that teaches the letters, and for a word of one
 syllable, it is a letter instead, cut as it is typed: 왜 is ㅇ, ㅗ, ㅐ, and the
 block is put together as they come in. Beside the word's own there are a few
 look-alikes that have been taught, never ones that would spell another right
@@ -248,7 +274,7 @@ one with its own shape, as Learn has.
 - A place holds ids and results, never wording. Opened in a lesson that has
   changed since, it drops what is gone and adds what is new at the end.
 - A review also keeps the words it has already asked, though they are no longer
-  due, so it is picked up with `/api/review?words=`.
+  due, so it is picked up with `/api/review?words=&exercises=`.
 - When the shape of a place changes, either its restore function still reads the
   old one, as `restoreLadder` does, or `VERSION` in `place.ts` is raised and runs
   saved before then start fresh.
@@ -260,8 +286,8 @@ one with its own shape, as Learn has.
 - Answers the server could not take are held and tried again, ever more slowly.
   Opening a run or Today sends them at once and waits for them, so it goes on
   after the last of them.
-- What was missed in a review or in letters by ear joins the end of the line as
-  the same item again (`Turn` in `place.ts`). Counts are of items, not questions.
+- What was missed joins the end of the line as the same item again (`Turn` in
+  `place.ts`). Counts are of items, not questions, so the end never moves away.
 - A closing page hands over all it has at once, in no order. Each place says which
   one it is (`by` and `n`), and the server never puts an older one over a newer.
   While the first answer waits for its session, the browser asks before closing.

@@ -1,14 +1,11 @@
 /**
  * Letters by ear: which part of a lesson's chart to hear before each question,
- * and how often a missed one comes back. The only imports are types and
+ * and what was never got right. The only imports are types and
  * hangul.ts, so `npm test` can run it as is.
  */
 import type { Figure } from "./api";
 import { lettersOf } from "./hangul.ts";
 import type { Mark, Turn } from "./place";
-
-/** How many times a missed sound comes back at the end of a run. */
-export const MOST_AGAIN = 2;
 
 interface Row {
   cells: { glyph: string }[];

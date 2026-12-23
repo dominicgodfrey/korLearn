@@ -30,6 +30,16 @@ test("practice of weak spots says why the first is first, and what follows", () 
     "This comes first, because you keep missing it and later patterns use it. Then N도 and N이/가.",
   );
   assert.match(whyThis([step("N은/는", "check")], false), /^You have not tried this yet/);
+  // Nothing in it uses the first, so nothing is said to.
+  assert.equal(
+    whyThis([step("N은/는", "weak spot"), step("N도", "missed")], false),
+    "This comes first, because you keep missing it. Then N도.",
+  );
+  assert.equal(
+    whyThis([step("N도", "missed"), step("N은/는", "check")], false),
+    "This comes first, because you missed something here last time. Then N은/는.",
+  );
+  assert.match(whyThis([step("N도", "missed")], false), /^You missed something here last time/);
 });
 
 test("a pattern gave trouble only when it was missed more than once, and more than the rest", () => {

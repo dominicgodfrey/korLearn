@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { OpenRun, PracticeItem, PracticeStep, SkillMastery, VocabItem } from "./api.ts";
+import type { OpenRun, PracticeItem, PracticeStep, ReviewItem, SkillMastery, VocabItem } from "./api.ts";
 import {
   climb,
+  firstTries,
   lineProgress,
   ladderFraction,
   ladderProgress,
@@ -18,7 +19,8 @@ import {
   restoreLine,
   restorePractice,
   reviewKey,
-  reviewWords,
+  reviewIds,
+  turnAfter,
   turnKey,
   turnsOf,
   startLadder,
@@ -321,7 +323,6 @@ const card = (itemId: number, prompt = `q${itemId}`): PracticeItem => ({
   answer: ["답"],
   payload: null,
   primary: true,
-  record: { attempts: 0, correct: 0, lastCorrect: null, lastAt: null },
 });
 const step = (skill: string, ...cards: PracticeItem[]): PracticeStep => ({
   skill,
@@ -349,29 +350,75 @@ test("a practice session keeps its plan and reads its items again", () => {
   assert.equal(got.steps[0]!.items[1]!.prompt, "new");
   assert.equal(got.steps[0]!.mastery.mastery, 0.4, "the figure it started from");
   assert.deepEqual(got.marks, [true, false]);
+  // c is the second step now, and its question says so.
+  assert.deepEqual(got.turns.map((t) => [t.item.step, t.item.item.itemId]), [[0, 1], [0, 2], [1, 4]]);
 
   assert.equal(restorePractice(saved, [[], [], []]), null);
 });
 
+test("what was missed in practice is still at the end when it is picked up", () => {
+  const steps = [step("a", card(1), card(2)), step("b", card(3))];
+  const saved: PracticePlace = stored({
+    steps: steps.map(({ items: _, ...s }) => s),
+    items: [...practiceCards(steps).map(practiceKey), "0:exercise:2:again", "1:exercise:3:again"],
+    marks: [true, false, false],
+  });
+  const got = restorePractice(saved, [[card(1), card(2)], [card(3)]])!;
+  assert.deepEqual(
+    got.turns.map((t) => turnKey(practiceKey(t.item), t.again)),
+    saved.items,
+  );
+  assert.deepEqual(got.steps.map((s) => s.items.length), [2, 1], "a question is in its step once");
+  // With a's items gone, b is the only step and its question comes back with it.
+  const less = restorePractice(saved, [[], [card(3)]])!;
+  assert.deepEqual(less.turns.map((t) => [t.item.step, t.again]), [[0, 0], [0, 1]]);
+  assert.deepEqual(less.marks, [false]);
+});
+
+test("a miss joins the end so many times, and a right answer never", () => {
+  const first = { item: "a", again: 0 };
+  assert.equal(turnAfter(first, true), undefined);
+  assert.deepEqual(turnAfter(first, false), { item: "a", again: 1 });
+  assert.deepEqual(turnAfter({ item: "a", again: 1 }, false), { item: "a", again: 2 });
+  assert.equal(turnAfter({ item: "a", again: 2 }, false), undefined);
+  assert.equal(turnAfter({ item: "a", again: 1 }, false, 1), undefined);
+});
+
+test("a score is of first tries, whatever came back and whatever asks nothing", () => {
+  const turns = [["read", 0], ["a", 0], ["b", 0], ["a", 1], ["c", 0]].map(([item, again]) => ({ item, again: again as number }));
+  assert.deepEqual(firstTries(turns, [null, false, true, true]), [
+    { item: "a", right: false },
+    { item: "b", right: true },
+  ]);
+});
+
 test("a review comes back with the missed words still at the end", () => {
-  const word = (id: number) => ({ id }) as VocabItem;
-  const idOf = (w: VocabItem) => w.id;
+  const word = (id: number): ReviewItem => ({ word: { id } as VocabItem });
+  const pattern = (id: number) => ({ exercise: card(id) }) as ReviewItem;
+  const keyOf = (t: { item: ReviewItem; again: number }) => turnKey(reviewKey(t.item), t.again);
   // 5 and 6 were missed, and 5 has been asked again.
   const saved: ReviewPlace = stored({
     short: false,
     items: [5, 7, 6, "5:again", "6:again"],
     marks: [false, true, false, true],
   });
-  assert.deepEqual(reviewWords(saved), [5, 7, 6]);
+  assert.deepEqual(reviewIds(saved), { words: [5, 7, 6], exercises: [] });
 
-  const back = restoreLine(saved, turnsOf(saved, [5, 7, 6].map(word), idOf), reviewKey)!;
-  assert.deepEqual(back.items.map(reviewKey), saved.items);
+  const back = restoreLine(saved, turnsOf(saved, [5, 7, 6].map(word), reviewKey), keyOf)!;
+  assert.deepEqual(back.items.map(keyOf), saved.items);
   assert.deepEqual(back.marks, saved.marks);
 
   // 5 has left its lesson: both times it was asked go with it.
-  const less = restoreLine(saved, turnsOf(saved, [7, 6].map(word), idOf), reviewKey)!;
-  assert.deepEqual(less.items.map(reviewKey), [7, 6, "6:again"]);
+  const less = restoreLine(saved, turnsOf(saved, [7, 6].map(word), reviewKey), keyOf)!;
+  assert.deepEqual(less.items.map(keyOf), [7, 6, "6:again"]);
   assert.deepEqual(less.marks, [true, false]);
+
+  // A word and an exercise of the same id are two things.
+  const mixed: ReviewPlace = stored({ short: true, items: ["exercise:5", 5, "exercise:5:again"], marks: [false, true] });
+  assert.deepEqual(reviewIds(mixed), { words: [5], exercises: [5] });
+  const both = restoreLine(mixed, turnsOf(mixed, [word(5), pattern(5)], reviewKey), keyOf)!;
+  assert.deepEqual(both.items.map(keyOf), mixed.items);
+  assert.deepEqual(reviewIds({} as ReviewPlace), { words: [], exercises: [] });
 });
 
 test("a line counts things, so one that comes back holds the count and not the end", () => {

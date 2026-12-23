@@ -328,16 +328,11 @@ func TestSkillsCountBothStepsOfAWord(t *testing.T) {
 	}
 	var items []store.SkillItem
 	get(t, srv, "/api/skills/go/items", &items)
-	var plan Practice
-	get(t, srv, "/api/practice?skill=go", &plan)
-	if len(items) != 1 || len(plan.Steps) == 0 {
-		t.Fatalf("items = %+v, plan = %+v", items, plan)
+	if len(items) != 1 {
+		t.Fatalf("items = %+v", items)
 	}
-	last := plan.Steps[len(plan.Steps)-1]
-	for where, r := range map[string]store.ItemRecord{"skill page": items[0].Record, "practice": last.Items[0].Record} {
-		if r.Attempts != 2 || r.Correct != 1 || r.LastCorrect == nil || *r.LastCorrect || r.LastAt == nil {
-			t.Errorf("%s: record = %+v, want 1 of 2 and last missed", where, r)
-		}
+	if r := items[0].Record; r.Attempts != 2 || r.Correct != 1 || r.LastCorrect == nil || *r.LastCorrect || r.LastAt == nil {
+		t.Errorf("record = %+v, want 1 of 2 and last missed", r)
 	}
 }
 
@@ -486,5 +481,90 @@ func TestDiagnosisOnlyNamesWhatCanBePractised(t *testing.T) {
 	load(top)
 	if got := found(); !slices.Equal(got, []string{"top"}) {
 		t.Errorf("findings with nothing to drill for base = %v, want top", got)
+	}
+}
+
+// One miss among many right answers rates no pattern weak, and is still what to
+// go back to: Progress names it, practice opens on it, and a session without a
+// miss puts it right.
+func TestAMissIsWorthFixingUntilItIsPutRight(t *testing.T) {
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	l := seed.Lesson{SchemaVersion: seed.SchemaVersion, Book: "B", LessonNo: 1, Position: 1, Title: "T", Intro: "I"}
+	var list []skills.Skill
+	for _, id := range []string{"a", "b", "c"} {
+		list = append(list, skills.Skill{ID: id, Kind: skills.KindGrammar, Title: id, Book: "B", Lesson: 1})
+		for i := range 6 {
+			l.Exercises = append(l.Exercises, seed.Exercise{Kind: seed.KindFillBlank, Skills: []string{id},
+				Prompt: fmt.Sprint(id, i, " ___"), Answer: []string{"가"}})
+		}
+	}
+	g, err := skills.Resolve([]seed.Lesson{l}, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := db.LoadLessons(ctx, []seed.Lesson{l}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.LoadSkills(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(New(db, nil, nil).Routes())
+	defer srv.Close()
+
+	// Six exercises each, in the order they are numbered: a is 1 to 6.
+	run := func(mode string, wrong ...int) {
+		t.Helper()
+		var s struct{ ID int64 }
+		chapter := "1"
+		if mode == store.ModeSkillPractice {
+			chapter = "null"
+		}
+		post(t, srv, "/api/sessions", fmt.Sprintf(`{"chapterId":%s,"mode":%q}`, chapter, mode), &s)
+		for id := 1; id <= 18; id++ {
+			ok := !slices.Contains(wrong, id)
+			post(t, srv, "/api/attempts", fmt.Sprintf(`{"sessionId":%d,"itemType":"exercise","itemId":%d,"stage":"typed","correct":%t,"originalCorrect":%t,"userAnswer":"x","elapsedMs":0}`, s.ID, id, ok, ok), nil)
+			if !ok {
+				// Got right when it came back in the same run: still a miss.
+				post(t, srv, "/api/attempts", fmt.Sprintf(`{"sessionId":%d,"itemType":"exercise","itemId":%d,"stage":"typed","correct":true,"originalCorrect":true,"userAnswer":"x","elapsedMs":0}`, s.ID, id), nil)
+			}
+		}
+	}
+	// What Progress lists, and what practice is made of: the two agree.
+	toFix := func() []string {
+		t.Helper()
+		var m SkillMap
+		get(t, srv, "/api/skills", &m)
+		listed := []string{}
+		for _, f := range m.Diagnosis {
+			listed = append(listed, f.Skill.Skill)
+		}
+		var p Practice
+		get(t, srv, "/api/practice", &p)
+		drilled := []string{}
+		for _, st := range p.Steps {
+			drilled = append(drilled, st.Skill)
+		}
+		if !slices.Equal(listed, drilled) {
+			t.Errorf("Progress lists %v and practice drills %v", listed, drilled)
+		}
+		return listed
+	}
+	run(store.ModeGrammar, 3, 13, 14)
+	if got := toFix(); !slices.Equal(got, []string{"c", "a"}) {
+		t.Errorf("after missing one of a and two of c: %v, want c and then a", got)
+	}
+	var p Practice
+	get(t, srv, "/api/practice", &p)
+	if first := p.Steps[1].Items[0]; first.ItemID != 3 || p.Steps[1].Reason != skills.ReasonMissed {
+		t.Errorf("a is practiced for %q from exercise %d, want the one missed first", p.Steps[1].Reason, first.ItemID)
+	}
+	run(store.ModeSkillPractice)
+	if got := toFix(); len(got) != 0 {
+		t.Errorf("after a session with no miss: %v, want nothing", got)
 	}
 }

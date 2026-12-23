@@ -252,7 +252,7 @@ func TestAutoPlanOrdersRootBeforeFollowUps(t *testing.T) {
 	as = append(as, attempts(itemEodo, false, false, false)...)
 	as = append(as, attempts(itemPast, false, false, false)...)
 	est := Mastery(as, testTags, now)
-	steps := AutoPlan(g, est, Diagnose(g, est), 3)
+	steps := AutoPlan(g, Diagnose(g, est), 3)
 	var got []string
 	for _, s := range steps {
 		got = append(got, s.Skill+":"+s.Reason)
@@ -443,5 +443,77 @@ func TestEmptySkillsAreNeverSuggested(t *testing.T) {
 	}
 	if !slices.Equal(steps, []string{"p3", "top"}) {
 		t.Errorf("plan = %v", steps)
+	}
+}
+
+func TestUnmended(t *testing.T) {
+	first, second := ItemRef{"exercise", 1}, ItemRef{"exercise", 2}
+	tags := map[ItemRef][]string{first: {"a"}, second: {"a", "b"}}
+	try := func(session int64, r ItemRef, ok bool, daysAgo int) Attempt {
+		return Attempt{Session: session, ItemType: r.Type, ItemID: r.ID, Stage: "typed", Correct: ok, At: now.AddDate(0, 0, -daysAgo)}
+	}
+	spoken := try(2, first, false, 0)
+	spoken.Stage = "spoken"
+	for _, c := range []struct {
+		name     string
+		attempts []Attempt
+		want     bool
+	}{
+		{"all right", []Attempt{try(1, first, true, 0), try(1, second, true, 0)}, false},
+		{"one missed among others", []Attempt{try(1, first, false, 0), try(1, second, true, 0)}, true},
+		{"put right in a later session, by another item", []Attempt{try(1, first, false, 1), try(2, second, true, 0)}, false},
+		{"missed again", []Attempt{try(1, first, false, 2), try(2, first, true, 1), try(3, second, false, 0)}, true},
+		{"long ago", []Attempt{try(1, first, false, 40)}, false},
+		{"only how it sounded", []Attempt{try(1, first, true, 1), spoken}, false},
+	} {
+		est := Mastery(c.attempts, tags, now)
+		if est["a"].Unmended != c.want {
+			t.Errorf("%s: unmended = %t, want %t", c.name, est["a"].Unmended, c.want)
+		}
+		if est["b"].Unmended {
+			t.Errorf("%s: b is blamed for a miss at what is there to test a", c.name)
+		}
+	}
+}
+
+// A miss not yet put right is named on its own, unless a finding covers it: a
+// root is there already, and so is a weak skill under one. A set of words never
+// is, since its words come back one by one.
+func TestDiagnoseNamesMissesNotYetPutRight(t *testing.T) {
+	g := FromStored([]Skill{
+		{ID: "root", Kind: KindGrammar}, {ID: "under", Kind: KindGrammar, Requires: []string{"root"}},
+		{ID: "slip", Kind: KindGrammar}, {ID: "words", Kind: KindVocab}, {ID: "fine", Kind: KindGrammar},
+	}, nil)
+	est := map[string]Estimate{
+		"root":  {Skill: "root", Status: StatusWeak, Mastery: 0.3, Attempts: 6, Misses: 4, Unmended: true},
+		"under": {Skill: "under", Status: StatusWeak, Mastery: 0.4, Attempts: 6, Misses: 3, Unmended: true},
+		"slip":  {Skill: "slip", Status: StatusSolid, Mastery: 0.85, Attempts: 12, Misses: 1, Unmended: true},
+		"words": {Skill: "words", Status: StatusSolid, Mastery: 0.9, Attempts: 20, Misses: 1, Unmended: true},
+		"fine":  {Skill: "fine", Status: StatusSolid, Mastery: 0.9, Attempts: 9},
+	}
+	fs := Diagnose(g, est)
+	var found, steps []string
+	for _, f := range fs {
+		found = append(found, f.Kind+" "+f.Skill.Skill)
+	}
+	if !slices.Equal(found, []string{"root root", "missed slip"}) {
+		t.Errorf("findings = %v", found)
+	}
+	for _, s := range AutoPlan(g, fs, 3) {
+		steps = append(steps, s.Reason+" "+s.Skill)
+	}
+	if !slices.Equal(steps, []string{"weak spot root", "missed slip", "follow-up under"}) {
+		t.Errorf("plan = %v", steps)
+	}
+}
+
+// Practice opens on what Progress puts first. A guess at what might be under it
+// comes after, though the map teaches it before.
+func TestAutoPlanOpensOnTheFirstFinding(t *testing.T) {
+	g := FromStored([]Skill{{ID: "untried"}, {ID: "weak", Requires: []string{"untried"}}}, nil)
+	fs := Diagnose(g, map[string]Estimate{"weak": {Skill: "weak", Status: StatusWeak, Mastery: 0.3, Attempts: 6, Misses: 4}})
+	steps := AutoPlan(g, fs, 3)
+	if len(steps) != 2 || steps[0].Skill != "weak" || steps[1].Reason != ReasonProbe {
+		t.Errorf("plan = %+v, want weak and then a check of what it needs", steps)
 	}
 }

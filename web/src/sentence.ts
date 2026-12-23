@@ -20,6 +20,13 @@ export interface Filled {
   korean: string;
 }
 
+/**
+ * A sentence in words, without its punctuation: how it is cut into tiles, and all
+ * that is compared of it. SentenceWords in internal/seed cuts it the same way.
+ */
+export const wordsOf = (sentence: string): string[] =>
+  sentence.normalize("NFC").split(/[\s.,!?]+/).filter(Boolean);
+
 const BLANK = /_{2,}/g;
 const NOTE = /\([^()]*\)/g;
 
@@ -101,6 +108,9 @@ export function particleReason(prompt: string, accepted: string[], typed: string
   return other ? `This blank takes ${pair.join("/")}. ${why}` : why;
 }
 
+/** A prompt as it is shown. A lesson's file tells listening questions apart by a number, which says nothing here. */
+export const asAsked = (prompt: string) => prompt.replace(/^Listen #\d+:/, "Listen:");
+
 /** "단어 is said [___]": asks for a word as it sounds. */
 const SOUND_ASKED = /^([가-힣 ]+) is said \[_+\]/;
 
@@ -124,4 +134,26 @@ export function soundReason(prompt: string, accepted: string[], typed: string): 
       ),
     );
   return elsewhere ? null : soundRule(word);
+}
+
+/**
+ * Why a word of a sentence takes its particle in that spelling, where the other
+ * one was written: "학생 ends in a consonant (ㅇ), so 이에요." Null unless that is
+ * all there is between the two sentences.
+ */
+export function twinReason(typed: string, answer: string): string | null {
+  const [got, want] = [wordsOf(typed), wordsOf(answer)];
+  if (want.length < 2 || got.length !== want.length) return null;
+  const reasons = want.flatMap((word, i) => {
+    const was = got[i]!;
+    if (was === word) return [];
+    for (const pair of PAIRS) {
+      const own = pair.find((p) => word.endsWith(p));
+      const noun = own && word.slice(0, -own.length);
+      const other = pair.find((p) => p !== own)!;
+      if (own && was === noun + other) return [particleReason(`${noun}___`, [own], other)];
+    }
+    return [null];
+  });
+  return reasons.length > 0 && !reasons.includes(null) ? reasons.join(" ") : null;
 }

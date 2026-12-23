@@ -72,13 +72,15 @@ export function factText(s: Skill, map: SkillMap): string {
 
 /**
  * What is worth fixing, first things first: the weak skills with nothing weak
- * under them. The diagnosis also names untried skills that might be the cause;
- * those are not gaps, and practice for the gap above them checks them anyway.
+ * under them, and the patterns with a miss not yet put right. The order is the
+ * diagnosis's own, which is the one practice goes by too. The diagnosis also names
+ * untried skills that might be the cause; those are not gaps, and practice checks
+ * them after the gaps.
  */
 export function gaps({ skills, diagnosis }: SkillMap): Skill[] {
   const byId = new Map(skills.map((s) => [s.id, s]));
   return diagnosis
-    .filter((f) => f.kind === "root")
+    .filter((f) => f.kind !== "probe")
     .map((f) => byId.get(f.skill.skill))
     .filter((s): s is Skill => s !== undefined);
 }
@@ -99,14 +101,14 @@ export interface Chain {
 export function chainOf(skill: Skill, { skills, diagnosis }: SkillMap): Chain {
   const byId = new Map(skills.map((s) => [s.id, s]));
   const restsOn = skill.requires.map((id) => byId.get(id)).filter((s): s is Skill => s !== undefined);
-  const isRoot = (f: Finding) => f.kind === "root" && f.skill.skill === skill.id;
+  const isGap = (f: Finding) => f.kind !== "probe" && f.skill.skill === skill.id;
   const cause = diagnosis.find((f) => f.kind === "root" && f.explains.includes(skill.id));
   let start: string | null = null;
   if (cause) {
     start = cause.skill.skill;
     const under = byId.get(start);
     if (under && !restsOn.includes(under)) restsOn.unshift(under);
-  } else if (diagnosis.some(isRoot) || skill.mastery.status === "weak") {
+  } else if (diagnosis.some(isGap) || skill.mastery.status === "weak") {
     start = skill.id;
   }
   // Those in trouble first: they are why this one matters.

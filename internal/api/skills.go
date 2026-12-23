@@ -28,13 +28,14 @@ type SkillMap struct {
 // Like the rest of the stats, nothing is cached or stored: it is a pure
 // function of the attempts table, and at single-user scale that is cheap.
 func (s *Server) skillMap(ctx context.Context, now time.Time) (SkillMap, error) {
-	m, _, _, err := s.skillState(ctx, now)
+	m, _, _, err := s.skillState(ctx, now, true)
 	return m, err
 }
 
 // skillState is skillMap plus the graph and estimates it was built from, for
-// the endpoints that plan on top of them.
-func (s *Server) skillState(ctx context.Context, now time.Time) (SkillMap, *skills.Graph, map[string]skills.Estimate, error) {
+// the endpoints that plan on top of them. Without audio, a skill only heard is
+// one with nothing to practice.
+func (s *Server) skillState(ctx context.Context, now time.Time, audio bool) (SkillMap, *skills.Graph, map[string]skills.Estimate, error) {
 	rows, err := s.db.Skills(ctx)
 	if err != nil {
 		return SkillMap{}, nil, nil, err
@@ -62,7 +63,7 @@ func (s *Server) skillState(ctx context.Context, now time.Time) (SkillMap, *skil
 		out.Skills[i] = SkillView{SkillRow: r, Mastery: e}
 	}
 	g := skills.FromStored(list, pos)
-	drillable, err := s.db.DrillableSkills(ctx)
+	drillable, err := s.db.DrillableSkills(ctx, audio)
 	if err != nil {
 		return SkillMap{}, nil, nil, err
 	}
@@ -143,7 +144,11 @@ const (
 // practice plans a session. ?skill= drills toward one skill, prerequisites
 // first; without it, the session is built from the diagnosis.
 func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
-	m, g, est, err := s.skillState(r.Context(), time.Now().UTC())
+	// ?audio=0 is a browser with no way to play Korean. A listening drill there
+	// is a blank with no clue, so it must not use up a place in the session.
+	audio := r.URL.Query().Get("audio") != "0"
+
+	m, g, est, err := s.skillState(r.Context(), time.Now().UTC(), audio)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not build skill map", err)
 		return
@@ -156,17 +161,18 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 		}
 		steps = skills.PlanFor(g, est, target)
 	} else {
-		steps = skills.AutoPlan(g, est, m.Diagnosis, 3)
+		steps = skills.AutoPlan(g, m.Diagnosis, 3)
+	}
+	records, err := s.db.ItemRecords(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read how items have gone", err)
+		return
 	}
 
 	out := Practice{Steps: []PracticeStep{}}
 	isFocus := func(st skills.Step) bool {
-		return st.Reason == skills.ReasonTarget || st.Reason == skills.ReasonRoot
+		return st.Reason == skills.ReasonTarget || st.Reason == skills.ReasonRoot || st.Reason == skills.ReasonMissed
 	}
-
-	// ?audio=0 is a browser with no way to play Korean. A listening drill there
-	// is a blank with no clue, so it must not use up a place in the session.
-	audio := r.URL.Query().Get("audio") != "0"
 
 	// Items are chosen in two passes, though the steps keep their order. The
 	// skills a session is for choose first: foundations share whatever is
@@ -183,11 +189,11 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		items = slices.DeleteFunc(items, func(p store.PracticeItem) bool {
-			return used[skills.ItemRef{Type: p.ItemType, ID: p.ItemID}] || (!audio && isListening(p))
+			return used[p.Ref()] || (!audio && isListening(p))
 		})
-		picked[i] = pickItems(items, max(min(n, itemsMax-total), 0))
+		picked[i] = pickItems(items, records, max(min(n, itemsMax-total), 0))
 		for _, p := range picked[i] {
-			used[skills.ItemRef{Type: p.ItemType, ID: p.ItemID}] = true
+			used[p.Ref()] = true
 		}
 		total += len(picked[i])
 		return nil
@@ -270,16 +276,17 @@ func isListening(p store.PracticeItem) bool {
 // answered wrong, items never tried, and then whatever was seen longest ago.
 // Recall cards are taken only when exercises run out, since a vocab skill is
 // the only place they are the point.
-func pickItems(items []store.PracticeItem, n int) []store.PracticeItem {
+func pickItems(items []store.PracticeItem, records map[skills.ItemRef]store.ItemRecord, n int) []store.PracticeItem {
 	rank := func(p store.PracticeItem) int {
 		r := 0
 		if !p.Primary {
 			r += 100
 		}
+		record := records[p.Ref()]
 		switch {
-		case p.Record.LastCorrect != nil && !*p.Record.LastCorrect:
+		case record.LastCorrect != nil && !*record.LastCorrect:
 			r += 0
-		case p.Record.Attempts == 0:
+		case record.Attempts == 0:
 			r += 10
 		default:
 			r += 20
@@ -291,7 +298,7 @@ func pickItems(items []store.PracticeItem, n int) []store.PracticeItem {
 		if d := rank(a) - rank(b); d != 0 {
 			return d
 		}
-		return cmp.Compare(deref(a.Record.LastAt), deref(b.Record.LastAt))
+		return cmp.Compare(deref(records[a.Ref()].LastAt), deref(records[b.Ref()].LastAt))
 	})
 	if len(sorted) > n {
 		sorted = sorted[:n]

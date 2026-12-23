@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/dominicgodfrey/korLearn/internal/seed"
+	"github.com/dominicgodfrey/korLearn/internal/skills"
 	"github.com/dominicgodfrey/korLearn/internal/store"
 )
 
@@ -78,14 +81,18 @@ func TestReviewWords(t *testing.T) {
 	srv, db := newTestServer(t)
 	words := func(path string) []store.VocabItem {
 		t.Helper()
+		var questions []store.ReviewQuestion
+		if code := get(t, srv, path, &questions); code != http.StatusOK || questions == nil {
+			t.Fatalf("%s: status = %d, questions %v", path, code, questions)
+		}
 		var got []store.VocabItem
-		if code := get(t, srv, path, &got); code != http.StatusOK {
-			t.Fatalf("%s: status = %d", path, code)
+		for _, q := range questions {
+			got = append(got, *q.Word)
 		}
 		return got
 	}
 
-	if got := words("/api/review"); got == nil || len(got) != 0 {
+	if got := words("/api/review"); len(got) != 0 {
 		t.Errorf("nothing studied: %+v, want an empty list", got)
 	}
 	record(t, db,
@@ -148,10 +155,10 @@ func TestReviewIsCapped(t *testing.T) {
 	if got.Due != reviewMax+5 || got.Review != reviewMax {
 		t.Errorf("today = %+v, want %d due and %d asked", got, reviewMax+5, reviewMax)
 	}
-	var words []store.VocabItem
-	get(t, srv, "/api/review", &words)
-	if len(words) != reviewMax || words[0].Korean != l.Vocab[reviewMax+4].Korean {
-		t.Errorf("got %d words from %q, want the %d most overdue", len(words), words[0].Korean, reviewMax)
+	var asked []store.ReviewQuestion
+	get(t, srv, "/api/review", &asked)
+	if len(asked) != reviewMax || asked[0].Word.Korean != l.Vocab[reviewMax+4].Korean {
+		t.Errorf("got %d words from %q, want the %d most overdue", len(asked), asked[0].Word.Korean, reviewMax)
 	}
 }
 
@@ -215,5 +222,112 @@ func TestTodaySaysWhenAReviewWasDone(t *testing.T) {
 	}
 	if reviewedAt() == nil {
 		t.Error("a finished review is missing")
+	}
+}
+
+// Patterns come back among the words: a sentence to write where the pattern has
+// one, otherwise the exercise seen longest ago, and never one that needs a sound.
+func TestReviewAsksPatternsToo(t *testing.T) {
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	fill := func(point, skill, prompt, payload string) seed.Exercise {
+		e := seed.Exercise{Kind: seed.KindFillBlank, GrammarPoint: point, Prompt: prompt + " ___", Answer: []string{"가"}, Payload: []byte(payload)}
+		if skill != "" {
+			e.Skills = []string{skill}
+		}
+		return e
+	}
+	l := seed.Lesson{
+		SchemaVersion: seed.SchemaVersion, Book: "B", LessonNo: 1, Position: 1, Title: "T", Intro: "I",
+		Vocab:         []seed.Vocab{{Korean: "하나", English: []string{"one"}, POS: "noun"}},
+		GrammarPoints: []seed.GrammarPoint{{ID: "do", Title: "N도"}, {ID: "neun", Title: "N는"}, {ID: "heard", Title: "Heard"}},
+		Exercises: []seed.Exercise{
+			fill("do", "", "do 1", ""),                  // 1
+			fill("neun", "", "neun 1", `{"speak":"가"}`), // 2, a sound
+			fill("neun", "", "neun 2", ""),              // 3
+			fill("neun", "", "neun 3", ""),              // 4
+			{Kind: seed.KindSentence, GrammarPoint: "do", Prompt: "Me too.", Answer: []string{"저도 그래요."}}, // 5
+			fill("heard", "", "heard", `{"speak":"가"}`),                                                   // 6: nothing that can be asked without a sound
+			fill("", "form", "form", ""),                                                                  // 7: of no point, so by its skill
+			fill("", "set", "set", ""),                                                                    // 8: a set of words, which come back one by one
+			fill("", "", "loose", ""),                                                                     // 9: of nothing
+		},
+	}
+	g, err := skills.Resolve([]seed.Lesson{l}, []skills.Skill{
+		{ID: "form", Kind: skills.KindForm, Title: "Form", Book: "B", Lesson: 1},
+		{ID: "set", Kind: skills.KindVocab, Title: "Set", Book: "B", Lesson: 1, Words: []string{"하나"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := db.LoadLessons(ctx, []seed.Lesson{l}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.LoadSkills(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(New(db, nil, nil).Routes())
+	defer srv.Close()
+
+	// The lesson, three days ago, in the order the exercises have.
+	noon := time.Now().AddDate(0, 0, -3).UTC().Format("2006-01-02T15:04:05.000Z")
+	if _, err := db.Exec(`
+		INSERT INTO sessions (chapter_id, mode) VALUES (1, 'grammar');
+		INSERT INTO attempts (session_id, item_type, item_id, stage, correct, original_correct, created_at)
+		SELECT 1, 'exercise', id, 'typed', id <> 3, 1, ? FROM exercises ORDER BY id`, noon); err != nil {
+		t.Fatal(err)
+	}
+	record(t, db, answer{store.ModeVocabLearn, "하나", store.StageTyped, true, 5})
+
+	var today Today
+	get(t, srv, "/api/today", &today)
+	if today.Due != 4 || today.DuePatterns != 3 || today.Review != 4 {
+		t.Errorf("today = %+v, want one word and three patterns", today)
+	}
+	asked := func(path string) []string {
+		t.Helper()
+		var got []store.ReviewQuestion
+		if code := get(t, srv, path, &got); code != http.StatusOK {
+			t.Fatalf("%s: status = %d", path, code)
+		}
+		out := []string{}
+		for _, q := range got {
+			if q.Word != nil {
+				out = append(out, q.Word.Korean)
+			} else {
+				out = append(out, q.Exercise.Prompt)
+			}
+		}
+		return out
+	}
+	if got := asked("/api/review"); !slices.Equal(got, []string{"하나", "Me too.", "neun 2 ___", "form ___"}) {
+		t.Errorf("review = %q", got)
+	}
+
+	// Answered, a pattern rests, and next time it is the other exercise's turn.
+	var s struct{ ID int64 }
+	post(t, srv, "/api/sessions", `{"mode":"review"}`, &s)
+	post(t, srv, "/api/attempts", fmt.Sprintf(`{"sessionId":%d,"itemType":"exercise","itemId":3,"stage":"typed","correct":true,"originalCorrect":true,"userAnswer":"x","elapsedMs":0}`, s.ID), nil)
+	if get(t, srv, "/api/today", &today); today.Due != 3 || today.DuePatterns != 2 {
+		t.Errorf("after one pattern: %+v", today)
+	}
+	if _, err := db.Exec(`UPDATE attempts SET created_at = ? WHERE id = (SELECT MAX(id) FROM attempts)`,
+		time.Now().AddDate(0, 0, -30).UTC().Format("2006-01-02T15:04:05.000Z")); err != nil {
+		t.Fatal(err)
+	}
+	if got := asked("/api/review"); !slices.Contains(got, "neun 3 ___") {
+		t.Errorf("review a month on = %q, want the exercise seen longest ago", got)
+	}
+
+	// One left part way asks for its own questions again, due or not.
+	if got := asked("/api/review?words=1&exercises=3,5,99"); !slices.Equal(got, []string{"하나", "neun 2 ___", "Me too."}) {
+		t.Errorf("by id = %q", got)
+	}
+	if code := get(t, srv, "/api/review?exercises=x", nil); code != http.StatusBadRequest {
+		t.Errorf("bad id status = %d", code)
 	}
 }

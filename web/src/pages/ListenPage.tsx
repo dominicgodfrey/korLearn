@@ -15,9 +15,9 @@ import {
 import { useSpeech } from "../speech";
 import { Dock, isChapterId, Stage, StepButton } from "../components/Page";
 import { byEar, Pick } from "../components/Pick";
-import { chartsBefore, MOST_AGAIN, stillMissed } from "../ear";
+import { chartsBefore, stillMissed } from "../ear";
 import { stepName } from "../modules";
-import { turnKey, turnsOf, type Line, type Turn } from "../place";
+import { firstTries, turnAfter, turnKey, turnsOf, type Line, type Turn } from "../place";
 import { useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
 const keyOf = (sound: Exercise) => `exercise:${sound.id}`;
@@ -82,7 +82,7 @@ function Run({
   sounds: Exercise[];
   pickup: Pickup<Line>;
 }) {
-  const live = turnsOf(pickup.saved?.state ?? { items: [], marks: [] }, sounds, keyOf);
+  const live = turnsOf(pickup.saved?.state, sounds, keyOf);
   const run = useLine<Turn<Exercise>, object>({ mode: "listen", chapterId }, pickup, live, {
     keyOf: ({ item, again }) => turnKey(keyOf(item), again),
     extra: {},
@@ -98,7 +98,7 @@ function Run({
   const turn = turns[index];
 
   if (!turn) {
-    const first = marks.filter((mark, i) => mark !== null && turns[i]!.again === 0);
+    const first = firstTries(turns, marks);
     const missed = stillMissed(turns, marks);
     return (
       <>
@@ -111,7 +111,7 @@ function Run({
           summary={
             <>
               <p>
-                {first.filter(Boolean).length} of {first.length} sounds right on the first try.
+                {first.filter((t) => t.right).length} of {first.length} sounds right on the first try.
               </p>
               {missed.length > 0 && <HearAgain sounds={missed} />}
             </>
@@ -169,7 +169,7 @@ function Run({
                 userAnswer: picked,
                 elapsedMs: watch.elapsed(),
               },
-              { again: correct || again === MOST_AGAIN ? undefined : { item: sound, again: again + 1 } },
+              { again: turnAfter(turn, correct) },
             );
             watch.reset();
           }}

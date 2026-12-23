@@ -7,6 +7,7 @@ const (
 	ReasonFoundation = "foundation" // a weak or untried prerequisite of the target
 	ReasonTarget     = "target"     // the skill asked for
 	ReasonRoot       = "weak spot"  // a root cause from the diagnosis
+	ReasonMissed     = "missed"     // a miss not yet put right
 	ReasonProbe      = "check"      // an untested prerequisite worth a few items
 	ReasonFollowUp   = "follow-up"  // a weak skill the root explains, to confirm the fix
 )
@@ -57,37 +58,38 @@ func PlanFor(g *Graph, est map[string]Estimate, target string) []Step {
 	return topo(g, steps)
 }
 
-// AutoPlan builds a session from the diagnosis: the top findings' probes and
-// roots, then a couple of the skills each root explains, so the session ends
-// on the thing that was failing and shows whether fixing the root helped.
-func AutoPlan(g *Graph, est map[string]Estimate, findings []Finding, maxRoots int) []Step {
-	var steps []Step
+// AutoPlan builds a session from the first maxFindings findings: what to work on
+// in the diagnosis's own order, then the probes, which are only guesses, and then a
+// couple of the skills each root explains, so the session ends on the thing that
+// was failing and shows whether fixing the root helped.
+func AutoPlan(g *Graph, findings []Finding, maxFindings int) []Step {
+	var fixes, probes, followUps []Step
 	seen := map[string]bool{}
-	add := func(id, reason string) {
+	add := func(to *[]Step, id, reason string) {
 		if !seen[id] {
 			seen[id] = true
-			steps = append(steps, Step{Skill: id, Reason: reason})
+			*to = append(*to, Step{Skill: id, Reason: reason})
 		}
 	}
-	roots := 0
+	findings = findings[:min(maxFindings, len(findings))]
 	for _, f := range findings {
-		if roots == maxRoots {
-			break
-		}
-		roots++
-		if f.Kind == FindingProbe {
-			add(f.Skill.Skill, ReasonProbe)
-			continue
-		}
-		add(f.Skill.Skill, ReasonRoot)
-		for i, x := range f.Explains {
-			if i == 2 {
-				break
-			}
-			add(x, ReasonFollowUp)
+		switch f.Kind {
+		case FindingProbe:
+			add(&probes, f.Skill.Skill, ReasonProbe)
+		case FindingMissed:
+			add(&fixes, f.Skill.Skill, ReasonMissed)
+		default:
+			add(&fixes, f.Skill.Skill, ReasonRoot)
 		}
 	}
-	return topo(g, steps)
+	for _, f := range findings {
+		if f.Kind == FindingRoot {
+			for _, x := range f.Explains[:min(2, len(f.Explains))] {
+				add(&followUps, x, ReasonFollowUp)
+			}
+		}
+	}
+	return slices.Concat(fixes, probes, topo(g, followUps))
 }
 
 func lookup(est map[string]Estimate, id string) Estimate {

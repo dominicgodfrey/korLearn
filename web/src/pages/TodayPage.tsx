@@ -14,7 +14,7 @@ import {
 } from "../components/Page";
 import { lessonName, soundLeft, titleParts, type Step } from "../lesson";
 import type { Progress } from "../place";
-import { useLessonPlaces, useUpNext } from "../study";
+import { useLessonPlaces, usePracticeSize, useUpNext } from "../study";
 import { afterwards, enoughToday, plan, whenDue, whyNothingNext } from "../today";
 
 /**
@@ -24,6 +24,7 @@ import { afterwards, enoughToday, plan, whenDue, whyNothingNext } from "../today
 export function TodayPage() {
   const { lessons, today, voice, next, lesson: current, error } = useUpNext();
   const places = useLessonPlaces(next?.lesson.id ?? 0, !!next);
+  const weakSpots = usePracticeSize(undefined, next === null);
 
   if (error) {
     return (
@@ -52,9 +53,9 @@ export function TodayPage() {
   const now = new Date();
   // Whether there is a voice can take a second to know, and with it what comes
   // next. The room is kept until then: no step is offered only to be swapped.
-  const known = next !== undefined && (next === null || places !== undefined);
+  const known = next !== undefined && (next === null ? weakSpots !== undefined : places !== undefined);
   const { heading, says, main, short } = known
-    ? sittingOf(lessons, today, voice ?? true, next, next ? places?.get(next.spec.mode) : undefined, now)
+    ? sittingOf(lessons, today, voice ?? true, next, next ? places?.get(next.spec.mode) : undefined, weakSpots !== 0, now)
     : {};
 
   return (
@@ -116,6 +117,8 @@ function sittingOf(
   voice: boolean,
   next: Step | null,
   begun: Progress | undefined,
+  /** Whether practice has anything to go over. */
+  weakSpots: boolean,
   now: Date,
 ): {
   /** Left out where the lesson is the heading. */
@@ -127,15 +130,15 @@ function sittingOf(
   const here = today.lessonId === null ? null : { lessonId: today.lessonId };
   const sitting = plan(today, today.reviewed, next, begun);
   if (!sitting) {
-    const back = today.nextDue ? ` Words come back for review ${whenDue(today.nextDue, now)}.` : "";
+    const back = today.nextDue ? ` Your next review is ${whenDue(today.nextDue, now)}.` : "";
     return {
       heading: "Done for today",
       says: whyNothingNext(lessons, voice ? [] : soundLeft(lessons, here)) + back,
-      main: { to: "/practice", name: "Practice weak spots", quiet: true },
+      main: weakSpots ? { to: "/practice", name: "Practice weak spots", quiet: true } : undefined,
     };
   }
   const name = sitting.resumes ? "Continue" : "Start";
-  // Words due always come first, so what is left once they are done is a step.
+  // What is due always comes first, so what is left once they are done is a step.
   const enough = sitting.review ? null : enoughToday(lessons, today.reviewedAt, voice, now);
   if (enough && next) {
     return {

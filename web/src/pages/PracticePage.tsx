@@ -3,14 +3,9 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
 import { acceptedForms } from "../answers";
-import {
-  api,
-  isNotFound,
-  type Exercise,
-  type PracticeItem,
-  type PracticeStep,
-} from "../api";
-import { FillBlank } from "../components/FillBlank";
+import { api, isNotFound, type PracticeItem, type PracticeStep } from "../api";
+import { Ask, type Given } from "../components/Ask";
+import { Missed } from "../components/Missed";
 import { ModuleHeader } from "../components/Module";
 import { useSpeech } from "../speech";
 import {
@@ -27,29 +22,32 @@ import {
   Stage,
   StepButton,
 } from "../components/Page";
-import { Pick } from "../components/Pick";
 import { canAsk } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
 import { isSecondClick, useStep } from "../step";
 import {
+  firstTries,
   practiceCards,
   practiceKey,
   restorePractice,
+  turnAfter,
+  turnKey,
   type Mark,
   type PracticeCard,
   type PracticePlace,
+  type Turn,
 } from "../place";
 import { howItWent, whyThis } from "../practiceWords";
 import { findRun, refreshProgress, useLine, useStopwatch, type Pickup } from "../study";
 import { TaughtUpTo, useTaught } from "../taught";
-import { Matching } from "./GrammarPage";
 
 /** Where leaving goes: a session is of no one lesson. */
 const PROGRESS = "/progress";
 
-/** A session to run: its steps, and the saved place it goes on from, if any. */
+/** A session to run: its steps, its questions, and the saved place it goes on from, if any. */
 interface Plan {
   steps: PracticeStep[];
+  turns: Turn<PracticeCard>[];
   saved: Pickup<PracticePlace>["saved"];
 }
 
@@ -58,10 +56,11 @@ async function planSession(skill: string | undefined, audio: boolean): Promise<P
   const saved = await findRun<PracticePlace>({ mode: "skill_practice", skill });
   const kept = saved && restorePractice(saved.state, await liveItems(saved.state, audio));
   if (kept) {
-    const state = placeOf(kept.steps, kept.marks);
-    return { steps: kept.steps, saved: { sessionId: saved.sessionId, state } };
+    const { steps, turns, marks } = kept;
+    return { steps, turns, saved: { sessionId: saved.sessionId, state: placeOf(steps, turns, marks) } };
   }
-  return { steps: (await api.practice(skill, audio)).steps, saved: null };
+  const { steps } = await api.practice(skill, audio);
+  return { steps, turns: practiceCards(steps).map((item) => ({ item, again: 0 })), saved: null };
 }
 
 /** What can drill each step of a saved session now; nothing, for a skill gone since. */
@@ -78,19 +77,18 @@ function liveItems({ steps }: PracticePlace, audio: boolean): Promise<PracticeIt
   );
 }
 
-function placeOf(steps: PracticeStep[], marks: Mark[]): PracticePlace {
-  return {
-    steps: steps.map(({ items: _, ...step }) => step),
-    items: practiceCards(steps).map(practiceKey),
-    marks,
-  };
+const keyOf = ({ item, again }: Turn<PracticeCard>) => turnKey(practiceKey(item), again);
+
+function placeOf(steps: PracticeStep[], turns: Turn<PracticeCard>[], marks: Mark[]): PracticePlace {
+  return { steps: steps.map(({ items: _, ...step }) => step), items: turns.map(keyOf), marks };
 }
 
 /**
- * Targeted practice. Without ?skill= it drills the diagnosis: root causes
- * first, then a couple of the skills each one explains, so the session ends
- * on whether fixing the root helped. With ?skill= it drills toward that skill,
- * its shaky prerequisites first.
+ * Targeted practice. Without ?skill= it drills the diagnosis: what Progress puts
+ * first comes first, and a couple of the skills each root cause explains come
+ * last, so the session ends on whether fixing the root helped. With ?skill= it
+ * drills toward that skill, its shaky prerequisites first. What is missed comes
+ * back at the end of the run.
  *
  * Items come from every lesson, so the session belongs to no chapter. One left
  * part way is picked up at its next question, each skill's on its own.
@@ -138,6 +136,7 @@ export function PracticePage() {
           <Run
             key={planKey}
             steps={run.steps}
+            turns={run.turns}
             saved={run.saved}
             skill={skill}
             onAgain={() => setAgain((n) => n + 1)}
@@ -230,6 +229,7 @@ function Intro({
 
 function Run({
   steps,
+  turns: planned,
   saved,
   skill,
   onAgain,
@@ -241,20 +241,19 @@ function Run({
   const run = useLine(
     { mode: "skill_practice", skill },
     { saved, restart: onAgain },
-    practiceCards(steps),
-    { keyOf: practiceKey, extra: { steps: placeOf(steps, []).steps } },
+    planned,
+    { keyOf, extra: { steps: placeOf(steps, [], []).steps } },
   );
-  const { items: cards, index: i, error } = run;
+  const { items: turns, index: i, progress, error } = run;
   const clock = useStopwatch();
   const { words } = useTaught();
 
-  if (i >= cards.length) {
+  const turn = turns[i];
+  if (!turn) {
     return (
       <Done
         steps={steps}
-        cards={cards}
-        results={run.marks}
-        asked={run.asked}
+        tries={firstTries(turns, run.marks)}
         finish={run.finish}
         error={error}
         onAgain={onAgain}
@@ -262,23 +261,12 @@ function Run({
     );
   }
 
-  const { item } = cards[i]!;
-
-  const answer = (correct: boolean, typed: string, graderSaid: boolean) => {
-    run.answer({
-      itemType: item.itemType,
-      itemId: item.itemId,
-      stage: item.kind === "matching" || item.kind === "pick" ? "mc" : "typed",
-      correct,
-      originalCorrect: graderSaid,
-      userAnswer: typed,
-      elapsedMs: clock.elapsed(),
-    });
-    clock.reset();
-  };
-  /** For a sound that will not play: nothing was asked, so nothing is recorded. */
-  const skip = () => {
-    run.pass();
+  const { item } = turn.item;
+  const answer = (given: Given) => {
+    run.answer(
+      { itemType: item.itemType, itemId: item.itemId, ...given, elapsedMs: clock.elapsed() },
+      { again: turnAfter(turn, given.correct) },
+    );
     clock.reset();
   };
 
@@ -287,16 +275,12 @@ function Run({
       <ModuleHeader
         title="Practice"
         to={PROGRESS}
-        done={i}
-        total={cards.length}
+        {...progress}
+        again={turn.again > 0}
         error={error}
         pickedUp={run.pickedUp}
       />
-      {item.kind === "matching" ? (
-        <Matching key={i} exercise={asExercise(item)} onDone={(ok) => answer(ok, "", ok)} />
-      ) : item.kind === "pick" ? (
-        <Pick key={i} question={item} onSkip={skip} onDone={(ok, picked) => answer(ok, picked, ok)} />
-      ) : item.kind === "recall" ? (
+      {item.kind === "recall" ? (
         <TypedAnswer
           key={i}
           label="Type it in Korean"
@@ -304,41 +288,37 @@ function Run({
           // A word is answered as Learn accepts it, in any form its entry stands for.
           accepted={[...item.answer.flatMap(acceptedForms), ...item.accept]}
           words={words}
-          onDone={answer}
+          onDone={(correct, userAnswer, originalCorrect) =>
+            answer({ stage: "typed", correct, originalCorrect, userAnswer })
+          }
         />
       ) : (
-        <FillBlank key={i} exercise={item} chapterId={item.chapterId} onSkip={skip} onDone={answer} />
+        <Ask
+          key={i}
+          exercise={{ ...item, kind: item.kind }}
+          chapterId={item.chapterId}
+          onSkip={() => {
+            // A sound that will not play: nothing was asked, so nothing is recorded.
+            run.pass();
+            clock.reset();
+          }}
+          onDone={answer}
+        />
       )}
     </>
   );
 }
 
-function asExercise(item: PracticeItem): Exercise {
-  return {
-    id: item.itemId,
-    kind: "matching",
-    grammarPointSlug: "",
-    prompt: item.prompt,
-    answer: item.answer,
-    payload: item.payload,
-    english: item.english,
-  };
-}
-
 function Done({
   steps,
-  cards,
-  results,
-  asked,
+  tries,
   finish,
   error,
   onAgain,
 }: {
   steps: PracticeStep[];
-  cards: PracticeCard[];
-  results: Mark[];
-  /** How many were answered: a sound that would not play can be skipped. */
-  asked: number;
+  /** How each question went, less a sound that would not play. */
+  tries: { item: PracticeCard; right: boolean }[];
   finish: () => Promise<unknown>;
   error: unknown;
   onAgain: () => void;
@@ -359,14 +339,16 @@ function Done({
     };
   }, [finish, qc]);
 
-  const right = results.filter(Boolean).length;
+  const asked = tries.length;
+  const missed = tries.filter((t) => !t.right);
+  const right = asked - missed.length;
   const rows = steps
     .map((s, step) => {
-      const marks = results.filter((m, i) => m !== null && cards[i]!.step === step);
-      return { ...s, asked: marks.length, right: marks.filter(Boolean).length };
+      const own = tries.filter((t) => t.item.step === step);
+      return { ...s, asked: own.length, right: own.filter((t) => t.right).length };
     })
     .filter((r) => r.asked > 0);
-  const again = right < asked;
+  const again = missed.length > 0;
 
   const leave = (look: string) => (
     <Link
@@ -391,7 +373,7 @@ function Done({
 
   return (
     <>
-      <ModuleHeader title="Practice complete" to={PROGRESS} done={cards.length} total={cards.length} />
+      <ModuleHeader title="Practice complete" to={PROGRESS} done={asked} total={asked} />
       <Stage high>
         <h2 className="mt-[6dvh] text-3xl font-semibold tracking-tight">
           {asked === 0 ? "Finished" : `${right} of ${asked} right`}
@@ -418,6 +400,7 @@ function Done({
             </li>
           ))}
         </ul>
+        <Missed items={missed.map((t) => t.item.item)} />
         <p className="mt-3 text-sm text-quiet">
           {asked === 0 ? "" : !saved ? "Saving…" : error == null ? "Your answers are saved." : ""}
         </p>

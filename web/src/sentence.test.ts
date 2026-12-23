@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { fillIn, particleReason, soundReason } from "./sentence.ts";
+import { matchSentence } from "./mistakes.ts";
+import { fillIn, particleReason, soundReason, twinReason, wordsOf } from "./sentence.ts";
 
 test("a sentence is put together with its answer, and said without its notes", () => {
   assert.deepEqual(fillIn("케빈___ 미국 사람이에요. (topic)", "은"), {
@@ -117,5 +118,43 @@ test("every sentence of the public Lesson 1 fills in, and none is explained wron
     assert.ok(fillIn(prompt, answer[0]!)?.korean, prompt);
     assert.ok(english, prompt);
     assert.equal(particleReason(prompt, answer, "") !== null, pairs.includes(answer[0]!), prompt);
+  }
+});
+
+test("a sentence is its words", () => {
+  assert.deepEqual(wordsOf("아니요, 저는 1학년이에요."), ["아니요", "저는", "1학년이에요"]);
+  assert.deepEqual(wordsOf(" . "), []);
+});
+
+test("a word in a sentence with its particle spelled the other way is told why", () => {
+  assert.equal(twinReason("저는 엠마이에요", "저는 엠마예요."), "엠마 ends in a vowel, so 예요.");
+  assert.equal(
+    twinReason("메이 씨은 대학생예요", "메이 씨는 대학생이에요"),
+    "씨 ends in a vowel, so 는. 대학생 ends in a consonant (ㅇ), so 이에요.",
+  );
+  assert.equal(twinReason("저는 1학년가 아니에요", "저는 1학년이 아니에요"), "1학년 ends in a consonant (ㄴ), so 이.");
+  // Something else is off as well, or instead.
+  assert.equal(twinReason("저는 엠바이에요", "저는 엠마예요"), null);
+  assert.equal(twinReason("엠마이에요 저는", "저는 엠마예요"), null);
+  assert.equal(twinReason("엠마이에요", "저는 엠마예요"), null);
+  assert.equal(twinReason("저는 엠마예요", "저는 엠마예요"), null);
+});
+
+test("the tiles of every sentence make a right answer, and no other order of the same words does", () => {
+  const lesson = JSON.parse(readFileSync(new URL("../../content/ik-beginner1/L01.json", import.meta.url), "utf8")) as {
+    exercises: { kind: string; prompt: string; answer: string[]; payload?: { decoys?: string[] } }[];
+  };
+  const orders = (words: string[]): string[][] =>
+    words.length < 2 ? [words] : words.flatMap((w, i) => orders(words.toSpliced(i, 1)).map((rest) => [w, ...rest]));
+  const sentences = lesson.exercises.filter((e) => e.kind === "sentence");
+  assert.ok(sentences.length >= 15);
+  for (const { prompt, answer, payload } of sentences) {
+    const own = wordsOf(answer[0]!);
+    const right = orders(own).filter((o) => matchSentence(o.join(" "), answer));
+    assert.deepEqual(right, [own], prompt);
+    // A decoy in the place of any word is wrong, or it would not be one.
+    for (const decoy of payload?.decoys ?? []) {
+      own.forEach((_, i) => assert.equal(matchSentence(own.with(i, decoy).join(" "), answer), null, `${prompt} ${decoy}`));
+    }
   }
 });

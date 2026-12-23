@@ -138,6 +138,9 @@ const (
 	KindFillBlank = "fill_blank"
 	KindMatching  = "matching"
 	KindPick      = "pick"
+	// KindSentence is a whole sentence to put into Korean: the prompt is its
+	// English, and the answer every sentence that is right.
+	KindSentence = "sentence"
 )
 
 // Exercise is one authored drill. Payload carries kind-specific extras (the
@@ -344,7 +347,7 @@ func (l Lesson) validate() error {
 	// than appear twice, so it is rejected here where the file is visible.
 	seenExercise := make(map[string]int, len(l.Exercises))
 	for i, e := range l.Exercises {
-		if e.Kind != KindFillBlank && e.Kind != KindMatching && e.Kind != KindPick {
+		if !slices.Contains([]string{KindFillBlank, KindMatching, KindPick, KindSentence}, e.Kind) {
 			bad("exercises[%d]: unknown kind %q", i, e.Kind)
 		}
 		key := e.Kind + "\x00" + e.Prompt
@@ -370,6 +373,11 @@ func (l Lesson) validate() error {
 		}
 		if e.Kind == KindPick && len(e.Answer) > 0 {
 			if err := checkChoices(e.Answer, e.Payload); err != nil {
+				bad("exercises[%d]: %w", i, err)
+			}
+		}
+		if e.Kind == KindSentence && len(e.Answer) > 0 {
+			if err := checkSentence(e.Answer, e.Payload); err != nil {
 				bad("exercises[%d]: %w", i, err)
 			}
 		}
