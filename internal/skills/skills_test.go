@@ -370,3 +370,39 @@ func TestEmptySkillsAreNeverSuggested(t *testing.T) {
 		t.Errorf("plan = %v", steps)
 	}
 }
+
+// A solid skill in between rules out what it is built on: whoever reads Hangul
+// well does not miss 은/는 for want of vowels.
+func TestSolidSkillEndsTheSearchUpstream(t *testing.T) {
+	g := FromStored([]Skill{
+		{ID: "vowels"}, {ID: "blocks", Requires: []string{"vowels"}},
+		{ID: "read", Requires: []string{"vowels"}},
+		{ID: "topic", Requires: []string{"read"}}, {ID: "also", Requires: []string{"topic"}},
+	}, map[string]int{})
+	at := func(m float64, status string) Estimate {
+		return Estimate{Mastery: m, Evidence: 5, Status: status, Missed: true}
+	}
+	est := map[string]Estimate{
+		"vowels": at(0.78, StatusShaky), "blocks": at(0.5, StatusWeak), "read": at(0.87, StatusSolid),
+		"topic": at(0.5, StatusWeak), "also": at(0.4, StatusWeak),
+	}
+	for id, e := range est {
+		e.Skill = id
+		est[id] = e
+	}
+	explains := map[string][]string{}
+	for _, f := range Diagnose(g, est) {
+		explains[f.Skill.Skill] = f.Explains
+	}
+	if !slices.Equal(explains["vowels"], []string{"blocks"}) || !slices.Equal(explains["topic"], []string{"also"}) || len(explains) != 2 {
+		t.Errorf("findings = %v", explains)
+	}
+	if steps := PlanFor(g, est, "also"); len(steps) != 2 || steps[0].Skill != "topic" {
+		t.Errorf("plan = %v", steps)
+	}
+	// With reading in doubt too, the vowels are back in question.
+	est["read"] = Estimate{Skill: "read", Mastery: 0.7, Evidence: 5, Status: StatusShaky, Missed: true}
+	if f := Diagnose(g, est); f[0].Skill.Skill != "vowels" || len(f) != 1 {
+		t.Errorf("findings = %v", f)
+	}
+}

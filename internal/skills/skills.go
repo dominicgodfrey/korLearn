@@ -419,6 +419,13 @@ func findCycle(g *Graph) []string {
 // Ancestors returns every skill id reachable through requires from id, nearest
 // first (breadth-first), not including id itself.
 func (g *Graph) Ancestors(id string) []string {
+	return g.upstream(id, func(string) bool { return false })
+}
+
+// upstream is Ancestors, leaving out the skills settled reports and whatever is
+// reached only through them. Misses are not traced past a skill known to be
+// solid: whoever reads Hangul well has no trouble with 은/는 for want of vowels.
+func (g *Graph) upstream(id string, settled func(string) bool) []string {
 	var out []string
 	seen := map[string]bool{id: true}
 	queue := []string{id}
@@ -430,7 +437,7 @@ func (g *Graph) Ancestors(id string) []string {
 			continue
 		}
 		for _, r := range s.Requires {
-			if !seen[r] {
+			if !seen[r] && !settled(r) {
 				seen[r] = true
 				out = append(out, r)
 				queue = append(queue, r)

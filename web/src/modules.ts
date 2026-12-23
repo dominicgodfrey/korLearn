@@ -24,7 +24,7 @@ export const MODULES: ModuleSpec[] = [
     mode: "vocab_flip",
     step: 1,
     name: "Flashcards",
-    summary: "Flip through the chapter's words. You choose which side shows first.",
+    summary: "Flip through the lesson's words. You choose which side shows first.",
     requires: (c) => c.vocab > 0,
     missing: "No vocabulary yet",
   },

@@ -342,6 +342,12 @@ func TestShortenedCorrectionsAreNotWrongAnswers(t *testing.T) {
 		{chinese, "메이씨는일본사람이에요.", "메이 씨는 중국 사람이에요.", 0},
 		{kevin, "중국 학생이에요.", "케빈이에요.", 0},
 		{chinese, "중국 사람이 아니라 일본 사람이에요.", "중국 사람이에요.", 0},
+		// The question copied back, or its opposite, corrected in full.
+		{chinese, "메이 씨는 일본 사람이에요?", chinese, 0},
+		{chinese, "아니요, 중국 사람이 아니에요. 일본 사람이에요.", chinese, 0},
+		// Right, in other words than the model answer's.
+		{"네, 메이 씨도 1학년이에요.", "네, 1학년 학생이에요.", "네, 메이 씨도 1학년이에요.", 3},
+		{"아니요, 중국 사람이 아니에요. 미국 사람이에요.", "아니요, 케빈 씨는 미국 학생이에요.", "아니요, 중국 사람이 아니에요. 미국 사람이에요.", 3},
 		// Everything in it is true; the correction is only shorter.
 		{"아니요, 학생이 아니에요. 영어 선생님이에요.", "아니요, 미국 사람이에요. 영어 선생님이에요.", "아니요, 영어 선생님이에요.", 3},
 		{"네, 4학년이에요.", "네, 지민 씨는 4학년 학생이에요.", "네, 4학년이에요.", 3},

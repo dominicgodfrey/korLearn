@@ -360,7 +360,8 @@ days; flip and multiple choice count half. The estimate is a Beta(1,1) mean, so 
 reads "shaky", not "solid". Buckets: untested (evidence < 0.9, so one full answer counts until it has faded a little), weak (< 0.6), shaky (< 0.8), solid.
 
 **Diagnosis.** For each weak skill, look upstream through `requires`. Only the most upstream weak
-or shaky skills become findings ("root"), each listing the weak skills it likely explains. Untested
+or shaky skills become findings ("root"), each listing the weak skills it likely explains. A solid skill in
+between ends the search: with reading solid, a weak 은/는 is not put down to the vowels. Untested
 prerequisites of a root become "probe" findings: a suggestion to check, never an assumption. Shaky
 skills with nothing failing below them are ordinary learning and are not flagged.
 

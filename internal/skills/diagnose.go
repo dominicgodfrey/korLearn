@@ -48,7 +48,7 @@ func missed(e Estimate) bool {
 // So for every weak skill the diagnosis looks at everything it requires,
 // transitively. If something upstream is also weak or shaky, the upstream
 // skill is the finding and the weak one is listed under it as something it
-// explains. Only the most upstream suspects become findings, so practising
+// explains. The search stops at a solid skill, which rules out what is below it. Only the most upstream suspects become findings, so practising
 // them in the order given never means practising something whose own
 // foundations are known to be shaky.
 //
@@ -62,11 +62,13 @@ func Diagnose(g *Graph, est map[string]Estimate) []Finding {
 		return Untested(id)
 	}
 
-	// Descendants that are weak, per skill, via the ancestor closure.
+	solid := func(id string) bool { return get(id).Status == StatusSolid }
+
+	// Descendants that are weak, per skill, via what is unsettled upstream.
 	weakBelow := map[string][]string{}
 	ancestors := map[string][]string{}
 	for _, s := range g.Skills {
-		anc := g.Ancestors(s.ID)
+		anc := g.upstream(s.ID, solid)
 		ancestors[s.ID] = anc
 		if get(s.ID).Status != StatusWeak {
 			continue

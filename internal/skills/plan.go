@@ -32,8 +32,8 @@ func PlanFor(g *Graph, est map[string]Estimate, target string) []Step {
 		return nil
 	}
 	var steps []Step
-	// Weak and shaky ancestors are drilled however far upstream they are:
-	// evidence says they need it. Untested ones are only checked when they
+	// Weak and shaky ancestors are drilled however far upstream they are, up to
+	// the first solid one: evidence says they need it. Untested ones are only checked when they
 	// are direct prerequisites, a couple at a time; otherwise a skill deep in
 	// the course would spend the whole session on foundations nobody has
 	// shown a problem with (all of Hangul, for anything in Beginning 1).
@@ -43,7 +43,8 @@ func PlanFor(g *Graph, est map[string]Estimate, target string) []Step {
 		direct[r] = true
 	}
 	checks := 0
-	for _, a := range g.Ancestors(target) {
+	solid := func(id string) bool { return !g.Empty[id] && lookup(est, id).Status == StatusSolid }
+	for _, a := range g.upstream(target, solid) {
 		if g.Empty[a] {
 			continue
 		}

@@ -272,7 +272,7 @@ function Question({
           >
             Check my answer
           </button>
-          <span className="text-xs text-stone-500 dark:text-stone-400">
+          <span className="max-sm:hidden text-xs text-stone-500 dark:text-stone-400">
             or <kbd className="font-sans">{SUBMIT_KEYS}</kbd>
           </span>
         </div>

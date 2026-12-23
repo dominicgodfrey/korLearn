@@ -162,6 +162,9 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 	used := map[skills.ItemRef]bool{}
 	total := 0
 	choose := func(i, n int) error {
+		if total >= itemsMax {
+			return nil
+		}
 		items, err := s.db.SkillPracticeItems(r.Context(), steps[i].Skill)
 		if err != nil {
 			return err
@@ -169,7 +172,7 @@ func (s *Server) practice(w http.ResponseWriter, r *http.Request) {
 		items = slices.DeleteFunc(items, func(p store.PracticeItem) bool {
 			return used[skills.ItemRef{Type: p.ItemType, ID: p.ItemID}] || (!audio && isListening(p))
 		})
-		picked[i] = pickItems(items, max(min(n, itemsMax-total), 0))
+		picked[i] = pickItems(items, min(n, itemsMax-total))
 		for _, p := range picked[i] {
 			used[skills.ItemRef{Type: p.ItemType, ID: p.ItemID}] = true
 		}
