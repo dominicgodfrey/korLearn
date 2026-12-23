@@ -39,10 +39,9 @@ test("a pattern gave trouble only when it was missed more than once, and more th
     "N은/는 gave you the most trouble. Go again while it is fresh.",
   );
   // One slip, one pattern, or two just as bad.
-  assert.equal(howItWent([row("N도", 3, 4), row("N은/는", 4, 4)]), "You got 7 right and missed 1. Go again while it is fresh.");
-  assert.equal(howItWent([row("N도", 1, 4)]), "You got 1 right and missed 3. Go again while it is fresh.");
-  assert.equal(howItWent([row("N도", 2, 4), row("N은/는", 2, 4)]), "You got 4 right and missed 4. Go again while it is fresh.");
-  assert.equal(howItWent([row("N도", 0, 3)]), "You missed all 3. Go again while it is fresh.");
-  assert.equal(howItWent([row("N도", 0, 1)]), "You missed it. Go again while it is fresh.");
+  assert.equal(howItWent([row("N도", 3, 4), row("N은/는", 4, 4)]), "You missed 1. Go again while it is fresh.");
+  assert.equal(howItWent([row("N도", 1, 4)]), "You missed 3. Go again while it is fresh.");
+  assert.equal(howItWent([row("N도", 2, 4), row("N은/는", 2, 4)]), "You missed 4. Go again while it is fresh.");
+  assert.equal(howItWent([row("N도", 0, 3)]), "You missed 3. Go again while it is fresh.");
   assert.equal(howItWent([row("N도", 4, 4)]), "Nothing missed. You can move on.");
 });

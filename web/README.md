@@ -46,6 +46,7 @@ src/
   skillUi.ts        how a skill is going, in words, and what it hangs together with
   study.ts          the hooks a run is built on: useRun, useLine, usePickup
   answers.ts        whether a typed answer is right
+  sentence.ts       a filled blank as a whole sentence, and why its particle is that one
   mistakes.ts       what is different when it is nearly right, and what is a slip
   tiles.ts          a word cut into syllables to put back together
   hangul.ts         syllables from keys, and back
@@ -130,6 +131,25 @@ first try stays in the history as it was, scores stay the share of first tries
 that were right, and every count on screen agrees with them. What the second go
 saves is being asked again: Learn moves the word up, and the checkpoint lists it
 as fixed. The second go itself is not stored.
+
+## After an answer
+
+`Verdict.tsx` shows how every typed answer went. A filled blank fills in where it
+stands in the prompt, and if that makes a Korean sentence, the sentence is what is
+played and translated, with what was written and one reason under it.
+`particleReason` in `sentence.ts` is the only place that explains a particle, and
+it would rather say nothing than guess. Any other answer is lined up letter by
+letter with what was written. After a miss the answer plays by itself.
+
+The server's `-prewarm` fills blanks the same way, so `fillIn`, `spokenText` and
+`spokenReference` each have a twin in `cmd/korlearn/main.go` to keep in step.
+
+A listening question whose sound will not play can be skipped. That records
+nothing, where "I don't know" would be a miss.
+
+In Reading, an answer that is the model answer is simply right (`isReference` in
+`answers.ts`; a list of words in any order). Everything else goes to the grader,
+or to the learner when there is none.
 
 ## Learn
 

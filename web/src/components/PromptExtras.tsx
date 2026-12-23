@@ -102,7 +102,7 @@ function Listen({ text, onSound }: { text: string; onSound: (heard: boolean) => 
           </button>
         </>
       )}
-      <p role="status" className="max-w-[26rem] text-center text-quiet">
+      <p role="status" className="max-w-[26rem] text-center text-quiet sm:min-h-6">
         {silent &&
           (available ? (
             <>That sound didn&rsquo;t play. Try it again.</>

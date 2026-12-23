@@ -26,9 +26,7 @@ export function howItWent(rows: readonly Row[]): string {
   if (next && missed(worst) > 1 && missed(worst) > missed(next)) {
     return `${worst.title} gave you the most trouble. Go again while it is fresh.`;
   }
-  const right = rows.reduce((n, r) => n + r.right, 0);
-  if (right === 0) return `You missed ${misses > 1 ? `all ${misses}` : "it"}. Go again while it is fresh.`;
-  return `You got ${right} right and missed ${misses}. Go again while it is fresh.`;
+  return `You missed ${misses}. Go again while it is fresh.`;
 }
 
 /**
