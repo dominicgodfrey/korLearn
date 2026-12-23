@@ -2,9 +2,10 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useCallback, useRef, useState } from "react";
 
 import { api, ApiError, isNotFound, type RunScope } from "./api";
-import { upNext, type Here } from "./lesson";
+import { nextStep, type Here } from "./lesson";
 import {
   pack,
+  lineProgress,
   pickRun,
   progressByMode,
   restoreLine,
@@ -65,10 +66,17 @@ window.addEventListener("beforeunload", (e) => {
   if ([...unsaved].some((w) => w.stuck)) e.preventDefault();
 });
 
-/** Waits for answers on their way, though not for a server that is down. */
+/** The longest a screen waits for answers on their way before it is shown. */
+const SAVE_WAIT_MS = 3000;
+
+/**
+ * Waits for answers on their way, though not for a server that is down. Those
+ * it could not take a moment ago are sent again first: a run opened before they
+ * land would ask them over.
+ */
 async function saved(): Promise<void> {
-  const writes = Promise.all([...unsaved].map((w) => w.settled()));
-  await Promise.race([writes, new Promise((r) => setTimeout(r, 1000))]);
+  const writes = Promise.all([...unsaved].map((w) => w.hurry()));
+  await Promise.race([writes, new Promise((r) => setTimeout(r, SAVE_WAIT_MS))]);
 }
 
 /** Finds the run left part way in a module or in practice, if there is one. */
@@ -106,9 +114,8 @@ export function useLessonPlaces(chapterId: number, enabled: boolean) {
  */
 export function useUpNext(here?: Here) {
   const lessons = useQuery({ queryKey: ["chapters"], queryFn: api.chapters });
-  // Until it is known, a voice is assumed.
   const speech = useSpeech();
-  const voice = !speech.known || speech.available;
+  const voice = speech.known ? speech.available : undefined;
   const today = useQuery({
     queryKey: ["today"],
     queryFn: async () => {
@@ -122,13 +129,16 @@ export function useUpNext(here?: Here) {
   });
   const from = here ?? (today.data?.lessonId ? { lessonId: today.data.lessonId } : null);
   const ready = lessons.data && (here || today.data);
+  const { step, lesson } = ready ? nextStep(lessons.data, from, voice) : {};
   return {
     lessons: lessons.data,
     today: today.data,
-    /** Whether a step that is all sound can be run. */
+    /** Whether a step that is all sound can be run. Undefined until it is known. */
     voice,
     /** Undefined until it is known, null when nothing is left. */
-    next: ready ? upNext(lessons.data, from, voice) : undefined,
+    next: step,
+    /** The lesson it is in, which can be known a moment sooner. */
+    lesson,
     error: (!lessons.data && lessons.error) || (!today.data && today.error) || null,
   };
 }
@@ -225,12 +235,12 @@ export function useRun<S>(
     void writes.then(() => writer.settled() === writes && unsaved.delete(writer));
   };
 
-  const go = (next: S, answer?: AnswerInput) => {
+  const go = (next: S, answer?: AnswerInput, keeps = false) => {
     setPlace(next);
     setMoved(true);
     const snapshot = pack(next, progress(next));
     if (answer) writer.record(answer, snapshot);
-    else writer.move(snapshot);
+    else writer.move(snapshot, keeps);
     track();
   };
 
@@ -238,8 +248,8 @@ export function useRun<S>(
     place,
     /** Records an answer and moves to the place it leads to. */
     answer: (answer: AnswerInput, next: S) => go(next, answer),
-    /** Moves on from something that asked nothing. */
-    move: (next: S) => go(next),
+    /** Moves on from something that recorded nothing. `keeps`: see Writer.move. */
+    move: (next: S, keeps = false) => go(next, undefined, keeps),
     finish: useCallback(() => writer.finish(), [writer]),
     error: lost ?? waiting,
     pickedUp: {
@@ -291,7 +301,7 @@ export function useLine<T, X extends object>(
       place: { ...extra, items: keys, marks: start.marks },
       sessionId: start.sessionId,
     }),
-    (p) => ({ done: p.marks.length, total: p.items.length }),
+    lineProgress,
     restart,
   );
   const { place } = run;
@@ -299,6 +309,8 @@ export function useLine<T, X extends object>(
   return {
     items,
     index: place.marks.length,
+    /** How far along, for the count on top. */
+    progress: lineProgress(place),
     marks: place.marks,
     right: place.marks.filter((m) => m === true).length,
     asked: place.marks.filter((m) => m !== null).length,
@@ -315,7 +327,7 @@ export function useLine<T, X extends object>(
       run.answer(answer, next);
     },
     /** Moves past an item with nothing to record, keeping a mark if it has one. */
-    pass: (mark: Mark = null) => run.move(marked(mark)),
+    pass: (mark: Mark = null) => run.move(marked(mark), mark !== null),
     finish: run.finish,
     error: run.error,
     pickedUp: run.pickedUp,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Chapter, StudyMode } from "./api.ts";
-import { introParts, stepLeft, stepPath, stepsOf, titleParts, upNext } from "./lesson.ts";
+import { introParts, lessonName, nextStep, soundLeft, stepLeft, stepPath, stepsOf, titleParts, upNext } from "./lesson.ts";
 import { MODULES } from "./modules.ts";
 
 const modes = MODULES.map((m) => m.mode);
@@ -125,4 +125,35 @@ test("an intro's first sentence", () => {
     rest: "Next",
   });
   assert.deepEqual(introParts(""), { first: "", rest: "" });
+});
+
+test("until a voice is known, only what is the same either way is said", () => {
+  const seen = (lessons: Chapter[], voice?: boolean) => {
+    const { step, lesson } = nextStep(lessons, null, voice);
+    return [step && step.spec.mode, lesson && lesson.id];
+  };
+  // Sound comes next, in the same lesson: where is known, what is not.
+  const ear = [lesson(1, [], { byEar: 3 }), lesson(2)];
+  assert.deepEqual(seen(ear), [undefined, 1]);
+  assert.deepEqual(seen(ear, true), [listen, 1]);
+  assert.deepEqual(seen(ear, false), [flip, 1]);
+  // It is all that is left of the lesson, so not even that.
+  const last = [lesson(1, [flip, learn, grammar, reading]), lesson(2)];
+  assert.deepEqual(seen(last), [undefined, undefined]);
+  assert.deepEqual(seen(last, false), [flip, 2]);
+  assert.deepEqual(seen([lesson(1)]), [flip, 1]);
+  assert.deepEqual(seen([lesson(1, modes)]), [null, null]);
+});
+
+test("the steps left that need a voice, from where you are on", () => {
+  const read = [flip, learn, grammar, reading];
+  const lessons = [lesson(1, [], { byEar: 3 }), lesson(2, read, { byEar: 3 }), lesson(3, read)];
+  assert.deepEqual(soundLeft(lessons, { lessonId: 2 }), ["Letters by ear", "Listen and repeat"]);
+  assert.deepEqual(soundLeft(lessons, { lessonId: 3 }), ["Listen and repeat"]);
+  assert.deepEqual(soundLeft([lesson(1, modes)], null), []);
+});
+
+test("a lesson goes by its book too, since every book has a Lesson 1", () => {
+  assert.equal(lessonName({ book: "Hangul", lessonNo: 1 }), "Hangul, Lesson\u00a01");
+  assert.equal(lessonName({ book: "Integrated Korean Beginning 1", lessonNo: 1 }), "Beginning 1, Lesson\u00a01");
 });

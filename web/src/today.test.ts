@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Chapter } from "./api.ts";
+import type { Chapter, StudyMode } from "./api.ts";
 import { MODULES } from "./modules.ts";
-import { plan, whenDue } from "./today.ts";
+import { afterwards, enoughToday, plan, whenDue, whyNothingNext } from "./today.ts";
 
 const next = { lesson: { id: 3 } as Chapter, spec: MODULES.find((m) => m.mode === "grammar")! };
 const none = { due: 0, review: 0 };
@@ -13,6 +13,7 @@ test("words due come first, then the lesson", () => {
     to: "/review",
     resumes: false,
     holds: "12 words back for review, then Patterns.",
+    review: true,
     short: true,
   });
   assert.equal(
@@ -34,6 +35,7 @@ test("a review left part way goes on, whatever is due", () => {
     to: "/review",
     resumes: true,
     holds: "9 words left to review, then Patterns.",
+    review: true,
     short: false,
   });
 });
@@ -60,4 +62,59 @@ test("when words are due", () => {
   assert.equal(whenDue("2026-12-28", now), "on Monday");
   assert.equal(whenDue("2026-12-29", now), "on December 29");
   assert.equal(whenDue("2027-01-05", now), "on January 5");
+});
+
+/** A lesson with these modes finished, each once and at the time given. */
+function lesson(id: number, finished: Partial<Record<StudyMode, string>> = {}, sessions = 1): Chapter {
+  return {
+    id,
+    book: "Integrated Korean Beginning 1",
+    lessonNo: id,
+    position: id,
+    title: `Lesson ${id}`,
+    deadlineAt: null,
+    vocabCount: 5,
+    counts: { byEar: 0, vocab: 5, grammar: 2, exercises: 4, passages: 1 },
+    progress: MODULES.map(({ mode }) => ({
+      mode,
+      sessions: finished[mode] ? sessions : 0,
+      lastEndedAt: finished[mode] ?? null,
+      bestScore: null,
+    })),
+  };
+}
+
+const now = new Date(2026, 11, 22, 21, 0);
+const at = (day: number, hour = 12) => new Date(2026, 11, day, hour).toISOString();
+const silent = { vocab_flip: at(21), vocab_learn: at(21), grammar: at(21) };
+
+test("a lesson finished today is enough, and so is a review with a step", () => {
+  const whole = lesson(1, { ...silent, speak: at(22), comprehension: at(22) });
+  assert.equal(enoughToday([whole, lesson(2)], null, true, now), "You finished Beginning 1, Lesson\u00a01 today.");
+  const some = [lesson(1, { vocab_flip: at(22, 0) })];
+  assert.equal(enoughToday(some, null, true, now), null);
+  assert.equal(enoughToday(some, at(21, 23), true, now), null);
+  assert.equal(enoughToday(some, at(22), true, now), "You reviewed your words and finished a step today.");
+  assert.equal(enoughToday([lesson(1, { vocab_flip: at(21, 23) })], at(22), true, now), null);
+});
+
+test("what cannot be run here keeps no lesson open, and an old lesson is not finished twice", () => {
+  const read = lesson(1, { ...silent, comprehension: at(22) });
+  assert.equal(enoughToday([read], null, true, now), null);
+  assert.equal(enoughToday([read], null, false, now), "You finished Beginning 1, Lesson\u00a01 today.");
+  const old = lesson(1, { ...silent, speak: at(21), comprehension: at(22) }, 2);
+  assert.equal(enoughToday([old], null, true, now), null);
+});
+
+test("what comes after a good place to stop", () => {
+  assert.equal(afterwards(next, 3, undefined), "Next is Patterns.");
+  assert.equal(afterwards(next, 3, { done: 1, total: 4 }), "Next is the rest of Patterns.");
+  assert.equal(afterwards({ ...next, lesson: lesson(2) }, 1, undefined), "Next is Patterns, in Beginning 1, Lesson\u00a02.");
+});
+
+test("with nothing next, why", () => {
+  const all = lesson(2, { ...silent, speak: at(21), comprehension: at(21) });
+  assert.equal(whyNothingNext([all], []), "Every lesson is finished.");
+  assert.equal(whyNothingNext([lesson(1), all], []), "You are at the end of the last lesson.");
+  assert.match(whyNothingNext([all], ["Letters by ear", "Listen and repeat"]), /all sound: Letters by ear and Listen and repeat\. .*voice/);
 });

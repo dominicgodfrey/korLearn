@@ -7,7 +7,7 @@ import { useUpNext } from "../study";
 import { NoLessons } from "./TodayPage";
 
 export function ChaptersPage() {
-  const { lessons, next, error } = useUpNext();
+  const { lessons, lesson: current, error } = useUpNext();
 
   return (
     <Page title="Lessons">
@@ -18,7 +18,7 @@ export function ChaptersPage() {
         <div className="mt-6">
           <ErrorBox error={error} title="Lessons couldn't be loaded" />
         </div>
-      ) : next === undefined || !lessons ? (
+      ) : current === undefined || !lessons ? (
         <div className="mt-6">
           <Loading what="lessons" />
         </div>
@@ -35,7 +35,7 @@ export function ChaptersPage() {
                 <LessonRow
                   key={lesson.id}
                   lesson={lesson}
-                  current={lesson.id === next?.lesson.id}
+                  current={lesson.id === current?.id}
                 />
               ))}
             </ul>
