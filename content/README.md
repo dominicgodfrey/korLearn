@@ -53,7 +53,7 @@ content/
   ],
   "exercises": [
     {
-      "kind": "fill_blank",            // fill_blank | matching | pick
+      "kind": "fill_blank",            // fill_blank | matching | pick | sentence
       "grammarPoint": "g1-copula",     // must match a grammarPoints id in this file
       "prompt": "저는 학생___.",
       "answer": ["이에요"],             // every accepted answer, the one taught first
@@ -101,6 +101,9 @@ field means content that never appears in study:
 - `grammarPoint` on an exercise must name a `grammarPoints` id in the same file.
 - A `pick` needs 2 to 4 different `payload.choices`. The first `answer` must be
   one of them, and no other choice may be an accepted answer too.
+- A `sentence` needs every `answer` written as a sentence, no two alike but for
+  their spacing, the first of at least two words. Each of its `payload.decoys` is
+  one word that is in none of the answers, and there are eight tiles at most.
 - `intro` is required and non-empty: it is what the chapter page opens with.
 - Every grammar point needs exactly one `example`, with both `korean` and
   `english`. The field is an object, not a list — the grammar module shows one
@@ -147,6 +150,39 @@ After a miss on 은/는, 이/가, 을/를, 이에요/예요, 과/와 or 으로/�
 from the syllable right before the blank ("사람 ends in a consonant (ㅁ), so
 이에요."). Nothing has to be written for that. It says nothing where it cannot
 tell, as after a word in Latin letters.
+
+## Sentences
+
+A `sentence` is given in English and put into Korean:
+
+```jsonc
+{
+  "kind": "sentence", "grammarPoint": "g1-1-equation",
+  "prompt": "Mei is a college student.",
+  "payload": { "decoys": ["씨은", "대학생예요"] },          // optional
+  "answer": ["메이 씨는 대학생이에요.", "메이는 대학생이에요."]
+}
+```
+
+The first `answer` is the one the lesson teaches: it is shown, played, and cut at its
+spaces into tiles. The rest is **everything else a fair teacher would take**, since
+whatever is missing is marked wrong: a name with and without 씨, 저는 left out where
+one would, 전 for 저는, 네/예, 아니요/아뇨, 아니에요/아녜요, 한국인 for 한국 사람. Leave
+out what only differs in spacing or punctuation, which is not looked at, and never
+list a wrong 이에요/예요. Only the first answer and the decoys have to use words
+taught by then.
+
+A decoy is best a word of the sentence in the wrong shape (대학생예요 beside
+대학생이에요), or the word that would say something else (네 for 아니요). It must not
+make another right sentence: 메이가 beside 메이는 does.
+
+Give a pattern three. All but the last are asked as tiles after its other exercises,
+and the last is written whole at the end of the run, so it needs no decoys. All of
+them come back whole in practice and review.
+
+`korlearn lint` fails on what it can tell is missing: 아뇨, 예, 아녜요 or 전 beside its
+twin, a name without its 씨, and a decoy that is the same noun under another right
+particle. It cannot tell whether 저는 may be left out, or which other words would do.
 
 ## What is said out loud
 

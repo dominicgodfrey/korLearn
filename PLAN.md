@@ -28,7 +28,7 @@ honest long-term progress behind it.
 | Korean input | Flashcards: flip only (direction chosen by the user). Vocab learn: meet → MC → tiles (syllables, or letters) → typed. Matching: click. Fill-in-blank + passages + conversation: typed Hangul (the OS IME, or the app's own keys) |
 | Exercises | Authored core in seed files; LLM generates *extra* drills on demand |
 | Session state | Client reducer (riplet's design, rewritten in TS). Server is an append-only event log |
-| Review | Words come back on days 1, 3, 7, 16 and 35 after they are first typed right (see *Today and review*). Today offers what is due before the next step; anything else can still be picked instead. Weakness scoring feeds a dashboard + an on-demand "trouble spots" playlist — never silently reorders a session |
+| Review | Words and patterns come back on days 1, 3, 7, 16 and 35 after a word is first typed right or a pattern was asked in its lesson (see *Today and review*). Today offers what is due before the next step; anything else can still be picked instead. Weakness scoring feeds a dashboard + an on-demand "trouble spots" playlist — never silently reorders a session |
 | Free-text grading | LLM returns structured rubric JSON + corrected sentence. Feedback in English, corrections in Korean. Manual override retained |
 | Grades | Per chapter: **average score across sessions over time** + **best score ever** |
 | TTS | `GET /api/tts` with disk cache, MeloTTS sidecar (**not** Kokoro — see below) |
@@ -48,7 +48,7 @@ prerequisite for another.
 Chapter page ──┬─ 0. Intro          (read, English)
                ├─    Letters by ear hear a sound, pick it out (Hangul lessons only)
                ├─ 1. Vocab          table → learn (flashcards beside them, optional)
-               ├─ 2. Grammar        per point: example → matching, picking → fill-in-blank
+               ├─ 2. Grammar        per point: example → matching, picking → fill-in-blank → sentences
                ├─    Listen, repeat hear → say from memory → compare with yourself
                ├─ 3. Comprehension  passage → typed full-sentence answers
                └─ 4. Conversation   live back-and-forth
@@ -83,7 +83,9 @@ and 게. `stage = 'mc'`.
 **2. Grammar.** (Before the words in the Hangul lessons, where the patterns are how a block is built.)
 Iterates the chapter's grammar points. Each point shows its explanation and
 **exactly one** worked example, then drills that point: matching and picking first (cheap
-recognition), then fill-in-blank (typed Hangul, deterministic grading). One example is a
+recognition), then fill-in-blank (typed Hangul, deterministic grading), then sentences to put together
+from word tiles. The run ends on one sentence of each pattern written whole, and then on whatever was
+missed, once more. One example is a
 deliberate constraint — the seed schema carries a single `example` per point, so a chapter cannot
 quietly turn into a grammar textbook.
 
@@ -124,9 +126,9 @@ is exempt — reading it records nothing, so it is never marked done.
 
 ### Today and review
 
-Added 2026-12. The app opens on Today: one sitting, one button. The sitting is the words due back,
-then the next step of the lesson you are in. "Just 5 minutes" is at most eight of the words due and
-ends there. Once a lesson has been finished today, or a review and a step have, and no words are due, it
+Added 2026-12. The app opens on Today: one sitting, one button. The sitting is what is due back,
+then the next step of the lesson you are in. "Just 5 minutes" is at most eight of what is due and
+ends there. Once a lesson has been finished today, or a review and a step have, and nothing is due, it
 says that this is a good place to stop; the next step is still one press away. It counts no streaks.
 
 **What is next** has one owner, `web/src/lesson.ts`, which Today, the lesson page and the finish
@@ -135,15 +137,20 @@ after it with a step left. It never looks back: being in lesson N says that 1..N
 steps there are is the list in `web/src/modules.ts`; the server only reports what each lesson has and
 what is done (`GET /api/chapters`) and where you were last (`GET /api/today`).
 
-**When a word is due** is worked out from `attempts` by `internal/review`, with nothing stored. Its
+**When a word or a pattern is due** is worked out from `attempts` by `internal/review`, with nothing stored. Its
 package comment is the full rule. In short: typing a word right, on any try, puts it in review; after
 that only first tries count. Right on or after the due day, it rests longer; early, nothing changes,
 so cramming never raises a word; missed in any way, it starts again tomorrow. Recognizing a word never
-raises it, but failing to does count as a miss. Days are local days.
+raises it, but failing to does count as a miss. Days are local days. A pattern (a grammar point, or the
+skill of an exercise that has no point) enters once it has been asked in its lesson, missed or not, and
+any right answer about it when it is due raises it.
 
-`GET /api/review` returns at most 20 words, the most overdue first. `/review` asks them typed, from
-the English, and asks a missed one once more at the end, unscored by the first-try rule. The count on top
-is of words, so a miss holds it and never makes the review longer.
+`GET /api/review` returns at most 20 questions, the most overdue first, with a pattern after every three
+words so that sentences do not crowd out words, nor a lesson's words its patterns. `/review` asks a word
+typed, from the English, and a pattern by one question: a whole sentence to write where it has one,
+otherwise the exercise seen longest ago. What needs a sound is not asked. A miss is asked once more at the
+end, unscored by the first-try rule. The count on top is of things, so a miss holds it and never makes the
+review longer.
 
 No time estimate is shown. `attempts.elapsed_ms` could give one from a learner's own pace later.
 
@@ -189,7 +196,7 @@ korLearn/
 │   ├── seed/                   # seed file parsing, load-on-startup
 │   ├── lint/                   # lexicon warnings + comprehension coverage check
 │   ├── lexicon/                # the unlocked set: one owner, every caller agrees
-│   ├── review/                 # when each word is due back, from attempt history
+│   ├── review/                 # when each word and pattern is due back, from attempts
 │   ├── store/                  # SQLite (modernc.org/sqlite — pure Go, no cgo on Windows)
 │   ├── api/                    # net/http handlers (Go 1.22 routing patterns)
 │   ├── tts/                    # cache-through synth
@@ -429,24 +436,28 @@ skill solid, script skills included. A skill whose items are all matched or pick
 skill: what is under something you get right is not why the thing above it fails. Only the most upstream weak
 or shaky skills become findings ("root"), each listing the weak skills it likely explains. Untested
 prerequisites of a root become "probe" findings: a suggestion to check, never an assumption. Shaky
-skills with nothing failing below them are ordinary learning and are not flagged.
+skills with nothing failing below them are ordinary learning and are not flagged, but a pattern whose
+latest session had a miss in it is ("missed"), until a session goes through it without one or a month has
+passed. Otherwise one miss among five right answers rates a pattern as going well and nobody is ever sent
+back to it.
 
 **Surface.** `GET /api/skills` (graph + mastery + diagnosis), `GET /api/skills/{id}/items` (each
 item with the learner's record on it), `GET /api/skills/{id}/history` (mastery replayed day by
 day; no screen reads it at the moment), and `GET /api/practice[?skill=]` (a practice plan).
 
 - *Progress.* What the learner can read, write, say and hear, as words and patterns
-  (`GET /api/stats/can`; `internal/stats/can.go` says what counts), at most three root causes, and
+  (`GET /api/stats/can`; `internal/stats/can.go` says what counts), at most three things to fix, and
   the days practiced lately. Counts of first tries, never a percentage.
 - *All patterns and words.* Every skill by lesson with its state in words. Here and on Progress a
   row opens to a short written chain (what the skill rests on, the skill, what uses it), which
   replaced a drawn graph: that was wider than any screen and cut its labels short.
 - *Targeted practice.* `skills.PlanFor` orders a skill's non-solid ancestors before the skill
-  itself; with no skill given, `AutoPlan` drills the diagnosis (each root, then its follow-ups,
-  so the session ends by checking whether fixing the root helped). Items per step favour the
+  itself; with no skill given, `AutoPlan` drills the diagnosis in its own order, which is
+  the one Progress lists it in, then the probes, then a couple of follow-ups of each root,
+  so the session ends by checking whether fixing the root helped. Items per step favour the
   skill's own items, then last-missed, then never-tried, then oldest. Sessions run in mode
   `skill_practice`; the first screen says in a sentence what comes first and why, and the end
-  screen shows how many of each skill were right and offers another round if any were missed.
+  screen shows how many of each skill were right, lists what was missed, and offers another round if any were missed.
 - *Lessons.* Before a lesson, its page names the weakest earlier skill it rests on, when one is weak,
   with a link to practice it. Nothing is said when nothing is weak.
 
