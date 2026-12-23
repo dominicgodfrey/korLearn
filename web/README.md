@@ -47,9 +47,11 @@ src/
   study.ts          the hooks a run is built on: useRun, useLine, usePickup
   answers.ts        whether a typed answer is right
   mistakes.ts       what is different when it is nearly right, and what is a slip
-  tiles.ts          a word cut into syllables to put back together
+  sounds.ts         how a word is said, written out in Hangul
+  taught.tsx        the words and letters taught by the lesson a run is of
+  tiles.ts          a word cut into syllables or letters to put back together
   hangul.ts         syllables from keys, and back
-  koreanKeys.ts     whether our Korean keys are on in this browser
+  koreanKeys.ts     whether our Korean keys are on in this browser, and whether they were used
   components/       shared shell
   pages/            one file per route
 ```
@@ -72,8 +74,8 @@ has no screen yet, so it is not listed.
 /chapters/:id                one lesson: its steps, then its charts to look things up in
 /chapters/:id/words          the word list (reference, records nothing)
 /chapters/:id/listen         hear a sound and pick it out (Hangul lessons)
-/chapters/:id/flashcards     flip, in whichever direction you choose
-/chapters/:id/learn          pick, build from tiles, then type, until every word sticks
+/chapters/:id/flashcards     flip, in whichever direction you choose; beside the steps, not one of them
+/chapters/:id/learn          in small sets: meet, pick, build from tiles, then type
 /chapters/:id/grammar        per point: example, then matching and picking, then fill-in-blank
 /chapters/:id/speak          hear it, say it from memory, compare, mark yourself
 /chapters/:id/comprehension  passage, typed answers, graded by the local model
@@ -95,7 +97,8 @@ or stores it, and it must stay that way: the screen says so. Browsers offer the
 microphone only on `localhost` or over https, so on a LAN address, as after a
 refusal, the page asks you to say it aloud and compare from memory.
 
-To add a step, add it to `modules.ts` and give its route a screen in `main.tsx`.
+To add a step, add it to `modules.ts`, which also puts patterns before the words
+in a lesson that teaches the letters, and give its route a screen in `main.tsx`.
 The lesson page, Today and the finish screens follow. `useUpNext` in `study.ts` is
 how a screen asks what comes next; none works it out for itself.
 
@@ -127,19 +130,60 @@ may be the very thing asked.
 
 What is recorded is one attempt, holding what was typed first, as a miss. So the
 first try stays in the history as it was, scores stay the share of first tries
-that were right, and every count on screen agrees with them. What the second go
-saves is being asked again: Learn moves the word up, and the checkpoint lists it
-as fixed. The second go itself is not stored.
+that were right, and every count on screen agrees with them. The second go itself
+is not stored. The word then comes back once more, in Learn and in a review, to be
+typed right by itself, which is also what lets it into spaced review.
+
+## What a miss says
+
+`explainMistake` says the most telling thing it can be sure of: that what was
+typed is another word that has been taught ("사 means four."), that it is the word
+as it sounds ("It's spelled 학생."), and only then which letter is off. The second
+rests on `sounds.ts`, the pronunciation rules that always hold. Where a spelling
+does not say how it is read, as in 맛없다, it gives no answer and the letters are
+compared instead. "한국어 is said [___]" asks for the sound itself, so without
+`words` an answer that is written as it sounds is never taken for a spelling.
+
+## What has been taught
+
+`TaughtUpTo` in `taught.tsx` works it out once for a whole run: the words, and the
+letters. A module gives its lesson; review and practice go by the furthest lesson
+reached. Letters are read out of the charts, pattern titles and words of the
+lessons that teach them (`teachesLetters` in `modules.ts`), and until all of them
+have been, the rest are faint on our keyboard and are not offered as tiles. In any
+other lesson every letter counts as known.
+
+Until something has been typed right in this browser, a line under the field says
+how a block is typed.
 
 ## Learn
 
-A word goes up three rungs: pick its meaning (`mc`), build it from syllable tiles
-(`tiles`), type it (`typed`). A miss goes one rung down. Words of one syllable,
-and entries that are not plain Hangul, have no tiles. A word typed right in any
-earlier run (`typedBefore`) goes straight from picking to typing, so going over a
-lesson again stays short, but it gets tiles after a miss. Tiles are the word's
-own syllables and two to four look-alikes from words already taught, never ones
-that would spell another right answer.
+The words come in the lesson's order, in even sets of at most eight. A set is
+first met, one word at a time: how it looks, sounds and what it means. Nothing is
+asked and nothing recorded. Then its words are asked, mixed, until each has been
+typed right, and only then does the next set begin. The checkpoint between two
+sets shows what was missed and is a place to stop: "Stop here for now" leaves the
+run at the start of the next set.
+
+A word goes up three rungs: pick its meaning (`mc`), build it from tiles
+(`tiles`), type it (`typed`). A miss is asked again on the same rung three
+questions later, and a second miss in a row goes one rung down. Entries that are
+not plain Hangul, or only list halves such as 은/는, have no tiles. A word typed
+right in any earlier run (`typedBefore`) is not introduced again and goes straight
+from picking to typing, so going over a lesson again stays short, but it gets
+tiles after two misses.
+
+A tile is a syllable. In a lesson that teaches the letters, and for a word of one
+syllable, it is a letter instead, cut as it is typed: 왜 is ㅇ, ㅗ, ㅐ, and the
+block is put together as they come in. Beside the word's own there are a few
+look-alikes that have been taught, never ones that would spell another right
+answer or anything in `KEPT_OUT`. Wrong meanings come from words already met, since
+one never seen gives itself away.
+
+`climb` and `nextSet` in `place.ts` are the whole of it. A place saved before the
+words came in sets is still read: see `restoreLadder`. As with every run, nothing
+is saved before the first answer, so leaving while the first set is being met
+starts it again.
 
 ## Sessions
 

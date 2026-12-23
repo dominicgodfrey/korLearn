@@ -183,7 +183,7 @@ export function TypedAnswer({
                 {help || <Mixed>{label}</Mixed>}
               </p>
               {learning && keys && (
-                <p className="-mt-2 pb-2 text-sm">
+                <p className={`-mt-2 pb-2 text-sm ${help ? "invisible" : ""}`}>
                   <Mixed>{howToType(accepted)}</Mixed>
                 </p>
               )}

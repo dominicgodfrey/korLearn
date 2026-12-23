@@ -25,7 +25,7 @@ honest long-term progress behind it.
 | Learning flow | Modules in a fixed recommended order: intro → letters by ear (Hangul lessons) → vocab → grammar → listen and repeat → comprehension → conversation. The order is a suggestion the UI chains for you, not a lock |
 | Navigation | Every module is directly launchable from the chapter page at any time. Nothing is gated behind finishing the one before it |
 | Lexicon scope | Every module, in every chapter, draws only on vocab and grammar at `position <= current`. Enforced by a validator, not by trusting the prompt |
-| Korean input | Flashcards: flip only (direction chosen by the user). Vocab learn: MC → syllable tiles → typed. Matching: click. Fill-in-blank + passages + conversation: typed Hangul (the OS IME, or the app's own keys) |
+| Korean input | Flashcards: flip only (direction chosen by the user). Vocab learn: meet → MC → tiles (syllables, or letters) → typed. Matching: click. Fill-in-blank + passages + conversation: typed Hangul (the OS IME, or the app's own keys) |
 | Exercises | Authored core in seed files; LLM generates *extra* drills on demand |
 | Session state | Client reducer (riplet's design, rewritten in TS). Server is an append-only event log |
 | Review | Words come back on days 1, 3, 7, 16 and 35 after they are first typed right (see *Today and review*). Today offers what is due before the next step; anything else can still be picked instead. Weakness scoring feeds a dashboard + an on-demand "trouble spots" playlist — never silently reorders a session |
@@ -47,7 +47,7 @@ prerequisite for another.
 ```
 Chapter page ──┬─ 0. Intro          (read, English)
                ├─    Letters by ear hear a sound, pick it out (Hangul lessons only)
-               ├─ 1. Vocab          table → flashcards → learn
+               ├─ 1. Vocab          table → learn (flashcards beside them, optional)
                ├─ 2. Grammar        per point: example → matching, picking → fill-in-blank
                ├─    Listen, repeat hear → say from memory → compare with yourself
                ├─ 3. Comprehension  passage → typed full-sentence answers
@@ -72,12 +72,14 @@ and 게. `stage = 'mc'`.
 - *Table.* Every word in the chapter as `English | Korean`, with a TTS button per row. Reference,
   not a drill — no attempts recorded.
 - *Flashcards.* Flip only. Before starting you pick which side shows first (KO→EN or EN→KO); the
-  choice applies to the whole deck. Self-graded, `stage = 'flip'`.
-- *Learn.* riplet's mastery loop with a rung added: MC until a word is answerable, then built from
-  syllable tiles, then typed; a miss goes one rung down; checkpoint every 10; self-grade fallback
-  with override. `stage = 'mc'`, `'tiles'`, then `'typed'`. See "Learn" in `web/README.md`.
+  choice applies to the whole deck. Self-graded, `stage = 'flip'`. Not a step of the flow since
+  2026-12: it asked for words nobody had been shown yet, and the first score it left stuck.
+- *Learn.* riplet's mastery loop, in sets of at most eight words. A set is met first (seen, heard,
+  nothing asked), then goes MC, built from tiles, typed; a miss comes back a few questions later; a
+  checkpoint ends each set and is a good place to stop for the day; self-grade fallback with override. `stage = 'mc'`, `'tiles'`, then `'typed'`. See "Learn" in `web/README.md`.
 
-**2. Grammar.** Iterates the chapter's grammar points. Each point shows its explanation and
+**2. Grammar.** (Before the words in the Hangul lessons, where the patterns are how a block is built.)
+Iterates the chapter's grammar points. Each point shows its explanation and
 **exactly one** worked example, then drills that point: matching and picking first (cheap
 recognition), then fill-in-blank (typed Hangul, deterministic grading). One example is a
 deliberate constraint — the seed schema carries a single `example` per point, so a chapter cannot
@@ -330,7 +332,7 @@ Then, in order:
 1. Vocab table: `English | Korean` with per-row TTS. No attempts, no score — it is the reference view.
 2. Flashcards: flip only, with a direction picker (KO→EN or EN→KO) shown before the deck starts.
    Self-graded, `stage = 'flip'`.
-3. Learn: mastery ladder (MC → tiles → typed, a miss goes one rung down, checkpoint every 10,
+3. Learn: mastery ladder in small sets (meet → MC → tiles → typed, a checkpoint after each set,
    self-grade fallback with override). Rewrite riplet's `session.js` / `distractors.js` /
    `shuffle.js` / `grading.js` in TS. **Distractors come from the unlocked lexicon only.**
    Answer normalization: Unicode **NFC**, trim, collapse whitespace, strip terminal punctuation.

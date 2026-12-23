@@ -209,12 +209,12 @@ function KeyButton({
         "relative flex min-w-0 basis-0 items-center justify-center rounded-md",
         touch ? "h-[clamp(2.75rem,6dvh,3.25rem)] text-xl" : "h-[2.625rem] text-lg hover:bg-bar",
         widest ? "grow-[5]" : wide ? "grow-[1.5]" : "grow",
-        lit || pressed || down ? "bg-ink text-on-ink" : faint ? "text-edge" : "bg-soft text-ink",
+        lit || pressed || down ? "bg-ink text-on-ink" : faint ? "text-quiet" : "bg-soft text-ink",
       ].join(" ")}
     >
       <span lang="ko">{children}</span>
       {corner && !touch && (
-        <span className="absolute bottom-0.5 right-1.5 text-[0.6875rem] leading-tight opacity-65">
+        <span className={`absolute bottom-0.5 right-1.5 text-[0.6875rem] leading-tight ${faint ? "" : "opacity-65"}`}>
           {corner}
         </span>
       )}

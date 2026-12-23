@@ -113,7 +113,7 @@ The golden-set test skips itself when no model is reachable, so the ordinary sui
 
 ## Project status
 
-- The study modules are built and usable end to end, except conversation: intro, letters told apart by ear (Hangul lessons), vocabulary (word list, flashcards, a mastery ladder from multiple choice through syllable tiles to typing), grammar (example, matching, fill in the blank), listen and repeat, and reading comprehension with model grading. The Progress page is built.
+- The study modules are built and usable end to end, except conversation: intro, letters told apart by ear (Hangul lessons), vocabulary (word list, optional flashcards, and small sets of words that are met, picked, built from tiles and typed), grammar (example, matching, fill in the blank), listen and repeat, and reading comprehension with model grading. The Progress page is built.
 - **Listen and repeat records you, and only for you.** You hear a sentence, say it from memory, then hear the two one after the other and mark yourself. The recording never leaves the page's memory, and there is no pronunciation score. Browsers allow the microphone only on `localhost` or over https; anywhere else you say it aloud without recording.
 - **Conversation is not built yet.** The plan is text-first turns constrained to the unlocked lexicon, then push-to-talk speech input with faster-whisper; none of that exists in the code today. Nothing recognizes speech today: MeloTTS reads words, examples and passages aloud.
 - Model-generated extra drills are designed in `PLAN.md` but not implemented.
