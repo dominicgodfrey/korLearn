@@ -132,7 +132,8 @@ A typed answer that is wrong by one key is not called wrong at once. `slipOf` in
 `mistakes.ts` says what kind of thing is off (a letter missing, one too many, one
 in the wrong syllable, or the spacing), and there is one more go with the text
 still in the field. One letter in place of another is never a slip, since ㅐ or ㅔ
-and ㄱ or ㅋ are what there is to learn. A missing or extra letter is one only when
+and ㄱ or ㅋ are what there is to learn. A plain letter typed twice for a doubled
+one, 압바 for 아빠, is: what was missing is the key, so it says to press Shift. A missing or extra letter is one only when
 the answer is a word (`words` given to `TypedAnswer`): in a grammar question it
 may be the very thing asked.
 
@@ -162,7 +163,8 @@ have been, the rest are faint on our keyboard and are not offered as tiles. In a
 other lesson every letter counts as known.
 
 Until something has been typed right in this browser, a line under the field says
-how a block is typed.
+how a block is typed. Until a letter that takes Shift has, it says how one of those
+is, where the answer has one.
 
 ## After an answer
 
@@ -194,11 +196,19 @@ run at the start of the next set.
 
 A word goes up three rungs: pick its meaning (`mc`), build it from tiles
 (`tiles`), type it (`typed`). A miss is asked again on the same rung three
-questions later, and a second miss in a row goes one rung down. Entries that are
+questions later, and a second miss in a row goes one rung down. With fewer than two questions left
+in the set, words already learned are typed again first, or the answer would only
+be copied from a moment ago; those repeats are not first tries, so no score or
+count moves. Entries that are
 not plain Hangul, or only list halves such as 은/는, have no tiles. A word typed
 right in any earlier run (`typedBefore`) is not introduced again and goes straight
 from picking to typing, so going over a lesson again stays short, but it gets
 tiles after two misses.
+
+A word with a `say` goes up a second time as it is said: once 안녕하다 has been
+typed, "Hello." asks for 안녕하세요, built and then typed. The word is learned after
+that. It is recorded as more tries at the same word, so it is practice on top and
+no part of the score.
 
 A tile is a syllable. In a lesson that teaches the letters, and for a word of one
 syllable, it is a letter instead, cut as it is typed: 왜 is ㅇ, ㅗ, ㅐ, and the
@@ -208,14 +218,14 @@ answer or anything in `KEPT_OUT`. Wrong meanings come from words already met, si
 one never seen gives itself away.
 
 `climb` and `nextSet` in `place.ts` are the whole of it. A place saved before the
-words came in sets is still read: see `restoreLadder`. As with every run, nothing
-is saved before the first answer, so leaving while the first set is being met
-starts it again.
+words came in sets is still read: see `restoreLadder`. The place is kept
+from the first word met on.
 
 ## Sessions
 
-A session is created lazily, on the first recorded attempt or the first mark kept
-without one (the first of two sentences in listen and repeat), so opening a module
+A session is created lazily, on the first recorded attempt or the first thing kept
+without one (the first of two sentences in listen and repeat, the first word met in
+Learn), so opening a module
 and backing out leaves nothing behind. Attempts go through a queue in
 `writer.ts` rather than firing in parallel: the last answer of a module has to
 reach the server before `endSession` does — otherwise it is refused and lost —
@@ -238,7 +248,8 @@ one with its own shape, as Learn has.
 - Change the shape of a place and raise `VERSION` in `place.ts`; runs saved
   before then start fresh.
 - Only the newest session of a module is offered, and only within two weeks of
-  its last answer. "Start over" clears the place and leaves the session open:
+  its last answer. "Start over", offered until the next step is taken and asked
+  once more in place, clears the place and leaves the session open:
   its answers count toward skills and weak spots, but part of a run gets no
   score.
 - Answers the server could not take are held and tried again, ever more slowly.
@@ -246,4 +257,7 @@ one with its own shape, as Learn has.
   after the last of them.
 - What was missed in a review or in letters by ear joins the end of the line as
   the same item again (`Turn` in `place.ts`). Counts are of items, not questions.
+- A closing page hands over all it has at once, in no order. Each place says which
+  one it is (`by` and `n`), and the server never puts an older one over a newer.
+  While the first answer waits for its session, the browser asks before closing.
 - An answer is sent with a key, so one whose reply was lost is kept once.
