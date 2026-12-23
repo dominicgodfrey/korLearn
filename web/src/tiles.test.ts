@@ -110,11 +110,12 @@ test("some things are never there to be spelled", () => {
     return want.every((s) => left.includes(s) && left.splice(left.indexOf(s), 1));
   };
   for (let by = 0; by < 60; by++) {
-    for (const [korean, never] of [["아니요", "아니오"], ["지도", "보지"], ["모자", "자지"], ["어머니", "니미"], ["병원", "병신"], ["시계", "시발"]] as const) {
+    for (const [korean, never] of [["아니요", "아니오"], ["지도", "보지"], ["모자", "자지"], ["어머니", "니미"], ["병원", "병신"], ["시계", "시발"], ["시계", "시바"], ["모자", "좃"], ["지도", "좇"], ["문", "놈"], ["포도", "놈"], ["토마토", "놈"]] as const) {
       const w = word(korean, korean);
       assert.ok(!spelled(syllables(w, korean, lexicon, turned(by)), [...never]), `${korean} by syllable`);
       const jamo = letters(w, allKeys, lexicon, turned(by));
       assert.ok(!spelled(jamo, blocksOf(never, "letter").flat()), `${korean} by letter: ${jamo.join("")}`);
+      assert.ok(jamo.length >= blocksOf(korean, "letter").flat().length + 2, `${korean} still has others: ${jamo.join("")}`);
     }
   }
 });
