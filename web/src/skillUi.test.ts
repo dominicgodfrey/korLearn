@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Finding, Skill, SkillStatus } from "./api";
-import { chainOf, factText, gaps, statusText, triesText } from "./skillUi.ts";
+import { chainOf, factText, gaps, rowText, statusText, triesText } from "./skillUi.ts";
 
 const skill = (id: string, requires: string[] = [], over: Partial<Skill["mastery"]> = {}): Skill => ({
   id, requires, kind: "grammar", title: id, summary: "", source: "", chapterId: 1, position: 1,
@@ -11,6 +11,7 @@ const skill = (id: string, requires: string[] = [], over: Partial<Skill["mastery
 });
 const weak = { status: "weak" as SkillStatus, attempts: 6, misses: 4 };
 const root = (s: Skill, explains: string[] = []): Finding => ({ kind: "root", skill: s.mastery, explains, score: 1 });
+const map = (skills: Skill[], diagnosis: Finding[] = []) => ({ skills, diagnosis });
 const ids = (list: Skill[]) => list.map((s) => s.id);
 
 test("tries are counts, never percentages", () => {
@@ -21,9 +22,26 @@ test("tries are counts, never percentages", () => {
 
 test("a fact says how many later patterns use the skill, when any do", () => {
   const a = skill("a", [], weak);
-  assert.equal(factText(a, [a]), "Missed 4 of 6.");
-  assert.equal(factText(a, [a, skill("b", ["a"])]), "Missed 4 of 6. 1 later pattern uses it.");
-  assert.equal(factText(a, [a, skill("b", ["a"]), skill("c", ["a"]), skill("d", ["b"])]), "Missed 4 of 6. 2 later patterns use it.");
+  assert.equal(factText(a, map([a])), "Missed 4 of 6.");
+  assert.equal(factText(a, map([a, skill("b", ["a"])])), "Missed 4 of 6. 1 later pattern uses it.");
+  assert.equal(factText(a, map([a, skill("b", ["a"]), skill("c", ["a"]), skill("d", ["b"])])), "Missed 4 of 6. 2 later patterns use it.");
+});
+
+test("the one to start with says why it comes before the ones going worse", () => {
+  const vowels = { ...skill("vowels", [], { status: "shaky", attempts: 8, misses: 2 }), title: "Basic vowels" };
+  const y = { ...skill("y", ["vowels"], weak), title: "Y-vowels: ㅑ ㅕ ㅛ ㅠ" };
+  const both = map([vowels, y], [root(vowels, ["y"])]);
+  assert.equal(rowText(vowels, both), "Getting there, start here");
+  assert.equal(rowText(y, both), "Needs work");
+  assert.equal(factText(vowels, both), "Missed 2 of 8. It comes first because you need it for Y-vowels.");
+  assert.equal(factText(y, both), "Missed 4 of 6.");
+  const w = skill("w", ["vowels"], weak);
+  assert.equal(
+    factText(vowels, map([vowels, y, w], [root(vowels, ["y", "w"])])),
+    "Missed 2 of 8. It comes first because you need it for Y-vowels and 1 more.",
+  );
+  // Weak in itself, with nothing resting on it that is: the count says enough.
+  assert.equal(rowText(y, map([y], [root(y)])), "Needs work");
 });
 
 test("too little to go on is not called untried", () => {

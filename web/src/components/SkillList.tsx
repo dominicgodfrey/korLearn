@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { api, type Skill, type SkillMap } from "../api";
 import { practiceCards } from "../place";
-import { chainOf, factText, statusText, triesText } from "../skillUi";
+import { chainOf, factText, rowText, triesText } from "../skillUi";
 import { findRun } from "../study";
 import { Icon } from "./Icon";
 import { useSpeech } from "../speech";
@@ -69,10 +69,10 @@ export function SkillList({
                   <Mixed>{s.title}</Mixed>
                 </span>
                 {gaps ? (
-                  <span className="block text-quiet">{factText(s, map.skills)}</span>
+                  <span className="block text-quiet">{factText(s, map)}</span>
                 ) : (
                   <span className={`text-sm ${s.mastery.status === "weak" ? "text-bad" : "text-quiet"}`}>
-                    {statusText(s.mastery)}
+                    {rowText(s, map)}
                   </span>
                 )}
               </span>
@@ -99,7 +99,7 @@ function Detail({ skill: s, map, gap }: { skill: Skill; map: SkillMap; gap: bool
           <Mixed>{s.summary}</Mixed>
         </p>
       )}
-      {!gap && s.mastery.attempts > 0 && <p className="text-quiet">{factText(s, map.skills)}</p>}
+      {!gap && s.mastery.attempts > 0 && <p className="text-quiet">{factText(s, map)}</p>}
       {s.kind === "vocab" ? <MissedWords skill={s} /> : <Chain skill={s} map={map} />}
       <PracticeLink skill={s} gap={gap} />
     </div>

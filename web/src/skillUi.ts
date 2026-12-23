@@ -1,3 +1,4 @@
+import { titleParts } from "./explain.ts";
 import type { Finding, Skill, SkillMap, SkillMastery, SkillStatus } from "./api";
 
 export const STATUS_LABEL: Record<SkillStatus, string> = {
@@ -33,9 +34,37 @@ export function usedIn(id: string, skills: Skill[]): Skill[] {
   return skills.filter((s) => s.requires.includes(id));
 }
 
-/** The one line about a skill: "Missed 4 of 6. 2 later patterns use it." */
-export function factText(s: Skill, skills: Skill[]): string {
+/**
+ * The skills needing work whose trouble is put down to this one, which may
+ * itself be doing better than they are: that is why it is the one to start with.
+ */
+function restingOn(id: string, { skills, diagnosis }: SkillMap): Skill[] {
+  const root = diagnosis.find((f) => f.kind === "root" && f.skill.skill === id);
+  return skills.filter((s) => root?.explains.includes(s.id));
+}
+
+/**
+ * How a skill is going, in a list of them. The one to start with says so, or
+ * "Getting there" would seem to argue with Progress, which puts it first.
+ */
+export function rowText(s: Skill, map: SkillMap): string {
+  const status = statusText(s.mastery);
+  return restingOn(s.id, map).length > 0 ? `${status}, start here` : status;
+}
+
+/**
+ * The one line about a skill: "Missed 4 of 6. 2 later patterns use it.", or
+ * why it comes before the ones that are going worse.
+ */
+export function factText(s: Skill, map: SkillMap): string {
+  const { skills } = map;
   const tries = triesText(s.mastery);
+  const [first, ...others] = restingOn(s.id, map);
+  if (first) {
+    const { name, korean } = titleParts(first.title);
+    const more = others.length > 0 ? ` and ${others.length} more` : "";
+    return `${tries[0]!.toUpperCase()}${tries.slice(1)}. It comes first because you need it for ${name || korean}${more}.`;
+  }
   const n = usedIn(s.id, skills).length;
   const later = n === 0 ? "" : n === 1 ? " 1 later pattern uses it." : ` ${n} later patterns use it.`;
   return `${tries[0]!.toUpperCase()}${tries.slice(1)}.${later}`;
