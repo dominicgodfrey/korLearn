@@ -10,6 +10,7 @@ import {
   type PracticeItem,
   type PracticeStep,
 } from "../api";
+import { FillBlank } from "../components/FillBlank";
 import { ModuleHeader } from "../components/Module";
 import { useSpeech } from "../speech";
 import {
@@ -27,7 +28,7 @@ import {
   StepButton,
 } from "../components/Page";
 import { Pick } from "../components/Pick";
-import { canAsk, PromptExtras } from "../components/PromptExtras";
+import { canAsk } from "../components/PromptExtras";
 import { TypedAnswer } from "../components/TypedAnswer";
 import { isSecondClick, useStep } from "../step";
 import {
@@ -38,7 +39,7 @@ import {
   type PracticeCard,
   type PracticePlace,
 } from "../place";
-import { whyThis } from "../practiceWords";
+import { howItWent, whyThis } from "../practiceWords";
 import { findRun, refreshProgress, useLine, useStopwatch, type Pickup } from "../study";
 import { Matching } from "./GrammarPage";
 
@@ -271,6 +272,11 @@ function Run({
     });
     clock.reset();
   };
+  /** For a sound that will not play: nothing was asked, so nothing is recorded. */
+  const skip = () => {
+    run.pass();
+    clock.reset();
+  };
 
   return (
     <>
@@ -285,17 +291,18 @@ function Run({
       {item.kind === "matching" ? (
         <Matching key={i} exercise={asExercise(item)} onDone={(ok) => answer(ok, "", ok)} />
       ) : item.kind === "pick" ? (
-        <Pick
+        <Pick key={i} question={item} onSkip={skip} onDone={(ok, picked) => answer(ok, picked, ok)} />
+      ) : item.kind === "recall" ? (
+        <TypedAnswer
           key={i}
-          question={item}
-          onSkip={() => {
-            run.pass();
-            clock.reset();
-          }}
-          onDone={(ok, picked) => answer(ok, picked, ok)}
+          label="Type it in Korean"
+          prompt={item.prompt}
+          // A word is answered as Learn accepts it, in any form its entry stands for.
+          accepted={[...item.answer.flatMap(acceptedForms), ...item.accept]}
+          onDone={answer}
         />
       ) : (
-        <Typed key={i} item={item} onDone={answer} />
+        <FillBlank key={i} exercise={item} chapterId={item.chapterId} onSkip={skip} onDone={answer} />
       )}
     </>
   );
@@ -309,30 +316,8 @@ function asExercise(item: PracticeItem): Exercise {
     prompt: item.prompt,
     answer: item.answer,
     payload: item.payload,
+    english: item.english,
   };
-}
-
-/** A typed answer: fill-in-the-blank, or English-to-Korean recall for a word. */
-function Typed({
-  item,
-  onDone,
-}: {
-  item: PracticeItem;
-  onDone: (correct: boolean, typed: string, graderSaid: boolean) => void;
-}) {
-  const recall = item.kind === "recall";
-  return (
-    <TypedAnswer
-      label={
-        recall ? "Type it in Korean" : item.payload?.speak ? "Listen and write" : "Fill in the blank"
-      }
-      prompt={item.prompt}
-      // A word is answered as Learn accepts it, in any form its entry stands for.
-      accepted={recall ? [...item.answer.flatMap(acceptedForms), ...item.accept] : item.answer}
-      extras={<PromptExtras payload={item.payload} chapterId={item.chapterId} />}
-      onDone={onDone}
-    />
-  );
 }
 
 function Done({
@@ -376,11 +361,7 @@ function Done({
       return { ...s, asked: marks.length, right: marks.filter(Boolean).length };
     })
     .filter((r) => r.asked > 0);
-  // Missed most first: that is the one another round is for.
-  const missed = rows
-    .filter((r) => r.right < r.asked)
-    .sort((a, b) => a.right / a.asked - b.right / b.asked);
-  const again = missed.length > 0;
+  const again = right < asked;
 
   const leave = (look: string) => (
     <Link
@@ -413,13 +394,8 @@ function Done({
         <p role="status" className="mt-3 max-w-[26rem] text-lg text-balance">
           {asked === 0 ? (
             "Nothing was answered, so there is no score for this run."
-          ) : again ? (
-            <>
-              <Mixed>{missed[0]!.title}</Mixed> gave you the most trouble. Go again while it is
-              fresh.
-            </>
           ) : (
-            "Nothing missed. You can move on."
+            <Mixed>{howItWent(rows)}</Mixed>
           )}
         </p>
         <ul className="mt-8 w-full border-t border-line text-left">

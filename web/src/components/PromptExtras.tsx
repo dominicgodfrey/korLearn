@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { api, type ExercisePayload } from "../api";
-import { speak, stopAudio } from "../audio";
+import { mayAutoplay, speak, stopAudio } from "../audio";
 import { Figure } from "./Figure";
 import { Icon, PLAY } from "./Icon";
 import { useSpeech } from "../speech";
@@ -17,6 +17,11 @@ export function canAsk(payload: ExercisePayload | null | undefined, audio: boole
   return audio || !payload?.speak;
 }
 
+export interface Extras {
+  payload: ExercisePayload | null | undefined;
+  chapterId: number;
+}
+
 /**
  * What an exercise shows besides its prompt: a sound to listen to (dictation,
  * letter recognition) and the figure it is answered from (a map for location
@@ -25,9 +30,10 @@ export function canAsk(payload: ExercisePayload | null | undefined, audio: boole
 export function PromptExtras({
   payload,
   chapterId,
-}: {
-  payload: ExercisePayload | null | undefined;
-  chapterId: number;
+  onSound,
+}: Extras & {
+  /** Told whether the sound can be heard, each time that turns out. */
+  onSound: (heard: boolean) => void;
 }) {
   const wantsFigure = Boolean(payload?.figure);
   const chapter = useQuery({
@@ -39,7 +45,7 @@ export function PromptExtras({
   const figure = chapter.data?.figures.find((f) => f.id === payload?.figure);
   return (
     <div className="mb-4 mt-4 w-full space-y-4">
-      {payload?.speak && <Listen text={payload.speak} />}
+      {payload?.speak && <Listen text={payload.speak} onSound={onSound} />}
       {chapter.isLoading && <Loading what="figure" />}
       {figure && <Figure figure={figure} compact />}
     </div>
@@ -52,22 +58,22 @@ export function PromptExtras({
  * each time. A browser only allows that on a page something was pressed on, so
  * after a reload the first one waits for the button.
  */
-function Listen({ text }: { text: string }) {
-  const speech = useSpeech();
-  const { available, sidecar } = speech;
+function Listen({ text, onSound }: { text: string; onSound: (heard: boolean) => void }) {
+  const { known, available, sidecar } = useSpeech();
   const [failed, setFailed] = useState(false);
+  const silent = failed || (known && !available);
+
+  function play(slow = false) {
+    setFailed(false);
+    void speak(text, { sidecar, slow }).then((ok) => setFailed(!ok));
+  }
 
   useEffect(() => {
-    // Refused is not broken: the button still works, so nothing is said.
-    if (available && navigator.userActivation?.hasBeenActive) void speak(text, { sidecar });
+    if (available && mayAutoplay()) play();
     return stopAudio;
     // Once, as it opens: a voice that turns up later must not speak up unasked.
   }, []);
-
-  function play(slow: boolean) {
-    setFailed(false);
-    void speak(text, { sidecar, slow }).then((ok) => !ok && setFailed(true));
-  }
+  useEffect(() => onSound(!silent), [silent]);
 
   return (
     <div className="flex flex-col items-center">
@@ -78,7 +84,7 @@ function Listen({ text }: { text: string }) {
             // Focus stays in the field being typed into, and with it the
             // phone's keyboard.
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => play(false)}
+            onClick={() => play()}
             // Named for what it does and not for what it says, since what it
             // says is the answer.
             aria-label="Play the sound"
@@ -97,12 +103,12 @@ function Listen({ text }: { text: string }) {
         </>
       )}
       <p role="status" className="max-w-[26rem] text-center text-quiet">
-        {speech.known && (failed || !available) && (
-          <>
-            Audio isn&rsquo;t available right now, so this one can&rsquo;t be heard. Choose
-            &ldquo;I don&rsquo;t know&rdquo; to see what it was.
-          </>
-        )}
+        {silent &&
+          (available ? (
+            <>That sound didn&rsquo;t play. Try it again.</>
+          ) : (
+            <>There is no sound right now, so this one can&rsquo;t be heard.</>
+          ))}
       </p>
     </div>
   );

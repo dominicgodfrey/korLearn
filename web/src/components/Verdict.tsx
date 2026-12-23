@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 
-import { acceptedForms, normalize, spokenAnswer, spokenText, wantsHangul } from "../answers";
+import { acceptedForms, isCorrect, normalize, spokenAnswer, spokenText, wantsHangul } from "../answers";
 import { explainMistake, type Mistake, type Piece } from "../mistakes";
+import { fillIn, particleReason, type Filled } from "../sentence";
 import { langOf } from "../study";
 import { Icon } from "./Icon";
 import { SpeakButton } from "./Module";
@@ -41,10 +42,22 @@ export function shownAnswer(accepted: string[]): string {
   return [first, ...rest.filter((a) => !same.has(a))].join(" / ");
 }
 
-interface Shown {
+export interface Shown {
   outcome: Outcome;
   typed: string;
   accepted: string[];
+  /** What was asked, where it may be a sentence with a blank in it. */
+  prompt?: string;
+  /** What that sentence means. */
+  english?: string;
+}
+
+const isPass = (outcome: Outcome) => outcome === "right" || outcome === "fixed";
+
+/** The prompt with its blank filled: with what was written, if that was right. */
+function filledIn({ outcome, typed, accepted, prompt }: Shown): Filled | null {
+  const written = isPass(outcome) && accepted.find((a) => isCorrect(typed, [a]));
+  return fillIn(prompt ?? "", written || (accepted[0] ?? ""));
 }
 
 function read({ outcome, typed, accepted }: Shown) {
@@ -52,7 +65,7 @@ function read({ outcome, typed, accepted }: Shown) {
   // Letter by letter is for spelling Korean, not for how an English gloss is put.
   const mistake =
     outcome === "wrong" && wantsHangul(accepted) ? explainMistake(typed, accepted) : null;
-  const passed = outcome === "right" || outcome === "fixed";
+  const passed = isPass(outcome);
   return { answer, mistake, passed, alsoShown: !passed || normalize(typed) !== normalize(answer) };
 }
 
@@ -63,9 +76,13 @@ function read({ outcome, typed, accepted }: Shown) {
  *
  * It belongs in a `written` box, whose sizes the field and the tiles share, so
  * that nothing moves when this takes over from them.
+ *
+ * An answer that went into a sentence is shown there and not again: see FilledIn.
  */
 export function Verdict(shown: Shown) {
   const { outcome, typed, accepted } = shown;
+  const sentence = filledIn(shown)?.korean;
+  if (sentence) return <SentenceVerdict shown={shown} sentence={sentence} />;
   const { answer, mistake, passed, alsoShown } = read(shown);
   const long = isLong(typed, answer);
   const Row = long ? LongRow : ShortRow;
@@ -87,10 +104,7 @@ export function Verdict(shown: Shown) {
       )}
       <p aria-hidden="true" className="flex min-h-8 items-center justify-center gap-1.5 text-lg sm:min-h-12">
         {passed ? (
-          <span className="flex items-center gap-1.5 text-good">
-            <Icon d={TICK} />
-            {PASSED[outcome]}
-          </span>
+          <Passed outcome={outcome} />
         ) : (
           outcome === "wrong" && (
             <span className="first-letter:uppercase">
@@ -103,10 +117,106 @@ export function Verdict(shown: Shown) {
   );
 }
 
+function Passed({ outcome }: { outcome: Outcome }) {
+  return (
+    <span className="flex items-center gap-1.5 text-good">
+      <Icon d={TICK} />
+      {PASSED[outcome]}
+    </span>
+  );
+}
+
+/**
+ * The prompt, and once it is answered the same with its blank filled and
+ * marked. The room that takes is kept from the start, so a line more of it
+ * moves nothing.
+ */
+export function FilledIn({ prompt, accepted, shown }: { prompt: string; accepted: string[]; shown: Shown | null }) {
+  const whole = fillIn(prompt, accepted[0] ?? "");
+  if (!whole) return <Mixed>{prompt}</Mixed>;
+  const now = shown && filledIn(shown);
+  return (
+    <span className="grid *:col-start-1 *:row-start-1">
+      <span aria-hidden="true" className="invisible">
+        <InPlace {...whole} />
+      </span>
+      <span>{now ? <InPlace {...now} /> : <Mixed>{prompt}</Mixed>}</span>
+    </span>
+  );
+}
+
+function InPlace({ before, filled, after }: Filled) {
+  return (
+    <>
+      <Mixed>{before}</Mixed>
+      <span lang={langOf(filled)} className={`underline ${LINE} ${RIGHT.text}`}>
+        {filled}
+      </span>
+      <Mixed>{after}</Mixed>
+    </>
+  );
+}
+
+/** What is worth saying about a miss in a sentence, in one line, or nothing. */
+function whyMissed({ outcome, typed, accepted, prompt = "" }: Shown, mistake: Mistake | null): string {
+  const others = accepted.slice(1);
+  const wrote = outcome === "unknown" ? "" : typed;
+  return (
+    particleReason(prompt, accepted, wrote) ??
+    (mistake?.reasons.join("; ") ||
+      (others.length > 0 ? `${others[0]} is right too.` : ""))
+  );
+}
+
+/**
+ * Under a sentence that has just been filled in: what it means and how it
+ * sounds, then how the answer went. A miss is given its reason here, since the
+ * next sentence will need it.
+ */
+function SentenceVerdict({ shown, sentence }: { shown: Shown; sentence: string }) {
+  const { outcome, typed, english } = shown;
+  const { mistake, passed } = read(shown);
+  const reason = passed ? "" : whyMissed(shown, mistake);
+  return (
+    <div className="text-lg leading-snug">
+      {/* The button is taller than the line it starts, and must not part it
+          from the next. */}
+      <p className="text-balance pb-2 pt-1">
+        <span className="-my-3 inline-block align-middle">
+          <SpeakButton text={sentence} label="Play the sentence" />
+        </span>
+        <span aria-hidden="true">{english}</span>
+      </p>
+      <div aria-hidden="true" className="flex min-h-8 flex-col items-center gap-1">
+        {passed && <Passed outcome={outcome} />}
+        {outcome === "wrong" && (
+          <p>
+            <span className="text-quiet">You wrote </span>
+            <span lang={langOf(typed)} className="font-medium">
+              {mistake ? (
+                <Marked pieces={mistake.typed} beside={mistake.answer} mark={WRONG} />
+              ) : (
+                <span className={`underline ${LINE} ${WRONG.text}`}>{typed}</span>
+              )}
+            </span>
+          </p>
+        )}
+        {reason && (
+          <p className="text-balance first-letter:uppercase">
+            <Mixed>{reason}</Mixed>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** The same in words, for the status line a screen reader hears. */
 export function VerdictWords(shown: Shown) {
   const { outcome, typed } = shown;
   const { answer, mistake, passed, alsoShown } = read(shown);
+  const sentence = filledIn(shown)?.korean;
+  const reason = passed ? "" : sentence ? whyMissed(shown, mistake) : mistake?.reasons.join("; ");
   return (
     <>
       {passed ? `${PASSED[outcome]}. ` : missLead(outcome)}
@@ -116,9 +226,14 @@ export function VerdictWords(shown: Shown) {
           . You wrote <span lang={langOf(typed)}>{typed}</span>
         </>
       )}
-      {mistake && mistake.reasons.length > 0 && (
+      {reason && (
         <>
-          . <Mixed>{mistake.reasons.join("; ")}</Mixed>
+          . <Mixed>{reason.replace(/\.$/, "")}</Mixed>
+        </>
+      )}
+      {sentence && (
+        <>
+          . <span lang="ko">{sentence}</span> {shown.english}
         </>
       )}
     </>
@@ -179,6 +294,8 @@ interface Mark {
   line: string;
 }
 
+/** The line under what is marked, solid unless the mark says otherwise. */
+const LINE = "decoration-[max(2px,0.05em)] underline-offset-[0.14em]";
 const WRONG: Mark = { text: "text-bad decoration-dashed", line: "border-bad border-dashed" };
 const RIGHT: Mark = { text: "text-good", line: "border-good" };
 
@@ -196,7 +313,7 @@ function Marked({ pieces, beside, mark }: { pieces: Piece[]; beside: Mistake["ty
       );
     }
     return (
-      <span key={i} className={`underline decoration-[max(2px,0.05em)] underline-offset-[0.14em] ${mark.text}`}>
+      <span key={i} className={`underline ${LINE} ${mark.text}`}>
         {text}
       </span>
     );
