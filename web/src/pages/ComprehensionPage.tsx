@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useParams } from "react-router";
 
-import { isBlank, isReference, listed, spokenPassage, spokenReference, wantsHangul } from "../answers";
+import { isBlank, isReference, spokenPassage, spokenReference, wantsHangul, wantsWords } from "../answers";
 import { api, DONT_KNOW, type Passage, type PassageQuestion, type Rubric } from "../api";
 import { speak, stopAudio } from "../audio";
 import { CHECK, CROSS, Icon } from "../components/Icon";
@@ -19,6 +19,7 @@ import {
   StepButton,
 } from "../components/Page";
 import { useHealth } from "../health";
+import { stepName } from "../modules";
 import type { Line } from "../place";
 import { isSecondClick } from "../step";
 import { useLine, usePickup, useStopwatch, type Pickup } from "../study";
@@ -121,7 +122,7 @@ function Run({
       <>
         <ModuleHeader
           chapterId={chapterId}
-          title="Comprehension"
+          title={stepName("comprehension")}
           done={steps.length}
           total={steps.length}
         />
@@ -140,7 +141,7 @@ function Run({
     <>
       <ModuleHeader
         chapterId={chapterId}
-        title="Comprehension"
+        title={stepName("comprehension")}
         done={index}
         total={steps.length}
         error={error}
@@ -312,7 +313,7 @@ function Question({
       {/* What comes of it takes the place of the keys, so the buttons stay. */}
       <div className="pb-4 lg:min-h-[12.5rem] lg:pb-0">
         <p id={labelId} hidden={submitted} className="min-h-9 pt-2 text-sm text-quiet">
-          {listed(question.reference)
+          {wantsWords(question.reference)
             ? "Write the words, with commas between them"
             : /[a-z]/i.test(question.q)
               ? "Answer the question"
@@ -332,8 +333,8 @@ function Question({
             {ungraded && (
               <p className="pt-3 text-sm text-quiet">
                 {explainOffline
-                  ? "Automatic grading is offline, so mark your own answer against the model answer. Same meaning counts."
-                  : "Mark your own answer against the model answer. Same meaning counts."}
+                  ? "Automatic grading is offline, so mark your own answer against the model answer. It counts if it means the same."
+                  : "Mark your own answer against the model answer. It counts if it means the same."}
               </p>
             )}
           </div>
@@ -452,7 +453,7 @@ function Headline({ passed, children }: { passed: boolean; children: string }) {
 
 /** Wording for each rung of the 0-3 scale, so a bare number never shows. */
 const VERDICTS: Record<number, string> = {
-  0: "That doesn't answer the question",
+  0: "That doesn’t answer the question",
   1: "Right idea, but the Korean needs work",
   2: "Correct, with small mistakes",
   3: "Correct",

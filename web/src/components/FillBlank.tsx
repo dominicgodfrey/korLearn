@@ -1,6 +1,9 @@
 import type { Exercise } from "../api";
 import { TypedAnswer } from "./TypedAnswer";
 
+/** Listening questions are told apart in a lesson's file by a number, which says nothing here. */
+const NUMBER = /(?<=^Listen) #\d+(?=:)/;
+
 /**
  * A fill-in-the-blank exercise, or a sound to be written down. A lesson's
  * patterns and practice ask it the same way.
@@ -20,7 +23,7 @@ export function FillBlank({
   return (
     <TypedAnswer
       label={exercise.payload?.speak ? "Listen and write" : "Fill in the blank"}
-      prompt={exercise.prompt}
+      prompt={exercise.prompt.replace(NUMBER, "")}
       accepted={exercise.answer}
       english={exercise.english}
       extras={{ payload: exercise.payload, chapterId }}

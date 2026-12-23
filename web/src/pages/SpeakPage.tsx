@@ -16,6 +16,7 @@ import {
 } from "../components/Module";
 import { useSpeech } from "../speech";
 import { BigKorean, Dock, isChapterId, quietButton, Stage, StepButton } from "../components/Page";
+import { stepName } from "../modules";
 import type { Line } from "../place";
 import { canRecord, startTake, type Take } from "../recorder";
 import { itemResult, sayingKey, sayings, type Saying } from "../sayable";
@@ -105,7 +106,7 @@ function Run({
     const again = items.filter((_, i) => marks[i] === false);
     return (
       <>
-        <ModuleHeader chapterId={chapterId} title="Listen and repeat" done={items.length} total={items.length} />
+        <ModuleHeader chapterId={chapterId} title={stepName("speak")} done={items.length} total={items.length} />
         <ModuleDone
           chapterId={chapterId}
           mode="speak"
@@ -127,7 +128,7 @@ function Run({
     // else is marked, and it can be picked up from the lesson.
     return (
       <>
-        <ModuleHeader chapterId={chapterId} title="Listen and repeat" done={index} total={items.length} error={error} />
+        <ModuleHeader chapterId={chapterId} title={stepName("speak")} done={index} total={items.length} error={error} />
         <Stage>
           <h2 className="text-3xl font-semibold tracking-tight">Another time, then</h2>
           <p role="status" className="mt-3 max-w-[22em] text-balance text-quiet">
@@ -168,7 +169,7 @@ function Run({
     <>
       <ModuleHeader
         chapterId={chapterId}
-        title="Listen and repeat"
+        title={stepName("speak")}
         done={index}
         total={items.length}
         error={error}
@@ -324,7 +325,7 @@ function One({
         <div className="mt-3 min-h-24">
           {step !== "say" && (
             <div className="flex flex-wrap justify-center gap-x-6">
-              {track("model", step === "hear" ? "Play it" : "Play the model", first)}
+              {track("model", step === "hear" ? "Play it" : "Play the voice", first)}
               {track("slow", "Slower")}
             </div>
           )}
@@ -384,7 +385,7 @@ function One({
         {step === "compare" && (
           <>
             <p id="mark" className="mb-1">
-              How did yours sound next to the model?
+              How did yours sound next to the voice?
             </p>
             <div role="group" aria-labelledby="mark" className="grid w-full max-w-md grid-cols-3 gap-2">
               {(

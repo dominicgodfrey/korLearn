@@ -16,6 +16,7 @@ import { useSpeech } from "../speech";
 import { Dock, isChapterId, Stage, StepButton } from "../components/Page";
 import { byEar, Pick } from "../components/Pick";
 import { chartsBefore, MOST_AGAIN, stillMissed } from "../ear";
+import { stepName } from "../modules";
 import { turnKey, turnsOf, type Line, type Turn } from "../place";
 import { useLine, usePickup, useStopwatch, type Pickup } from "../study";
 
@@ -101,7 +102,7 @@ function Run({
     const missed = stillMissed(turns, marks);
     return (
       <>
-        <ModuleHeader chapterId={chapterId} title="Letters by ear" {...progress} />
+        <ModuleHeader chapterId={chapterId} title={stepName("listen")} {...progress} />
         <ModuleDone
           chapterId={chapterId}
           mode="listen"
@@ -126,7 +127,7 @@ function Run({
     <>
       <ModuleHeader
         chapterId={chapterId}
-        title="Letters by ear"
+        title={stepName("listen")}
         {...progress}
         again={again > 0}
         error={error}

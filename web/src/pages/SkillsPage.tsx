@@ -49,7 +49,7 @@ export function SkillsPage() {
 
       {map.error && (
         <div className="mt-6">
-          <ErrorBox error={map.error} title="Your patterns and words couldn't be loaded" />
+          <ErrorBox error={map.error} title="Your patterns and words couldn’t be loaded" />
         </div>
       )}
       {map.isPending && (

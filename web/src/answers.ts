@@ -15,6 +15,8 @@
 export function normalize(text: string): string {
   return text
     .normalize("NFC")
+    // Phones and pasted text curl what a keyboard types straight.
+    .replace(/[\u2018\u2019]/g, "'")
     // Invisible marks that come along with pasted text.
     .replace(/[\u200b-\u200f\u2060\ufeff]/g, "")
     .trim()
@@ -40,6 +42,10 @@ export function listed(reference: string): string[] | null {
   const words = reference.split(",").map(normalize).filter(Boolean);
   return words.length > 1 ? words : null;
 }
+
+/** Whether a question asks for words and nothing else, as "Which words mean...?" does. */
+export const wantsWords = (reference: string): boolean =>
+  listed(reference)?.every((word) => /^[가-힣]+( [가-힣]+)*$/.test(word)) ?? false;
 
 /**
  * Whether an answer about a passage is the model answer itself, so that nobody

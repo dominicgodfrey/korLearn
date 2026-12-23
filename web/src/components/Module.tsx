@@ -154,8 +154,8 @@ export function ModuleDone({
           {result === undefined && <p className="text-quiet">Saving…</p>}
           {result?.score != null && (
             <p>
-              Scored <span className="font-semibold">{Math.round(result.score * 100)}%</span>, the
-              share of first tries you got right.
+              You got <span className="font-semibold">{Math.round(result.score * 100)}%</span> right on
+              the first try.
             </p>
           )}
           {result != null && result.score == null && (
@@ -284,7 +284,7 @@ export function ModuleFrame({
   if (error) {
     return (
       <Page title="Something went wrong">
-        <ErrorBox error={error} title="This lesson couldn't be loaded" />
+        <ErrorBox error={error} title="This lesson couldn’t be loaded" />
       </Page>
     );
   }

@@ -12,21 +12,21 @@ test("words due come first, then the lesson", () => {
   assert.deepEqual(plan({ due: 12, review: 12 }, undefined, next, undefined), {
     to: "/review",
     resumes: false,
-    holds: "12 words back for review, then Patterns.",
+    holds: "12 words to review, then Patterns.",
     review: true,
     short: true,
   });
   assert.equal(
     plan({ due: 1, review: 1 }, undefined, next, { done: 1, total: 4 })?.holds,
-    "1 word back for review, then the rest of Patterns.",
+    "1 word to review, then the rest of Patterns.",
   );
-  assert.equal(plan({ due: 2, review: 2 }, undefined, null, undefined)?.holds, "2 words back for review.");
+  assert.equal(plan({ due: 2, review: 2 }, undefined, null, undefined)?.holds, "2 words to review.");
 });
 
 test("a review that will not get through them all says so", () => {
   assert.equal(
     plan({ due: 38, review: 20 }, undefined, null, undefined)?.holds,
-    "20 of the 38 words back for review.",
+    "20 of 38 words to review.",
   );
 });
 
@@ -115,5 +115,5 @@ test("with nothing next, why", () => {
   const all = lesson(2, { ...silent, speak: at(21), comprehension: at(21) });
   assert.equal(whyNothingNext([all], []), "Every lesson is finished.");
   assert.equal(whyNothingNext([lesson(1), all], []), "You are at the end of the last lesson.");
-  assert.match(whyNothingNext([all], ["Letters by ear", "Listen and repeat"]), /all sound: Letters by ear and Listen and repeat\. .*voice/);
+  assert.match(whyNothingNext([all], ["Letters by ear", "Listen and repeat"]), /Only listening steps are left: Letters by ear and Listen and repeat\. .*voice/);
 });

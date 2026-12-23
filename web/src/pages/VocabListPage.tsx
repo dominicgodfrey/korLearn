@@ -46,7 +46,7 @@ export function VocabListPage() {
       {!data ? (
         <div className="mt-6">
           {error ? (
-            <ErrorBox error={error} title="This lesson couldn't be loaded" />
+            <ErrorBox error={error} title="This lesson couldn’t be loaded" />
           ) : (
             <Loading />
           )}

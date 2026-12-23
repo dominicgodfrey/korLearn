@@ -69,10 +69,10 @@
     { "korean": "일본", "english": ["Japan"], "pos": "noun", "irregular": null },
     { "korean": "중국", "english": ["China"], "pos": "noun", "irregular": null },
 
-    { "korean": "일", "english": ["one (Sino-Korean)", "1"], "pos": "number", "irregular": null, "notes": "Sino-Korean." },
-    { "korean": "이", "english": ["two (Sino-Korean)", "2"], "pos": "number", "irregular": null, "notes": "Sino-Korean." },
-    { "korean": "삼", "english": ["three (Sino-Korean)", "3"], "pos": "number", "irregular": null, "notes": "Sino-Korean." },
-    { "korean": "사", "english": ["four (Sino-Korean)", "4"], "pos": "number", "irregular": null, "notes": "Sino-Korean." },
+    { "korean": "일", "english": ["one (Sino-Korean)", "1"], "pos": "number", "irregular": null, "notes": "Sino-Korean means that it came from Chinese. Korean has two sets of numbers, and this one is for dates, money and school years." },
+    { "korean": "이", "english": ["two (Sino-Korean)", "2"], "pos": "number", "irregular": null, "notes": "Sino-Korean, like 일: the set for dates, money and school years." },
+    { "korean": "삼", "english": ["three (Sino-Korean)", "3"], "pos": "number", "irregular": null, "notes": "Sino-Korean, like 일: the set for dates, money and school years." },
+    { "korean": "사", "english": ["four (Sino-Korean)", "4"], "pos": "number", "irregular": null, "notes": "Sino-Korean, like 일: the set for dates, money and school years." },
 
     { "korean": "이다", "english": ["to be (equation)"], "pos": "copula", "irregular": null,
       "notes": "이에요 after a consonant, 예요 after a vowel." },
@@ -89,7 +89,7 @@
     {
       "id": "g1-1-equation",
       "title": "N1은/는 N2이에요/예요",
-      "explanation": "The equation sentence: N1 is N2. The topic marker 은/는 goes on the first noun and the copula on the second — 은 and 이에요 after a consonant, 는 and 예요 after a vowel. Korean puts the topic first and the comment about it second, and the copula attaches directly to the noun with no space. The topic is dropped whenever context already supplies it, which is why an answer about yourself is usually just 대학생이에요 rather than 저는 대학생이에요.",
+      "explanation": "The equation sentence: N1 is N2, where N stands for any noun. The topic marker 은/는 goes on the first noun and the copula on the second — 은 and 이에요 after a consonant, 는 and 예요 after a vowel. Korean puts the topic first and the comment about it second, and the copula attaches directly to the noun with no space. The topic is dropped whenever context already supplies it, which is why an answer about yourself is usually just 대학생이에요 rather than 저는 대학생이에요.",
       "example": { "korean": "저는 대학생이에요.", "english": "I'm a college student." }
     },
     {

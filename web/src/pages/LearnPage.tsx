@@ -11,7 +11,7 @@ import { Dock, isChapterId, quietButton, Stage, StepButton } from "../components
 import { Tiles } from "../components/Tiles";
 import { TypeWord } from "../components/TypeWord";
 import { allKeys } from "../hangul";
-import { teachesLetters } from "../modules";
+import { stepName, teachesLetters } from "../modules";
 import {
   climb,
   ladderFraction,
@@ -156,7 +156,7 @@ function Ladder({
   if (!word && !checkpoint) {
     return (
       <>
-        <ModuleHeader chapterId={chapterId} title="Learn vocabulary" done={total} total={total} />
+        <ModuleHeader chapterId={chapterId} title={stepName("vocab_learn")} done={total} total={total} />
         <ModuleDone
           chapterId={chapterId}
           mode="vocab_learn"
@@ -182,7 +182,7 @@ function Ladder({
     <>
       <ModuleHeader
         chapterId={chapterId}
-        title="Learn vocabulary"
+        title={stepName("vocab_learn")}
         error={error}
         pickedUp={run.pickedUp}
         done={mastered}

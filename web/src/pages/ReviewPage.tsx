@@ -56,7 +56,7 @@ export function ReviewPage() {
   if (!data) {
     return (
       <Page title="Review">
-        {error ? <ErrorBox error={error} title="Your review couldn't be loaded" /> : <Loading />}
+        {error ? <ErrorBox error={error} title="Your review couldn’t be loaded" /> : <Loading />}
       </Page>
     );
   }

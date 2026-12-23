@@ -128,7 +128,7 @@ export function PracticePage() {
 
   if (isNotFound(plan.error)) {
     return (
-      <Notice title="Skill not found">There&rsquo;s no skill at this address to practice.</Notice>
+      <Notice title="Nothing to practice here">There&rsquo;s no pattern at this address.</Notice>
     );
   }
   if (started) {
@@ -161,15 +161,15 @@ export function PracticePage() {
     return (
       <Notice title="Practice">
         {skill
-          ? "There's nothing to practice for this one yet."
-          : "Nothing needs extra practice right now. Work through a lesson's patterns, and what you keep missing will show up here."}
+          ? "There’s nothing to practice for this one yet."
+          : "Nothing needs extra practice right now. Work through a lesson’s patterns, and what you keep missing will show up here."}
       </Notice>
     );
   }
   return (
     <Page title="Practice">
       {plan.error ? (
-        <ErrorBox error={plan.error} title="Your practice session couldn't be planned" />
+        <ErrorBox error={plan.error} title="Your practice session couldn’t be planned" />
       ) : (
         <Loading what="your practice session" />
       )}

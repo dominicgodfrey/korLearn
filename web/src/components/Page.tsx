@@ -291,7 +291,7 @@ export function ErrorBox({ error, title }: { error: unknown; title?: string }) {
 
   const detail =
     unreachable
-      ? "korLearn isn't responding. Check that it's still running."
+      ? "korLearn isn’t responding. Check that it’s still running."
       : error instanceof Error
         ? error.message
         : String(error);
@@ -328,8 +328,8 @@ export function NotFound({ what = "page" }: { what?: "page" | "lesson" }) {
       <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
       <p className="mt-2 text-sm text-quiet">
         {what === "lesson"
-          ? "There's no lesson at this address."
-          : "There's nothing at this address."}
+          ? "There’s no lesson at this address."
+          : "There’s nothing at this address."}
       </p>
       <Link to="/lessons" className={`${primaryButton} mt-5`}>
         Back to lessons

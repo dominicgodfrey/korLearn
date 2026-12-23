@@ -21,13 +21,20 @@ export function sentences(text: string): string[] {
 }
 
 /**
+ * Quotation marks and apostrophes curled the way print has them. Lessons are
+ * written with straight ones, which is what a keyboard types.
+ */
+export const curled = (text: string): string =>
+  text.replace(/(^|[\s([/—])'/g, "$1‘").replace(/'/g, "’");
+
+/**
  * A pattern's title, taken apart: the Korean it is about, the words that
  * introduce it, and the meaning after it. "Y-vowels: ㅑ ㅕ ㅛ ㅠ" and
  * "N도 'also'" have two parts, and "Reading Hangul aloud" is only words.
  */
 export function patternParts(title: string): { name: string; korean: string; meaning: string } {
   const [, name = "", korean = "", meaning = ""] =
-    /^(?:([^:]+): )?(.+?)(?: ('.+'))?$/.exec(title) ?? [];
+    /^(?:([^:]+): )?(.+?)(?: ([‘'].+[’']))?$/.exec(title) ?? [];
   return isKorean(korean) ? { name, korean, meaning } : { name: title, korean: "", meaning: "" };
 }
 

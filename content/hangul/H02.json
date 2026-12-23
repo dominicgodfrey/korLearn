@@ -932,7 +932,7 @@
       "id": "consonants",
       "kind": "letters",
       "title": "Consonants",
-      "caption": "Each is shown with ㅏ so it can be said. Click to hear; compare a row of plain, aspirated and tense.",
+      "caption": "Each is shown with ㅏ so it can be said. Tap to hear; compare a row of plain, aspirated and tense.",
       "data": {
         "rows": [
           {

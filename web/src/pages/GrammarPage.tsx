@@ -11,6 +11,7 @@ import { Dock, isChapterId, Mixed, PatternTitle, Stage, StepButton } from "../co
 import { byEar, Pick } from "../components/Pick";
 import { canAsk } from "../components/PromptExtras";
 import { sentences } from "../explain";
+import { stepName } from "../modules";
 import type { Key, Line } from "../place";
 import { isSecondClick } from "../step";
 import { langOf, shuffle, useLine, usePickup, useStopwatch, type Pickup } from "../study";
@@ -145,7 +146,7 @@ function Run({
   if (!step) {
     return (
       <>
-        <ModuleHeader chapterId={chapterId} title="Grammar" done={steps.length} total={steps.length} />
+        <ModuleHeader chapterId={chapterId} title={stepName("grammar")} done={steps.length} total={steps.length} />
         <ModuleDone
           chapterId={chapterId}
           mode="grammar"
@@ -161,7 +162,7 @@ function Run({
     <>
       <ModuleHeader
         chapterId={chapterId}
-        title="Grammar"
+        title={stepName("grammar")}
         done={index}
         total={steps.length}
         error={error}

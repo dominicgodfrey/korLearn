@@ -50,7 +50,7 @@ export function DashboardPage() {
 
       {error && (
         <div className="mt-6">
-          <ErrorBox error={error} title="Progress couldn't be loaded" />
+          <ErrorBox error={error} title="Progress couldn’t be loaded" />
         </div>
       )}
       {!error && !ready && (

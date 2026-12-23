@@ -28,7 +28,7 @@ export function TodayPage() {
   if (error) {
     return (
       <Page title="">
-        <ErrorBox error={error} title="Today couldn't be loaded" />
+        <ErrorBox error={error} title="Today couldn’t be loaded" />
       </Page>
     );
   }

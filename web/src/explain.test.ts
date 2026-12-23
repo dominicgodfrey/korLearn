@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { sentences, patternParts } from "./explain.ts";
+import { curled, sentences, patternParts } from "./explain.ts";
 
 test("an explanation is split where its sentences end", () => {
   assert.deepEqual(
@@ -17,6 +17,14 @@ test("a full stop inside a sentence does not split it", () => {
     "Not e.g. a teacher.",
   ]);
   assert.deepEqual(sentences("Like ㄱ (cf. 가) and so on"), ["Like ㄱ (cf. 가) and so on"]);
+});
+
+test("straight quotation marks are curled, each the right way", () => {
+  assert.equal(curled("I'm Yuki."), "I’m Yuki.");
+  assert.equal(curled("'A is not B'. It's 'also', 'too'."), "‘A is not B’. It’s ‘also’, ‘too’.");
+  assert.equal(curled("topic particle ('as for')"), "topic particle (‘as for’)");
+  assert.equal(curled("I’m"), "I’m");
+  assert.equal(patternParts(curled("N도 'also'")).meaning, "‘also’");
 });
 
 test("nothing is lost", () => {

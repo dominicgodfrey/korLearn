@@ -1,6 +1,7 @@
 // Types mirror the Go structs in internal/store and internal/lexicon. They are
 // hand-written rather than generated: the surface is small, and a generator is
 // a build step to maintain for a handful of shapes.
+import { curled } from "./explain";
 
 /** Every study module there can be. Their order in a lesson is in modules.ts. */
 export type StudyMode =
@@ -357,7 +358,14 @@ async function failure(res: Response): Promise<ApiError> {
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
   if (!res.ok) throw await failure(res);
-  return (await res.json()) as T;
+  return read<T>(res);
+}
+
+/** Everything a lesson says comes in here, so here is where it is set for reading. */
+async function read<T>(res: Response): Promise<T> {
+  return JSON.parse(await res.text(), (_, value: unknown) =>
+    typeof value === "string" ? curled(value) : value,
+  ) as T;
 }
 
 async function send(method: "POST" | "PUT", path: string, body: unknown): Promise<Response> {
@@ -375,7 +383,7 @@ async function send(method: "POST" | "PUT", path: string, body: unknown): Promis
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  return (await (await send("POST", path, body)).json()) as T;
+  return read<T>(await send("POST", path, body));
 }
 
 /**

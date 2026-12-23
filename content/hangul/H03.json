@@ -933,7 +933,7 @@
       "id": "finals",
       "kind": "table",
       "title": "The seven final sounds",
-      "caption": "Many letters, seven sounds. Click a word to hear its ending.",
+      "caption": "Many letters, seven sounds. Tap a word to hear its ending.",
       "data": {
         "columns": [
           "Sound",

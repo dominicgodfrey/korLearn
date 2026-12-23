@@ -13,6 +13,7 @@ import {
   spokenReference,
   spokenText,
   wantsHangul,
+  wantsWords,
   wrongOptions,
 } from "./answers.ts";
 
@@ -24,6 +25,7 @@ test("differences that are not mistakes", () => {
   }
   assert.ok(isCorrect("학\u200b생\ufeff", ["학생"]), "invisible marks from a paste");
   assert.ok(isCorrect("K", ["k"]));
+  assert.ok(isCorrect("I’m", ["I'm"]), "an apostrophe a phone curled");
   assert.ok(isCorrect("[으막]", ["으막"]));
   assert.ok(!isCorrect("", ["학생"]));
   assert.ok(!isCorrect("학셍", ["학생"]));
@@ -157,4 +159,11 @@ test("only another word is shown beside the answer, not another way to write it"
   assert.equal(entry("눈(이) 오다", "눈오다"), "눈(이) 오다");
   assert.equal(entry("안녕히 가세요/안녕히 계세요", "안녕히계세요"), "안녕히 가세요/안녕히 계세요");
   assert.equal(shownAnswer([]), "");
+});
+
+test("only a list of plain words is asked for as words", () => {
+  for (const words of ["오이, 여우", "이, 오, 위, 예", "비가 오다, 눈이 오다"]) assert.ok(wantsWords(words), words);
+  for (const more of ["우유", "왜, ㅙ", "숲 (p), 낮 (t)", "닭 [닥], 값 [갑]", "네, 4학년이에요."]) {
+    assert.ok(!wantsWords(more), more);
+  }
 });

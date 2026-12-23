@@ -4,7 +4,7 @@
   "lesson": 1,
   "position": 1,
   "title": "모음 — Vowels",
-  "intro": "Hangul is an alphabet: each block is one syllable, built from letters. This lesson covers the vowels. Six basic vowels, four that add a y-sound, and the compound vowels made by joining two. Every block starts with a consonant letter, so a vowel on its own is written after the silent ㅇ: ㅏ is written 아. Click any letter in the chart to hear it. Written for korLearn, not from the textbook.",
+  "intro": "Hangul is an alphabet: each block is one syllable, built from letters. This lesson covers the vowels. Six basic vowels, four that add a y-sound, and the compound vowels made by joining two. Every block starts with a consonant letter, so a vowel on its own is written after the silent ㅇ: ㅏ is written 아. Tap any letter in the chart to hear it. Written for korLearn, not from the textbook.",
   "allowExtra": [
     "어",
     "으",
@@ -57,7 +57,8 @@
       "english": [
         "five (Sino-Korean)"
       ],
-      "pos": "number"
+      "pos": "number",
+      "notes": "Sino-Korean means that it came from Chinese. Korean has two sets of numbers, and this one is for dates, money and school years."
     },
     {
       "korean": "예",
@@ -895,7 +896,7 @@
       "id": "vowels",
       "kind": "letters",
       "title": "Vowels",
-      "caption": "Written after the silent ㅇ, the way they appear in words. Click to hear.",
+      "caption": "Written after the silent ㅇ, the way they appear in words. Tap to hear.",
       "data": {
         "rows": [
           {

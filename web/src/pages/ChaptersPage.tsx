@@ -16,7 +16,7 @@ export function ChaptersPage() {
 
       {error ? (
         <div className="mt-6">
-          <ErrorBox error={error} title="Lessons couldn't be loaded" />
+          <ErrorBox error={error} title="Lessons couldn’t be loaded" />
         </div>
       ) : current === undefined || !lessons ? (
         <div className="mt-6">

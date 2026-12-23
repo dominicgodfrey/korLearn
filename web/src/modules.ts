@@ -42,6 +42,9 @@ export function stepsFor(counts: ChapterCounts): ModuleSpec[] {
   return [...steps.filter((m) => m.beforeWords), ...steps.filter((m) => !m.beforeWords)];
 }
 
+/** What a step is called, on its own screen as everywhere else. */
+export const stepName = (mode: StudyMode): string => MODULES.find((m) => m.mode === mode)?.name ?? "";
+
 /** What a lesson has beside its steps. */
 export const extrasFor = (counts: ChapterCounts): ModuleSpec[] =>
   MODULES.filter((m) => m.optional && m.requires(counts));
@@ -76,7 +79,7 @@ export const MODULES: ModuleSpec[] = [
     mode: "speak",
     route: "speak",
     name: "Listen and repeat",
-    summary: "Say it from memory, then hear the two side by side.",
+    summary: "Hear it, say it from memory, then compare.",
     requires: (c) => c.vocab > 0,
     needsVoice: true,
   },
@@ -93,7 +96,7 @@ export const MODULES: ModuleSpec[] = [
     mode: "vocab_flip",
     route: "flashcards",
     name: "Flashcards",
-    summary: "Flip through this lesson's words.",
+    summary: "Flip through this lesson’s words.",
     requires: (c) => c.vocab > 0,
     optional: true,
   },

@@ -13,6 +13,7 @@ import {
   Stage,
   StepButton,
 } from "../components/Page";
+import { stepName } from "../modules";
 import type { Line } from "../place";
 import { isSecondClick, useStep } from "../step";
 import { shuffle, useLine, usePickup, useStopwatch, type Pickup } from "../study";
@@ -109,7 +110,7 @@ function DirectionPicker({
   );
   return (
     <>
-      <ModuleHeader chapterId={chapterId} title="Flashcards" done={0} total={count} />
+      <ModuleHeader chapterId={chapterId} title={stepName("vocab_flip")} done={0} total={count} />
       <Stage cue="Which side would you like to see first?">
         {last && <p className="text-quiet">Last time you chose {last === "ko-en" ? "Korean" : "English"}.</p>}
       </Stage>
@@ -205,7 +206,7 @@ function Deck({
   if (!card) {
     return (
       <>
-        <ModuleHeader chapterId={chapterId} title="Flashcards" done={deck.length} total={deck.length} />
+        <ModuleHeader chapterId={chapterId} title={stepName("vocab_flip")} done={deck.length} total={deck.length} />
         <ModuleDone
           chapterId={chapterId}
           mode="vocab_flip"
@@ -233,7 +234,7 @@ function Deck({
     <>
       <ModuleHeader
         chapterId={chapterId}
-        title="Flashcards"
+        title={stepName("vocab_flip")}
         done={index}
         total={deck.length}
         error={error}

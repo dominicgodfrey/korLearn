@@ -50,7 +50,7 @@ export function ChapterPage() {
   if (!chapter.data) {
     return (
       <Page title="Something went wrong">
-        <ErrorBox error={chapter.error} title="This lesson couldn't be loaded" />
+        <ErrorBox error={chapter.error} title="This lesson couldn’t be loaded" />
       </Page>
     );
   }
@@ -134,7 +134,7 @@ function Lesson({ lesson }: { lesson: ChapterDetail }) {
           <Fold key={f.id} title={<Mixed>{f.title}</Mixed>}>
             <Figure figure={f} />
             {speech.known && speech.available && (
-              <p className="mt-3 text-sm text-quiet">Press any Korean to hear it.</p>
+              <p className="mt-3 text-sm text-quiet">Tap any Korean to hear it.</p>
             )}
           </Fold>
         ))}
@@ -241,6 +241,6 @@ const continues = ({ done, total }: Progress) =>
  */
 function result(best: number | null): string {
   if (best === null) return "Done";
-  if (best >= 0.9995) return "Done, all right first time";
-  return `Done, ${Math.min(Math.round(best * 100), 99)}% right first time`;
+  if (best >= 0.9995) return "Done, all right on the first try";
+  return `Done, ${Math.min(Math.round(best * 100), 99)}% right on the first try`;
 }

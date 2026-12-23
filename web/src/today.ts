@@ -42,8 +42,8 @@ export function plan(
     ? `${count(reviewed.total - reviewed.done)} left to review`
     : today.review > 0
       ? today.review < today.due
-        ? `${today.review} of the ${today.due} words back for review`
-        : `${count(today.review)} back for review`
+        ? `${today.review} of ${today.due} words to review`
+        : `${count(today.review)} to review`
       : null;
   if (words) {
     const then = next ? `, then ${begun ? "the rest of " : ""}${name}` : "";
@@ -93,7 +93,7 @@ export function afterwards(next: Step, at: number | null, begun: Progress | unde
  */
 export function whyNothingNext(lessons: Chapter[], sound: string[]): string {
   if (sound.length > 0) {
-    return `What is left is all sound: ${sound.join(" and ")}. That needs a Korean voice, and there isn\u2019t one here right now.`;
+    return `Only listening steps are left: ${sound.join(" and ")}. They need a Korean voice, and there isn\u2019t one here right now.`;
   }
   return lessons.every((l) => stepLeft(l, true) === null)
     ? "Every lesson is finished."
