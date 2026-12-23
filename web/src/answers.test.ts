@@ -7,6 +7,7 @@ import {
   isCorrect,
   isReference,
   listed,
+  shownAnswer,
   spokenPassage,
   spokenAnswer,
   spokenReference,
@@ -139,4 +140,19 @@ test("a model answer is read for its Korean", () => {
   assert.equal(spokenReference("[한구거]: the final ㄱ links to the next vowel."), "한구거");
   assert.equal(spokenReference("네, 4학년이에요."), "네, 4학년이에요.");
   assert.equal(spokenReference("k"), "");
+});
+
+test("only another word is shown beside the answer, not another way to write it", () => {
+  const entry = (korean: string, ...accept: string[]) => shownAnswer([...acceptedForms(korean), ...accept]);
+  assert.equal(entry("네", "예"), "네 / 예");
+  assert.equal(entry("아니요", "아뇨"), "아니요 / 아뇨");
+  assert.equal(entry("한국어", "한국말"), "한국어 / 한국말");
+  assert.equal(shownAnswer(["아니에요", "아녜요"]), "아니에요 / 아녜요");
+  assert.equal(entry("1학년", "일학년", "일 학년", "1 학년", "1학년 학생"), "1학년");
+  assert.equal(entry("12월", "십이월", "십이 월"), "12월");
+  assert.equal(entry("20", "이십", "스물"), "20 / 스물");
+  assert.equal(entry("은/는", "는/은", "은, 는"), "은/는");
+  assert.equal(entry("눈(이) 오다", "눈오다"), "눈(이) 오다");
+  assert.equal(entry("안녕히 가세요/안녕히 계세요", "안녕히계세요"), "안녕히 가세요/안녕히 계세요");
+  assert.equal(shownAnswer([]), "");
 });

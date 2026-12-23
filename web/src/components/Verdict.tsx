@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 
-import { acceptedForms, isCorrect, normalize, spokenAnswer, spokenText, wantsHangul } from "../answers";
+import { isCorrect, normalize, shownAnswer, spokenAnswer, spokenText, wantsHangul } from "../answers";
 import { explainMistake, type Piece, type TaughtWord } from "../mistakes";
 import { fillIn, particleReason, type Filled } from "../sentence";
 import { langOf } from "../study";
@@ -31,16 +31,6 @@ export const isLong = (...texts: string[]) => texts.some((t) => spread(t) > ONE_
 /** For the `fit` class: how much has to go on the line. Two at least, so a short answer is not a giant. */
 export const fit = (...texts: string[]) =>
   ({ "--n": Math.max(2, ...texts.map(spread)).toFixed(2) }) as CSSProperties;
-
-/**
- * The answer as a lesson writes it. `accepted` may also hold what the shorthand
- * of an entry stands for, which is there to be compared with, not to be shown.
- */
-export function shownAnswer(accepted: string[]): string {
-  const [first = "", ...rest] = accepted;
-  const same = new Set(acceptedForms(first));
-  return [first, ...rest.filter((a) => !same.has(a))].join(" / ");
-}
 
 export interface Shown {
   outcome: Outcome;

@@ -119,6 +119,42 @@ export function acceptedForms(korean: string): string[] {
 
 const EU_WITH_FINAL: Record<string, string> = { ㄴ: "은", ㄹ: "을", ㅁ: "음", ㅂ: "읍" };
 
+/** A figure as it is said before a counter like 학년: 12 is 십이. */
+function inWords(figure: string): string {
+  const said = [...figure].map((d, i) => {
+    const place = ["", "십", "백", "천"][figure.length - 1 - i] ?? "";
+    if (d === "0") return "";
+    return (d === "1" && place ? "" : " 일이삼사오육칠팔구"[Number(d)]!) + place;
+  });
+  return said.join("") || "영";
+}
+
+/** What an answer says, however it is spaced, with figures in words and its parts in one order. */
+const inSubstance = (text: string) =>
+  normalize(text)
+    .replace(/(?<!\d)\d{1,4}(?!\d)/g, inWords)
+    .replace(/\s/g, "")
+    .split(/[/,]/)
+    .sort()
+    .join("/");
+
+/**
+ * The answer as it is shown: the way the lesson writes it, then only what is
+ * another word for it, as 예 is for 네. `accepted` holds more than that, which is
+ * there to be compared with: what the shorthand of an entry stands for, the same
+ * thing written another way (일 학년 for 1학년), or with a word added to it.
+ */
+export function shownAnswer(accepted: readonly string[]): string {
+  const [first = "", ...rest] = accepted;
+  const told = new Set(acceptedForms(first).map(inSubstance));
+  const others = rest.filter((a) => {
+    const same = told.has(inSubstance(a)) || normalize(a).startsWith(`${normalize(first)} `);
+    told.add(inSubstance(a));
+    return !same;
+  });
+  return [first, ...others].join(" / ");
+}
+
 /** A gloss without its parenthesised hint: "yes (polite)" is "yes". */
 export function bareGloss(gloss: string): string {
   return normalize(gloss.replace(/\([^()]*\)/g, " "));
